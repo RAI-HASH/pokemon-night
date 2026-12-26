@@ -51,6 +51,7 @@ import { ORTE } from './orte.js';
 import { baueOrte } from '../../src/world/ortbau.js';
 import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
+import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
 
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
@@ -69,7 +70,7 @@ for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
 export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
 
 // Auftraggeber der neuen Orte (Nebenquests) auf freie Plätze
-for (const o of ORTE) MAPS[o.id] = platziereGeber(MAPS[o.id], ORT_GEBER.filter((g) => g.ort === o.id));
+for (const o of ORTE) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id)]));
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);

@@ -12,7 +12,7 @@ import { MOVES } from '../data/moves/moves.js';
 import { TRAINERS, BADGE_TOTAL } from '../data/trainers/trainers.js';
 import { QUESTS, progressOf, talkToGiver, currentQuest, questLog, questById } from '../src/systems/quests/quests.js';
 
-const KINDS = ['item', 'catch', 'dexcount', 'level', 'fusion', 'tower', 'have', 'party', 'power', 'badges', 'defeat', 'typecaught', 'evolved'];
+const KINDS = ['item', 'catch', 'dexcount', 'level', 'fusion', 'tower', 'have', 'party', 'power', 'badges', 'defeat', 'typecaught', 'evolved', 'visited'];
 const neu = (extra = {}) => ({
   flags: { quests: {}, dex: { seen: {}, caught: {} }, ...extra.flags },
   party: extra.party ?? [], box: extra.box ?? [], items: extra.items ?? {}, money: 0, itemName: (id) => ITEMS[id].name,

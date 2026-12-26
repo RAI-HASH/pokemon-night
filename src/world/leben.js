@@ -27,7 +27,8 @@ export function platziereGeber(map, geber) {
     .sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my));
   const gewaehlt = verteile(plaetze, geber.length, 3);
   const neu = geber.slice(0, gewaehlt.length).map((g, i) => ({
-    x: gewaehlt[i][0], y: gewaehlt[i][1], dir: 'down', look: g.look, questIds: g.quests,
+    x: gewaehlt[i][0], y: gewaehlt[i][1], dir: 'down', look: g.look,
+    ...(g.chronik ? { chronik: g.chronik } : { questIds: g.quests }),
   }));
   return { ...map, npcs: [...(map.npcs ?? []), ...neu] };
 }
@@ -47,6 +48,7 @@ export function belebe(map) {
     dir: ['down', 'left', 'up', 'right'][Math.floor(hash01(`${map.id}d`, i) * 4)],
     look: thema.looks[Math.floor(hash01(`${map.id}l`, i) * thema.looks.length)],
     text: texte[i % texte.length],
+    textNacht: thema.nacht[Math.floor(hash01(`${map.id}n`, i) * thema.nacht.length)],     // so spricht er nachts
     wander: 2 + Math.floor(hash01(`${map.id}w`, i) * 3),     // 2 bis 4 Felder Spielraum
   }));
   return leute.length ? { ...map, npcs: [...(map.npcs ?? []), ...leute] } : map;

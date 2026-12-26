@@ -33,7 +33,9 @@ import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets } from '../world/gates.js';
-import { istKartenOrt } from '../systems/weltkarte/weltkarte.js';
+import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
+import { sprichUndBuche } from '../systems/chronik/chronik.js';
+import { OrtsBanner } from '../ui/ortsbanner.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -91,11 +93,13 @@ export class Game {
 
     this.world = new World(map, player);
     this._hookWorld();
+    this.letzterOrt = istKartenOrt(this.world.map.id) ? this.world.map.id : null;   // beim Start kein Banner
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
     if (this.world.isBlocked(player.x, player.y)) { this.world = new World(MAPS.startdorf, startdorf.spawn); this._hookWorld(); }
 
     this.playtime = saved?.playtime ?? 0;
     this.dialog = new Dialog();
+    this.banner = this.banner ?? new OrtsBanner();
     this.shop = new Shop({
       getItems: () => this.items,
       getMoney: () => this.money,
@@ -136,7 +140,13 @@ export class Game {
   _hookWorld() {
     const w = this.world;
     const setMap = w.setMap.bind(w);                  // besuchte Städte merken (für die Schnellreise)
-    w.setMap = (map, pos) => { setMap(map, pos); if (map.fly || istKartenOrt(map.id)) this.flags.visited[map.id] = true; };
+    w.setMap = (map, pos) => {
+      const vorher = !!this.flags.visited[map.id];
+      setMap(map, pos);
+      if (map.fly || istKartenOrt(map.id)) this.flags.visited[map.id] = true;
+      const b = bannerFuer(map.id, vorher, this.letzterOrt);        // Ortsname einblenden
+      if (b) { this.letzterOrt = b.id; this.banner.show(map.name, b.neu); }
+    };
     if (w.map?.fly || istKartenOrt(w.map?.id)) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
     w.onStep = (x, y) => this._onStep(x, y);
@@ -209,6 +219,7 @@ export class Game {
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.questNpc) this._talkQuest(entry.questNpc.quest);
     if (entry.questGroup) this._talkQuestGroup(entry.questGroup);
+    if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
@@ -226,6 +237,14 @@ export class Game {
     const r = talkToGiver({ quests: npc.questIds }, this);
     this.dialog.open(r.lines);
     if (r.finished) jingle();
+    this.save();
+  }
+
+  /** Chronist eines neuen Ortes: erzählt das nächste freigeschaltete Kapitel; das letzte gibt ein Geschenk. */
+  _talkChronik(id) {
+    const r = sprichUndBuche(id, this);              // this hat flags, items und money
+    this.dialog.open(r.lines);
+    if (r.geschenk) jingle();
     this.save();
   }
 
@@ -718,6 +737,7 @@ export class Game {
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
 
     this.beepAge += dt;
+    this.banner.update(dt);
     this.envTimer = (this.envTimer ?? 0) + dt;
     if (this.envTimer >= 1) { this.envTimer = 0; this._refreshEnv(); }       // Uhr und Wetter einmal pro Sekunde ansehen
     if (this.towerNext && !this.battle && !this.fade && !this.evolution.active && !this.dialog.active) {   // nächster Turm-Kampf
@@ -773,6 +793,7 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#2f7d32' });
     }
+    this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
     this.fusionMenu.render(ctx, canvas.width, canvas.height, T);

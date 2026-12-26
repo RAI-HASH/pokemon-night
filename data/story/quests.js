@@ -23,6 +23,7 @@ export const QUEST_GIVERS = [
   { map: 'kristallstadt', x: 13, y: 8, dir: 'down', look: 'granny', quests: ['team_3', 'team_6_30', 'team_6_50', 'team_6_70'] },
   { map: 'kristallstadt', x: 12, y: 9, dir: 'right', look: 'trainerBlue', quests: ['orden_3', 'orden_6', 'orden_10'] },
   { map: 'aschendorf', x: 15, y: 14, dir: 'right', look: 'trainerGreen', quests: ['jagd_zirkler', 'jagd_schleier', 'jagd_hueter'] },
+  { map: 'startdorf', x: 14, y: 10, dir: 'down', look: 'wanderer', quests: ['entdecker_10', 'entdecker_20', 'entdecker_35', 'entdecker_50', 'entdecker_59'] },
   { map: 'aeternum', x: 17, y: 12, dir: 'left', look: 'granny', quests: ['typ_nacht', 'typ_eis', 'typ_geist', 'typ_gestein', 'typ_flug'] },
 ];
 
@@ -221,7 +222,7 @@ export const QUESTS = [
   // ---- Stein-Meister Ole (Voltburg): Entwicklung mit Steinen
   {
     id: 'stein_1', title: 'Der erste Stein', kind: 'evolved', how: 'stone', n: 1, hint: 'Ole (Voltburg): 1 Stein-Entwicklung',
-    ask: ['Ole|Manche Monster wachsen nicht durch Kämpfe, sondern durch einen Stein. Im Steinladen von Kristallstadt gibt es sie.', 'Ole|Zeig mir ein Monster, das sich mit einem Stein entwickelt hat.'],
+    ask: ['Ole|Manche Monster wachsen nicht durch Kämpfe, sondern durch einen Stein.', 'Ole|Im Steinladen von Kristallstadt gibt es sie.', 'Ole|Zeig mir ein Monster, das sich mit einem Stein entwickelt hat.'],
     again: ['Ole|Noch keins. Der Steinhändler sitzt in Kristallstadt, beim gelben Dach.'],
     done: ['Ole|Ein Stein-Monster! Das Leuchten in den Augen verrät es.', 'Ole|Dafür gibt es etwas Nützliches.'],
     reward: { money: 3000, items: { silberstein: 3 } },
@@ -386,7 +387,7 @@ export const QUESTS = [
   // ---- Archivar Lenz (Aeternum): Typ-Sammlung
   {
     id: 'typ_nacht', title: 'Das Archiv: Nacht', kind: 'typecaught', type: 'nacht', n: 3, hint: 'Lenz (Aeternum): 3 Nacht-Arten',
-    ask: ['Lenz|Ich ordne das Archiv der Ruinenstadt nach Typen. Fang drei verschiedene Nacht-Monster, dann beginne ich dieses Regal.'],
+    ask: ['Lenz|Ich ordne das Archiv der Ruinenstadt nach Typen.', 'Lenz|Fang drei verschiedene Nacht-Monster, dann beginne ich dieses Regal.'],
     again: ['Lenz|Drei verschiedene Nacht-Monster. Sie tauchen vor allem abends und nachts auf.'],
     done: ['Lenz|Drei Nacht-Arten! Das Regal füllt sich.', 'Lenz|Ein Ruinen-Fund für dich.'],
     reward: { money: 3000, items: { silberstein: 2 } },
@@ -419,5 +420,42 @@ export const QUESTS = [
     done: ['Lenz|Sechs Flug-Arten, das Archiv ist komplett!', 'Lenz|Das war mein Wunsch seit zehn Jahren. Und das hier ist dein Dank.'],
     reward: { money: 12000, items: { goldstein: 4 } },
     after: ['Lenz|Alle Regale sind voll. Ich werde nie fertig und bin glücklich.'],
+  },
+  // ---- Wanderin Wanda (Startdorf): Orte besuchen (Weltkarte im Pausemenü)
+  {
+    id: 'entdecker_10', title: 'Wandas Karte I', kind: 'visited', n: 10, hint: 'Wanda (Startdorf): 10 Orte besuchen',
+    ask: ['Wanda|Ich zeichne die Weltkarte, aber meine Füße sind müde. Besuche 10 Orte, dann male ich sie ein.', 'Wanda|Im Pausemenü findest du die Karte. Besuchte Orte sind farbig.'],
+    again: ['Wanda|Zehn Orte, Dörfer und Routen zählen mit. Schau in die Karte!'],
+    done: ['Wanda|Zehn Orte! Ich male sie gleich ein.', 'Wanda|Hier, für dein nächstes Abenteuer.'],
+    reward: { money: 800, items: { heiltrank: 3, fangstein: 3 } },
+  },
+  {
+    id: 'entdecker_20', title: 'Wandas Karte II', kind: 'visited', n: 20, hint: 'Wanda (Startdorf): 20 Orte besuchen',
+    ask: ['Wanda|Gut! Jetzt 20. Auch die kleinen Dörfer sind wichtig, dort wohnt die beste Geschichte.'],
+    again: ['Wanda|20 Orte. Hinter jedem grauen Fragezeichen wartet etwas.'],
+    done: ['Wanda|20 Orte, und kein Fleck ist leer geblieben!', 'Wanda|Nimm das hier mit.'],
+    reward: { money: 2000, items: { kraftelixier: 2, hyperheiler: 2 } },
+  },
+  {
+    id: 'entdecker_35', title: 'Wandas Karte III', kind: 'visited', n: 35, hint: 'Wanda (Startdorf): 35 Orte besuchen',
+    ask: ['Wanda|35 Orte. Ich weiß, das ist viel. Aber die Chronisten in den Dörfern erzählen dir unterwegs ein Stück Welt.'],
+    again: ['Wanda|35 Orte. Die Wege führen oft zu Dörfern, die man leicht übersieht.'],
+    done: ['Wanda|35! Du bist die größte Wanderin, die ich kenne.', 'Wanda|Das hier ist eine kleine Wegzehrung.'],
+    reward: { money: 5000, items: { lebenssaft: 2, silberstein: 1 } },
+  },
+  {
+    id: 'entdecker_50', title: 'Wandas Karte IV', kind: 'visited', n: 50, hint: 'Wanda (Startdorf): 50 Orte besuchen',
+    ask: ['Wanda|50 Orte. Fast die ganze Karte. Nur die entlegensten Winkel fehlen noch.'],
+    again: ['Wanda|50 Orte. Die hohen Berge und Gipfel sind selten besucht.'],
+    done: ['Wanda|50! Fast fertig, ich bin ganz aufgeregt.', 'Wanda|Dafür bekommst du etwas Besonderes.'],
+    reward: { money: 9000, items: { goldstein: 1, lebenssaft: 2 } },
+  },
+  {
+    id: 'entdecker_59', title: 'Wandas Karte V', kind: 'visited', n: 59, hint: 'Wanda (Startdorf): alle 59 Orte besuchen',
+    ask: ['Wanda|Alle Orte. Jeden einzelnen Punkt der Karte. Dann ist sie vollständig, und ich kann endlich ausruhen.'],
+    again: ['Wanda|Alle 59 Orte. Schau auf der Karte nach, wo noch ein graues Fragezeichen steht.'],
+    done: ['Wanda|Alle 59! Die Karte ist fertig.', 'Wanda|Und du hast sie mit deinen Füßen gezeichnet. Danke!'],
+    reward: { money: 20000, items: { goldstein: 3, lebenssaft: 5 } },
+    after: ['Wanda|Die Karte hängt in meinem Haus. Jeder Punkt hat einen Namen, und jeder Name eine Geschichte.'],
   },
 ];

@@ -32,6 +32,7 @@ export class PauseMenu {
     this.dex = new DexView({ getFlags });
     this.worldMap = new WorldMapView({           // Weltkarte: besuchte Orte, mit Flügelpass auch zum Hinfliegen
       getVisited: () => getFlags().visited ?? {},
+      getFlags,
       getHere,
       getFlyTargets: () => this.getFlyTargets(),
       onFly: (t) => { this.close(); this.onFly(t); },
@@ -304,16 +305,8 @@ export class PauseMenu {
   }
 
   _renderMenu(ctx, W, H, T) {
-    const boxW = Math.min(W - T, T * 7);
     const labels = this.labels();
-    const fontSize = Math.round(T * 0.5);
-    const rowH = Math.round(fontSize * 1.6);
-    const pad = Math.round(T * 0.4);
-    const headH = Math.round(fontSize * 1.8);
-    const footH = Math.round(T * 1.5);
-    const boxH = pad * 2 + headH + labels.length * rowH + footH;
-    const x = Math.round((W - boxW) / 2);
-    const y = Math.round((H - boxH) / 2);
+    const { boxW, boxH, x, y, fontSize, rowH, pad, headH } = menuLayout(labels.length, W, H, T);
 
     drawFrame(ctx, x, y, boxW, boxH, T);
     heading(ctx, 'PAUSE', x + pad, y + pad * 0.8, boxW - pad * 2, fontSize);
@@ -328,7 +321,7 @@ export class PauseMenu {
     });
 
     // Spielzeit, Geld, Orden als Plaketten, darunter die Rückmeldung
-    const small = Math.round(T * 0.36);
+    const small = Math.round(fontSize * 0.72);
     const py = y + boxH - pad - small * 1.5 * 2 - small * 0.4;
     let px = x + pad;
     px += pill(ctx, px, py, `⏱ ${formatTime(this.getPlaytime())}`, { size: small, bg: C.night2 }) + small * 0.5;
@@ -336,6 +329,28 @@ export class PauseMenu {
     pill(ctx, px, py, `Orden ${this.getBadges()}/${this.badgeTotal}`, { size: small, bg: C.blue });
     if (this.message) text(ctx, this.message, x + pad, y + boxH - pad - small * 1.3, { size: small, color: '#2f7d32' });
   }
+}
+
+/**
+ * Größe und Platz des Pause-Menüs. Ist der Bildschirm zu niedrig (Querformat: nur 9 Felder hoch), schrumpfen
+ * Schrift und Zeilen gleichmäßig, damit alle Einträge und die Plaketten unten hineinpassen.
+ */
+export function menuLayout(count, W, H, T) {
+  const nominal = (k) => {
+    const fontSize = Math.round(T * 0.5 * k);
+    const rowH = Math.round(fontSize * 1.6);
+    const pad = Math.round(T * 0.4 * k);
+    const headH = Math.round(fontSize * 1.8);
+    const footH = Math.round(T * 1.5 * k);
+    return { fontSize, rowH, pad, headH, footH, boxH: pad * 2 + headH + count * rowH + footH };
+  };
+  let k = 1;
+  let l = nominal(k);
+  const free = H - T * 0.3;
+  if (l.boxH > free) { k = Math.max(0.5, (free / l.boxH) * 0.99); l = nominal(k); }
+  while (l.boxH > free && k > 0.4) { k -= 0.02; l = nominal(k); }
+  const boxW = Math.min(W - T, T * 7);
+  return { ...l, boxW, x: Math.round((W - boxW) / 2), y: Math.max(0, Math.round((H - l.boxH) / 2)) };
 }
 
 function formatTime(seconds) {

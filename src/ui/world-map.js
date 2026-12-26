@@ -6,17 +6,20 @@ import { drawFrame } from './list-box.js';
 import { C, text, pill, heading, rr } from './theme.js';
 import { MAPS } from '../../data/maps/index.js';
 import { WELTKARTE, KANTEN, ART, bekannte, naechster, ortVon, zaehle } from '../systems/weltkarte/weltkarte.js';
+import { fortschritt, komplettZaehler } from '../systems/chronik/chronik.js';
 
 export class WorldMapView {
   /**
    * @param {object} opts
    * @param {() => Object<string,boolean>} opts.getVisited  besuchte Orte
+   * @param {() => object} opts.getFlags                     Spielstand-Merker (für den Fortschritt je Ort)
    * @param {() => string} opts.getHere                     ID der Karte, auf der der Spieler steht
    * @param {() => {id:string,name:string}[]} opts.getFlyTargets  Ziele, zu denen man fliegen darf (leer ohne Flügelpass)
    * @param {(t:{id:string,name:string}) => void} opts.onFly
    */
-  constructor({ getVisited, getHere, getFlyTargets = () => [], onFly = () => {} }) {
+  constructor({ getVisited, getFlags = () => ({}), getHere, getFlyTargets = () => [], onFly = () => {} }) {
     this.getVisited = getVisited;
+    this.getFlags = getFlags;
     this.getHere = getHere;
     this.getFlyTargets = getFlyTargets;
     this.onFly = onFly;
@@ -60,9 +63,10 @@ export class WorldMapView {
 
   render(ctx, W, H, T) {
     const visited = this.getVisited();
+    const flags = this.getFlags();
     const ids = this.sichtbar();
     const pad = Math.round(T * 0.35);
-    const x = Math.round(T * 0.3);
+    const x = W > H ? Math.round(Math.min(T * 3.9, W * 0.21)) : Math.round(T * 0.3);     // Querformat: Platz für die Steuerknöpfe am Rand
     const y = Math.round(T * 0.4);
     const w = W - x * 2;
     const h = H - y * 2;
@@ -73,10 +77,12 @@ export class WorldMapView {
     const head = Math.round(font * 1.9);
     heading(ctx, 'WELTKARTE', x + pad, y + pad * 0.8, w - pad * 2, font);
     const z = zaehle(visited);
-    pill(ctx, x + w - pad, y + pad * 0.6, `${z.besucht}/${z.gesamt} Orte`, { size: Math.round(T * 0.34), bg: C.blue, align: 'right' });
+    const pw = pill(ctx, x + w - pad, y + pad * 0.6, `${z.besucht}/${z.gesamt} Orte`, { size: Math.round(T * 0.34), bg: C.blue, align: 'right' });
+    const kz = komplettZaehler(this.getFlags());
+    pill(ctx, x + w - pad - pw - T * 0.15, y + pad * 0.6, `★ ${kz.komplett}/${kz.gesamt}`, { size: Math.round(T * 0.34), bg: C.goldDark, align: 'right' });
 
     // Fuß: Name, Art und Hinweis
-    const foot = Math.round(T * 1.7);
+    const foot = Math.round(T * 2.15);
     const mx = x + pad;
     const my = y + pad + head;
     const mw = w - pad * 2;
@@ -127,6 +133,7 @@ export class WorldMapView {
       const sy = py(id);
       if (sx < mx - T || sx > mx + mw + T || sy < my - T || sy > my + mh + T) continue;
       zeichnePunkt(ctx, sx, sy, T, WELTKARTE[id].typ, !!visited[id], flug.has(id));
+      if (visited[id] && fortschritt(id, flags)?.komplett) zeichneStern(ctx, sx + T * 0.34, sy - T * 0.34, T * 0.2);
     }
 
     // Cursor
@@ -174,6 +181,11 @@ export class WorldMapView {
     pill(ctx, mx + mw, fy + T * 0.02, art, { size: Math.round(T * 0.32), bg: C.night2, align: 'right' });
     const kannFliegen = flug.has(this.sel);
     text(ctx, `${status}${kannFliegen ? '   A = hinfliegen' : ''}   B = zurück`, mx, fy + T * 0.82, { size: Math.round(T * 0.34), color: C.inkSoft });
+    const f = bekanntSel ? fortschritt(this.sel, flags) : null;
+    if (f) {
+      const zeile = `Aufgaben ${f.quests[0]}/${f.quests[1]}   Trainer ${f.trainer[0]}/${f.trainer[1]}   Chronik ${f.chronik[0]}/${f.chronik[1]}${f.komplett ? '   ★ komplett' : ''}`;
+      text(ctx, zeile, mx, fy + T * 1.28, { size: Math.round(T * 0.34), color: f.komplett ? C.goldDark : C.inkSoft });
+    }
   }
 }
 
@@ -197,4 +209,20 @@ function zeichnePunkt(ctx, x, y, T, typ, besucht, flugziel) {
     ctx.fill();
   }
   if (!besucht) text(ctx, '?', x, y - T * 0.17, { size: Math.round(T * 0.34), color: '#fff', align: 'center' });
+}
+
+/** Kleiner goldener Stern (Ort komplett erledigt). */
+function zeichneStern(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath();
+  ctx.fillStyle = C.gold;
+  ctx.fill();
+  ctx.strokeStyle = C.goldDark;
+  ctx.lineWidth = Math.max(1, r * 0.2);
+  ctx.stroke();
 }

@@ -152,10 +152,10 @@ export class World {
         return;
       }
       const npc = this.npcAt(p.x + dx, p.y + dy);
-      if (npc?.text || npc?.trainer || npc?.quest || npc?.questIds) {
+      if (npc?.text || npc?.trainer || npc?.quest || npc?.questIds || npc?.chronik) {
         npc.dir = OPPOSITE[p.dir];            // die Figur dreht sich zu dir
         npc.cool = 4;                          // und bleibt kurz stehen
-        this.onInteract(npc.trainer ? { trainerNpc: npc } : npc.questIds ? { questGroup: npc } : npc.quest ? { questNpc: npc } : npc.text);
+        this.onInteract(npc.trainer ? { trainerNpc: npc } : npc.chronik ? { chronikNpc: npc } : npc.questIds ? { questGroup: npc } : npc.quest ? { questNpc: npc } : (npc.textNacht && this.env?.phase === 'nacht' ? npc.textNacht : npc.text));
         return;
       }
       const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];

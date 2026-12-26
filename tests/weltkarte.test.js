@@ -149,3 +149,39 @@ test('Karte mit Flügelpass: A auf einer besuchten Stadt fliegt hin und schließ
   assert.deepEqual(geflogen, ['kristallstadt']);
   assert.equal(m.active, false);
 });
+
+// ---- Fortschritt auf der Karte und Entdecker-Aufgaben ----
+import { QUESTS, progressOf, questById } from '../src/systems/quests/quests.js';
+import { QUEST_GIVERS } from '../data/story/quests.js';
+import { komplettZaehler, fortschritt } from '../src/systems/chronik/chronik.js';
+
+test('Entdecker-Aufgaben: fünf Stufen, die letzte verlangt wirklich alle Orte', () => {
+  const ids = ['entdecker_10', 'entdecker_20', 'entdecker_35', 'entdecker_50', 'entdecker_59'];
+  const geber = QUEST_GIVERS.find((g) => g.quests[0] === 'entdecker_10');
+  assert.deepEqual(geber.quests, ids);
+  assert.equal(geber.map, 'startdorf');
+  assert.equal(questById('entdecker_59').n, ORT_IDS.length, 'Orte hinzugefügt? Dann die letzte Entdecker-Aufgabe anpassen');
+  const flags = { visited: {} };
+  const p = (id) => progressOf(questById(id), { flags });
+  assert.equal(p('entdecker_10').met, false);
+  for (const id of ORT_IDS.slice(0, 10)) flags.visited[id] = true;
+  assert.equal(p('entdecker_10').met, true);
+  assert.equal(p('entdecker_20').met, false);
+  assert.equal(p('entdecker_20').text, '10/20');
+  for (const id of ORT_IDS) flags.visited[id] = true;
+  assert.ok(ids.every((id) => p(id).met), 'mit allen Orten sind alle Stufen erfüllt');
+  for (const q of ids) assert.ok(QUESTS.some((x) => x.id === q));
+});
+
+test('Karte: Orte-komplett-Zähler und Stern', () => {
+  const flags = { quests: {}, defeated: {}, chronik: {}, visited: {} };
+  assert.deepEqual(komplettZaehler(flags), { komplett: 0, gesamt: 35 });
+  const f = fortschritt('birkenau', flags);
+  assert.equal(f.komplett, false);
+  const { m, tap } = (() => { const x = menu({ visited: { startdorf: true } }); return { m: x.m, tap: x.tap }; })();
+  m.open();
+  m.index = m.labels().indexOf('Karte');
+  tap('a');
+  m.render(fakeCtx(), 390, 760, 35);                 // Zeichnen mit Fortschrittszeile und Sternzähler
+  assert.equal(m.view, 'map');
+});

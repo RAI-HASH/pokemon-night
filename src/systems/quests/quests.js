@@ -14,6 +14,7 @@
 //   badges   { n }              so viele Orden
 //   defeat   { trainers }       alle diese Trainer besiegt
 //   typecaught { type, n }      n verschiedene Arten dieses Typs gefangen (Monsterdex)
+//   visited  { n }             so viele Orte der Weltkarte besucht (flags.visited)
 //   evolved  { n, how }         n Monster in Team/Box sind entwickelt (how: 'stone' = per Stein, 'level' = per Level)
 
 import { dexCounts } from '../dex/dex.js';
@@ -72,6 +73,9 @@ export function progressOf(q, { flags, party = [], box = [], items = {} }) {
     text = `${have}/${need}`;
   } else if (q.kind === 'typecaught') {
     have = Object.keys(flags.dex?.caught ?? {}).filter((id) => MONSTERS[id]?.type === q.type).length; need = q.n;
+    text = `${Math.min(have, need)}/${need}`;
+  } else if (q.kind === 'visited') {
+    have = Object.values(flags.visited ?? {}).filter(Boolean).length; need = q.n;
     text = `${Math.min(have, need)}/${need}`;
   } else if (q.kind === 'evolved') {
     have = mons.filter((m) => !m.custom && MONSTERS[m.species]?.evolvesFrom && (q.how === 'stone' ? MONSTERS[m.species].evolvesFrom.stone : !MONSTERS[m.species].evolvesFrom.stone)).length; need = q.n;

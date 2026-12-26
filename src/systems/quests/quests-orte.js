@@ -51,7 +51,7 @@ function kette(o, g, ersteProblem, nachher, spec, praefix) {
         wunsch: WUENSCHE_FANG[hash % 3].replace('{A}', art(a)), again: AGAIN_FANG[hash % 2].replace('{A}', art(a)), kurzHint: `${art(a)} fangen` };
     } else if (was === 'beere') {
       const [item, name] = BEERE[tier(o.lv)];
-      q = { ...basis, titel: `Beeren für ${g}`, kind: 'item', params: { item, n: 2 }, problem,
+      q = { ...basis, titel: `Beeren für ${g.split(' ').at(-1)}`, kind: 'item', params: { item, n: 2 }, problem,
         wunsch: `Bring mir 2 ${name}. Sie wachsen an den Büschen in der Gegend.`, again: `Noch keine 2 ${name}? Such an den Büschen.`, kurzHint: `2 ${name} bringen` };
     } else if (was === 'trainer' || was === 'trainer2') {
       const ids = was === 'trainer' ? [trainerId(o, 0)] : [trainerId(o, 0), trainerId(o, 1)];

@@ -84,3 +84,12 @@ export function naechster(von, dir, ids) {
   }
   return beste;
 }
+
+/**
+ * Ortsname-Banner beim Betreten: nur für Orte der Weltkarte (nicht für Häuser) und nicht erneut,
+ * wenn man aus einem Haus zurück auf denselben Ort kommt. Gibt { id, neu } oder null zurück.
+ */
+export function bannerFuer(mapId, vorherBesucht, letzterOrt) {
+  if (!istKartenOrt(mapId) || mapId === letzterOrt) return null;
+  return { id: mapId, neu: !vorherBesucht };
+}

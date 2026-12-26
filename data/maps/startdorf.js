@@ -43,7 +43,7 @@ export default {
   // Texte und Aktionen, wenn man mit A davor steht. Schlüssel: "x,y" des Feldes.
   interact: {
     '11,7': ['Willkommen in Startdorf!', 'Mit B kannst du rennen. Mit A sprichst du mit Dingen und Leuten.',
-      'Rotes Dach: Pflegehaus. Blaues Dach: Laden. Im Osten beginnt der Flüsterwald, im Süden liegt Kristallstadt mit der ersten Arena.'],
+      'Rotes Dach: Pflegehaus. Blaues Dach: Laden.', 'Im Osten beginnt der Flüsterwald, im Süden liegt Kristallstadt mit der ersten Arena.'],
     '18,7': ['Wähle dein erstes Monster: links Feuer, in der Mitte Wasser, rechts Pflanze.', 'Überlege gut: Die Wahl ist endgültig!'],
     '19,7': { give: 'glimmo' },
     '20,7': { give: 'tropfi' },

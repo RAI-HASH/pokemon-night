@@ -15,6 +15,12 @@ export const THEMEN = {
       ['Meine Oma sagt: Wer läuft, sieht mehr.', 'Recht hat sie.'],
       ['Schmetterlinge tanzen über den Blumen.', 'Das beruhigt mich.'],
     ],
+    nacht: [
+      ["Nachts ist es hier so still, dass man Gras wachsen hört.", "Ich sitze noch ein bisschen draußen."],
+      ["Die Glühwürmchen tanzen um mein Monster.", "Es schläft dabei fast ein."],
+      ["Ich kann nicht schlafen, die Sterne sind zu schön.", "Schau, da: eine Sternschnuppe!"],
+      ["Im hohen Gras raschelt es nachts doppelt so laut.", "Ich bleibe lieber auf dem Weg."],
+    ],
   },
   stadt: {
     looks: ['dame', 'gelehrte', 'baecker', 'kind', 'wanderer', 'schmied'],
@@ -27,6 +33,12 @@ export const THEMEN = {
       ['Hast du schon im Laden vorbeigeschaut?', 'Heilmittel sind nie verkehrt.'],
       ['Wer die Arena schaffen will, braucht Geduld.', 'Und gutes Training!'],
       ['Ich sammle Geschichten über Monster.', 'Erzähl mir deine, wenn du magst.'],
+    ],
+    nacht: [
+      ["Nachts gehört die Stadt den Eulen und den Bäckern.", "Das Brot duftet schon bis hierher."],
+      ["Die Laternen sind mein liebstes Licht.", "Sie brennen, bis die Sonne übernimmt."],
+      ["Noch nicht müde? Dann sieh dir die Sterne über dem Marktplatz an.", "Sie sind hier besonders klar."],
+      ["Nachts reden die Monster miteinander.", "Ich habe es gehört. Ehrlich!"],
     ],
   },
   kueste: {
@@ -41,6 +53,12 @@ export const THEMEN = {
       ['Ich bin auf See geboren.', 'An Land wird mir schwindelig!'],
       ['Perlen findet man nur bei Ebbe.', 'Du musst früh aufstehen.'],
     ],
+    nacht: [
+      ["Nachts leuchtet das Meer manchmal blau.", "Niemand weiß genau, warum."],
+      ["Die Fischer sind schon vor Mitternacht draußen.", "Beim Mond beißen sie besser."],
+      ["Ich höre die Wellen und die Gedanken werden leise.", "Das ist mein liebster Teil des Tages."],
+      ["Nachts sieht man die Leuchtfeuer der anderen Orte.", "Man ist nie ganz allein."],
+    ],
   },
   strom: {
     looks: ['schmied', 'gelehrte', 'kind', 'wanderer', 'baecker'],
@@ -51,6 +69,12 @@ export const THEMEN = {
       ['Ohne Strom gäbe es kein Licht in Voltburg.', 'Und keinen Kaffee!'],
       ['Kleine Funken am Zaun sind harmlos.', 'Aber fass trotzdem nichts an.'],
       ['Wer hier wohnt, trägt Gummisohlen.', 'Sicher ist sicher.'],
+    ],
+    nacht: [
+      ["Nachts knistert es noch stärker in der Luft.", "Meine Haare stehen zu Berge."],
+      ["Alle Kabel summen ein leises Lied.", "Hörst du es? Ganz tief."],
+      ["Die Funken tanzen nachts wie Glühwürmchen.", "Aber sie beißen."],
+      ["Gute Nacht? Ich schlafe seit Jahren nicht.", "Der Strom hält mich wach."],
     ],
   },
   fels: {
@@ -63,6 +87,12 @@ export const THEMEN = {
       ['Wenn es poltert, bleib ruhig stehen.', 'Meist ist es nur ein Steinschlag.'],
       ['Aus Felsheim kommt der beste Stein.', 'Frag den Steinhändler in Kristallstadt!'],
     ],
+    nacht: [
+      ["Nachts glitzert der Fels im Mondlicht.", "Als hätte jemand Sterne hineingestreut."],
+      ["Im Gestein klopft es manchmal leise.", "Das sind die Berg-Monster beim Träumen."],
+      ["Der Berg ist nachts ein anderer.", "Größer, kälter, ehrlicher."],
+      ["Ich schlafe bei offenem Fenster.", "Der Fels flüstert mich in den Schlaf."],
+    ],
   },
   wind: {
     looks: ['wanderer', 'kind', 'dame', 'gaertner', 'fischer'],
@@ -73,6 +103,12 @@ export const THEMEN = {
       ['Wenn der Wind dreht, fängt es an zu pfeifen.', 'Dann schließe ich lieber die Fenster.'],
       ['Mein Drachen hängt schon wieder im Baum.', 'Schon der dritte diesen Monat!'],
       ['Die Ruine im Berg ist uralt.', 'Keiner weiß, wer sie gebaut hat.'],
+    ],
+    nacht: [
+      ["Nachts ist der Wind sanfter.", "Wie ein Kind, das müde wird."],
+      ["Die Sterne wirken im Wind näher.", "Ich könnte sie fast pflücken."],
+      ["Wer nachts fliegt, sieht die ganze Welt schlafen.", "Es ist ein schönes Bild."],
+      ["Der Wind singt nachts leiser, aber tiefer.", "Man muss still sein, um es zu hören."],
     ],
   },
   moor: {
@@ -85,6 +121,12 @@ export const THEMEN = {
       ['Moos wächst hier auf jedem Stein.', 'Sogar auf meinem Hut.'],
       ['Frag den Turmwächter nach dem Siegel.', 'Er ist freundlicher, als er aussieht.'],
     ],
+    nacht: [
+      ["Nachts steigen Irrlichter aus dem Moor.", "Folge ihnen nie, auch wenn sie schön sind."],
+      ["Der Nebel wird nachts dicker.", "Ich finde den Heimweg nur mit Rufen."],
+      ["Im Schilf quakt und knistert es.", "Das Moor schläft nie ganz."],
+      ["Nachts ist das Moor zauberhaft und gefährlich.", "Meistens beides auf einmal."],
+    ],
   },
   asche: {
     looks: ['schmied', 'wanderer', 'kind', 'bauer', 'dame'],
@@ -95,6 +137,12 @@ export const THEMEN = {
       ['Mit Aschenschuhen kommst du über die Lava.', 'Ohne sie besser nicht.'],
       ['Bei uns brennt immer irgendwo ein Feuer.', 'Meist ein gewolltes.'],
       ['Meine Schmiede läuft das ganze Jahr.', 'Ich wünschte, ich hätte mal Ferien.'],
+    ],
+    nacht: [
+      ["Nachts sieht man die Glut in den Hängen.", "Wie rote Augen, die blinzeln."],
+      ["Die Esse glüht auch nachts.", "Heiß und tröstlich zugleich."],
+      ["In der Dunkelheit ist die Asche warm unter den Füßen.", "Man vergisst fast, dass es Nacht ist."],
+      ["Die Funken steigen höher, wenn es dunkel ist.", "Man könnte glauben, sie wollen zu den Sternen."],
     ],
   },
   frost: {
@@ -107,6 +155,12 @@ export const THEMEN = {
       ['Heißer Tee ist hier Gold wert.', 'Ich teile gern, wenn du frierst.'],
       ['Die Zinne wirkt uralt.', 'Wer sie wohl gebaut hat?'],
     ],
+    nacht: [
+      ["Nachts funkelt der Schnee wie Zucker.", "Aber er ist kälter als Zucker."],
+      ["Die Sterne sind hier eiskalt und klar.", "Ich zähle sie mit klammen Fingern."],
+      ["Nachts knirscht der Frost laut unter den Schuhen.", "Man kann sich nicht anschleichen."],
+      ["Mein Monster wärmt mich nachts besser als jede Decke.", "Ich würde es nie hergeben."],
+    ],
   },
   gipfel: {
     looks: ['wanderer', 'gelehrte', 'dame'],
@@ -114,6 +168,13 @@ export const THEMEN = {
       ['Hier oben ist es still.', 'Man hört die Sterne fast singen.'],
       ['Ich bin hergekommen, um nachzudenken.', 'Es hilft wirklich.'],
       ['Der Gipfel ist nicht für jeden.', 'Aber wer ihn erreicht, versteht ihn.'],
+      ['Zwischen den Säulen wohnte einmal eine ganze Stadt.', 'Heute wohnen nur noch Erinnerungen hier.'],
+    ],
+    nacht: [
+      ["Nachts ist es hier oben, als gehörte man zu den Sternen.", "Das macht mich ganz still."],
+      ["Die Ruinen flüstern nachts lauter.", "Ich verstehe ein paar Wörter."],
+      ["Wenn der Mond aufgeht, sieht man weit.", "Bis zu den Lichtern der anderen Orte."],
+      ["Es heißt, nachts erinnert sich der Berg.", "An alles, was er je gesehen hat."],
     ],
   },
 };

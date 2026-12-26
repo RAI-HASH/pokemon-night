@@ -215,3 +215,14 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 - Übersicht aller Karten: `tools/welt-galerie.html`.
 
 **Als Nächstes (nicht Teil der Welt-Karten):** Menüs im neuen Stil, Attacken-Animationen, Entwicklungen, Pokédex-Bildschirm, Story-Texte und Cutscenes, Musik, Tag/Nacht.
+
+## 6. Die neuen Orte und die Weltkarte (Runde 3 und 4)
+
+Zu den ersten elf Orten kamen **5 neue Städte** (Sonnental, Muschelwall, Eisenau, Hochwind, Schneeglanz) und **30 neue Dörfer**. Sie werden aus Daten gebaut (`data/maps/orte.js`, Bauplan `src/world/ortbau.js`)
+und an eine Eltern-Karte angeschlossen. Jeder Ort hat Häuser mit Innenräumen, einen Trainer (Städte zwei), Auftraggeber (Nebenquests), einen Chronisten, laufende Einwohner und kleine Funde.
+
+Die **Weltkarte** (Pausemenü → Karte) zeigt alle 59 Orte (15 Städte, 30 Dörfer, Routen, Höhlen) als Schemakarte. Die Lage steht in `data/world/weltkarte.js`, die Wege entstehen automatisch aus den Türen.
+Besuchte Orte sind farbig, deren Nachbarn grau mit „?“. Mit dem Flügelpass fliegt man von der Karte aus zu besuchten Städten. Beim Betreten eines Ortes erscheint sein Name als Banner.
+
+Neuer Ort: Eintrag in `orte.js` (Daten), `weltkarte.js` (Lage), `chroniken.js` (Geschichte), `quests-orte.js` (Auftraggeber). Die Tests `orte`, `weltkarte`, `chronik`, `balance` sagen, was fehlt.
+

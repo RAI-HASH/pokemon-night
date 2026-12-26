@@ -65,6 +65,24 @@ Elf Figuren geben 21 Aufgaben, siehe `data/story/quests.js`. Im Pausemenü gibt 
 | Anja | Aschendorf | Level 30, 50, 70, 90 |
 | Kai | Aeternum (nach der Liga) | 1, 3, 10 Kampfturm-Serien |
 
+## Dörfer und Städte: die Chroniken (Runde 4)
+
+In jedem der 30 neuen Dörfer und 5 neuen Städte (siehe `docs/welt-layout.md`, Abschnitt 6) sitzt ein **Chronist** und erzählt die Geschichte des Ortes.
+Jeder Ort hat eine kleine eigene Legende (zum Beispiel der hohle Baum in Birkenau, die Kreidezeichnung in Kabelstein, die zugeklebten Wünsche in Sternenruh).
+Die Kapitel schalten sich nacheinander frei, so zieht die Geschichte den Spieler durch den Ort:
+
+| Kapitel | Dorf (3) | Stadt (4) |
+|---|---|---|
+| 1 | sofort | sofort |
+| 2 | wenn die Aufgaben des Dorfes erledigt sind | wenn die Aufgaben der ersten Figur erledigt sind |
+| 3 | wenn der Dorf-Trainer besiegt ist | wenn die Aufgaben der zweiten Figur erledigt sind |
+| 4 | | wenn beide Stadt-Trainer besiegt sind |
+
+Nach dem letzten Kapitel gibt es ein einmaliges **Geschenk** (Münzen und Gegenstände nach Stufe des Ortes, in Städten ein Goldstein und ein Stein).
+Nach dem Sieg über Champion Aeon sagt jeder Chronist einen zusätzlichen Nachspiel-Satz. Die Städte haben ein **Wahrzeichen**, das am Ortsschild steht.
+Ein Ort ist **komplett**, wenn alle Aufgaben, Trainer und Kapitel erledigt sind; die Weltkarte zeigt dann einen goldenen Stern.
+Tagsüber und nachts sagen die laufenden Einwohner verschiedene Sätze (`nacht` in `data/story/dorfleben.js`).
+
 ## Technik (für Weiterbauen)
 
 - **Szenen:** `STORY_EVENTS` in `data/story/story.js`. Betritt man das Gebiet (`area`), läuft der Text einmal. Mit `battle` folgt ein Kampf.
@@ -74,6 +92,7 @@ Elf Figuren geben 21 Aufgaben, siehe `data/story/quests.js`. Im Pausemenü gibt 
 - **Namensschild:** Schreibweise `"Rhea|Hallo!"` in jedem Text. Über der Textbox erscheint „Rhea“.
 - **Rivale:** `teamBy` im Trainer (je Start-Monster ein Team). `sets` setzt nach dem Sieg einen Merker (z. B. `vael_besiegt`).
 - **Neue Bedingungen** in `src/world/gates.js`: `{ starter: true }` und `{ not: ... }`.
+- **Chroniken:** Texte in `data/story/chroniken.js` (Dorf: `[ortId, Name, [3 Kapitel], danach]`, Stadt: dazu Wahrzeichen), Regeln und Geschenke in `src/systems/chronik/chronik.js`, Stand in `flags.chronik`. Neuer Ort = ein Eintrag in `orte.js` und einer in `chroniken.js` (der Test `tests/chronik.test.js` meldet, wenn einer fehlt).
 
 ## Noch offen für spätere Kapitel
 
