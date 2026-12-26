@@ -18,7 +18,7 @@ export default {
     '#~~~~=~~~~=~~~~~=~~~~~~~~=~~~~~=~#',
     '#================================#',
     '#~~~~=~~~~~~~~~~=~~~~~~~~~~~=~~~~#',
-    '#~~~~=~~~~~~~~S~=~S~~~~~~~~~=~~~~#',
+    '#~~~~=~~~~~~~~~S=S~~~~~~~~~~=~~~~#',
     '#~mmm=mmm~~~~~~~=~~~mmmmmmm~=mmm~#',
     '#~mmm=mmm~~~~~~~=~~~mmmmmmm~=mmm~#',
     '#~mmm=mmm~~~~~~~=~~~mmmmmmm~=mmm~#',
@@ -32,7 +32,7 @@ export default {
     '#~mmmmmm~~=~~~~~=~~~~~~~~~~~=~~~~#',
     '#~mmmmmm~~=================~=~~~~#',
     '#~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~~=~~~~~~~~~~~~~S~~#',
+    '#~~~~~~~~~~~~~~~=S~~~~~~~~~~~~~~~#',
     '##################################',
   ],
 
@@ -46,9 +46,9 @@ export default {
   },
 
   interact: {
-    '14,8': ['Nebelmoor', 'Stege führen zu Haus und Arena.', 'Wer vom Steg tritt, weckt das Moor!'],
-    '18,8': ['Nebelmoor', 'Nördlich: Aschendorf.', 'Der Weg führt über eine Felswand.'],
-    '30,22': ['Hinweis', 'Der Geisterturm liegt im Nordosten.', 'Nur mit Siegel!'],
+    '15,8': ['Nebelmoor', 'Stege führen zu Haus und Arena.', 'Wer vom Steg tritt, weckt das Moor!'],
+    '17,8': ['Nebelmoor', 'Nördlich: Aschendorf.', 'Der Weg führt über eine Felswand.'],
+    '17,22': ['Hinweis', 'Der Geisterturm liegt im Nordosten.', 'Nur mit Siegel!'],
   },
 
   npcs: [

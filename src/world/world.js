@@ -8,6 +8,8 @@ import { drawTile, drawPlayer, drawPerson, drawPlate } from './draw.js';
 import { jetActive, forcedDir } from './movement.js';
 import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
+import { makeCritters, drawCritters, drawBirds } from './ambient.js';
+import { ringOffen } from './platz.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
@@ -41,7 +43,8 @@ export class World {
     this.rows = map.rows;
     this.w = map.rows[0].length;
     this.h = map.rows.length;
-    this.npcs = (map.npcs ?? []).map((n) => ({ ...n }));   // Kopie, damit sich Figuren drehen dürfen
+    this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
+    this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
     if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; }   // Aussehen der Arena-Dreher
   }
 
@@ -91,9 +94,52 @@ export class World {
     return t.solid;
   }
 
+  /** Figuren mit "wander: Radius" laufen langsam um ihren Platz herum. */
+  _updateNpcs(dt) {
+    const p = this.p;
+    for (const n of this.npcs) {
+      if (!n.wander) continue;
+      if (n.moving) {
+        n.wp += dt * 2.4;
+        if (n.wp >= 1) { n.moving = false; n.wp = 0; n.fromX = n.x; n.fromY = n.y; }
+        continue;
+      }
+      n.cool -= dt;
+      if (n.cool > 0) continue;
+      n.cool = 1.4 + Math.random() * 3.6;
+      if (Math.random() < 0.35) { n.dir = ['up', 'down', 'left', 'right'][Math.floor(Math.random() * 4)]; continue; }     // manchmal nur umschauen
+      const dir = ['up', 'down', 'left', 'right'][Math.floor(Math.random() * 4)];
+      const [dx, dy] = VEC[dir];
+      const nx = n.x + dx;
+      const ny = n.y + dy;
+      n.dir = dir;
+      if (!this._npcMayStand(n, nx, ny)) continue;
+      n.fromX = n.x; n.fromY = n.y;
+      n.x = nx; n.y = ny;
+      n.moving = true; n.wp = 0;
+    }
+  }
+
+  /** Darf diese Figur auf das Feld? Nicht in Engstellen, nicht auf Türen und Schildern, nicht zu weit von zu Hause, nicht in andere hinein. */
+  _npcMayStand(n, x, y) {
+    if (Math.abs(x - n.hx) + Math.abs(y - n.hy) > n.wander) return false;
+    const t = this.tileAt(x, y);
+    if (!t || t.solid || t.requires || t.hazard || t.push || t.slide) return false;
+    const key = `${x},${y}`;
+    if (this.map.warps?.[key] || this.map.interact?.[key] || this.map.gates?.[key] || this.map.plates?.[key] || this.map.hidden?.[key]) return false;
+    const p = this.p;
+    if ((p.x === x && p.y === y) || (p.fromX === x && p.fromY === y)) return false;
+    if (this.npcs.some((o) => o !== n && ((o.x === x && o.y === y) || (o.fromX === x && o.fromY === y && o.moving)))) return false;
+    for (const [dx, dy] of Object.values(VEC)) {                       // neben Türen bleiben die Wege frei
+      if (this.map.warps?.[`${x + dx},${y + dy}`]) return false;
+    }
+    return ringOffen((a, b) => { const o = this.tileAt(a, b); return !!o && !o.solid && !o.requires; }, x, y);   // keine Engstelle versperren
+  }
+
   update(dt, input) {
     const p = this.p;
     this.time += dt;
+    this._updateNpcs(dt);
     if (p.turnTimer > 0) p.turnTimer -= dt;
     if (this.hintCooldown > 0) this.hintCooldown -= dt;
 
@@ -108,6 +154,7 @@ export class World {
       const npc = this.npcAt(p.x + dx, p.y + dy);
       if (npc?.text || npc?.trainer || npc?.quest || npc?.questIds) {
         npc.dir = OPPOSITE[p.dir];            // die Figur dreht sich zu dir
+        npc.cool = 4;                          // und bleibt kurz stehen
         this.onInteract(npc.trainer ? { trainerNpc: npc } : npc.questIds ? { questGroup: npc } : npc.quest ? { questNpc: npc } : npc.text);
         return;
       }
@@ -266,11 +313,19 @@ export class World {
     }
 
     // Figuren (hinter dem Spieler, wenn sie weiter oben stehen)
-    const people = this.visibleNpcs().map((n) => ({ y: n.y, draw: () => drawPerson(ctx, n.x * T - camX, n.y * T - camY, T, n.dir, n.look) }));
+    const people = this.visibleNpcs().map((n) => {
+      const nx = n.moving ? n.fromX + (n.x - n.fromX) * n.wp : n.x;
+      const ny = n.moving ? n.fromY + (n.y - n.fromY) * n.wp : n.y;
+      return { y: ny, draw: () => drawPerson(ctx, Math.round(nx * T - camX), Math.round(ny * T - camY), T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
+    });
     people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
-    if (this.env && isOutdoor(this.map)) drawAtmosphere(ctx, W, H, T, this.time, this.env);   // Tageszeit und Wetter
+    if (this.env && isOutdoor(this.map)) {
+      drawCritters(ctx, this.critters, { time: this.time, T, camX, camY, W, H, phase: this.env.phase, weather: this.env.weather });   // Schmetterlinge, Glühwürmchen
+      drawBirds(ctx, { time: this.time, T, W, H, phase: this.env.phase, weather: this.env.weather });
+      drawAtmosphere(ctx, W, H, T, this.time, this.env);   // Tageszeit und Wetter
+    }
 
     // Höhle: dunkel, nur um die Figur ist es hell
     if (this.map.cave) {

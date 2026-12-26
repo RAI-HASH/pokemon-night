@@ -46,6 +46,7 @@ import geheimbasis from './geheimbasis.js';
 import steinhaendler from './steinhaendler.js';
 import schlafkammer from './schlafkammer.js';
 import { withUmwelt } from './umwelt.js';
+import { belebe } from '../../src/world/leben.js';
 
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
@@ -60,6 +61,8 @@ export const MAPS = Object.fromEntries(
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
+// Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
+for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
 
 // Türen der Städte führen zum Eingang der neuen Arenen (jede Arena legt ihren Eingang selbst fest)
 for (const m of Object.values(MAPS)) {

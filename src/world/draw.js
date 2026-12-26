@@ -723,6 +723,16 @@ export const LOOKS = {
   schleier: { hair: '#c8c8e0', skin: '#dcc0a8', top: '#4a2a8a', bottom: '#1c1236', shoe: '#0a0a12', hat: '#6a3ad0', glasses: true },
   magister: { hair: '#e8e8f4', skin: '#e0c8b4', top: '#0e0e26', bottom: '#0e0e26', shoe: '#050510', hat: '#7a4ae8', glasses: true },
   rhea: { hair: '#e0a030', skin: '#f2c9a0', top: '#2fb5a8', bottom: '#3a3a5a', shoe: '#222233', hat: '#f4f4f4' },
+  bauer: { hair: '#8a6a3a', skin: '#e8b890', top: '#c8a24a', bottom: '#5a4a2a', shoe: '#3a2a1a', hat: '#e8d070' },
+  fischer: { hair: '#4a4a5a', skin: '#d8a880', top: '#3a6aa8', bottom: '#2a3a4a', shoe: '#222233', hat: '#2a4a78' },
+  kind: { hair: '#c84a2a', skin: '#f6d2b0', top: '#f0c030', bottom: '#4a8ad8', shoe: '#c8402a' },
+  wanderer: { hair: '#6a4a2a', skin: '#e8b890', top: '#7a8a4a', bottom: '#5a4a3a', shoe: '#3a2a1a', hat: '#8a6a3a' },
+  baecker: { hair: '#2a2a2a', skin: '#f2c9a0', top: '#f4f0e8', bottom: '#8a7a6a', shoe: '#3a2a1a', hat: '#ffffff', apron: true },
+  schmied: { hair: '#2a1a1a', skin: '#c89870', top: '#6a6a78', bottom: '#3a3a44', shoe: '#1a1a22', apron: true },
+  gaertner: { hair: '#d8c8a0', skin: '#f2cfae', top: '#6ab05a', bottom: '#4a6a3a', shoe: '#44334f', hat: '#e8d070', bun: true },
+  dame: { hair: '#2a1a3a', skin: '#f6d2b0', top: '#c84a6a', bottom: '#7a2a4a', shoe: '#44223a', bun: true },
+  matrose: { hair: '#2a2a3a', skin: '#e0a880', top: '#f4f4f4', bottom: '#2a3a67', shoe: '#222233', hat: '#2a3a67' },
+  gelehrte: { hair: '#8a8aa0', skin: '#f2cfae', top: '#4a6a8a', bottom: '#3a3a5a', shoe: '#222233', glasses: true },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
 };
 
