@@ -178,6 +178,7 @@ export class World {
     let budget = dt * (input.isDown('b') ? RUN_SPEED : WALK_SPEED);
     while (budget > 0) {
       if (!p.moving && !this._tryStartStep(input)) break;
+      if (p.jump) budget *= 0.65;                 // Sprung: zwei Felder, etwas gemächlicher
       const need = 1 - p.progress;
       if (budget >= need) {
         budget -= need;
@@ -209,6 +210,12 @@ export class World {
     }
     if (p.turnTimer > 0) return false;
     const [dx, dy] = VEC[d];
+    const kante = this.tileAt(p.x + dx, p.y + dy);
+    if (kante?.ledge === d && !this.npcAt(p.x + dx, p.y + dy) && !this.isBlocked(p.x + 2 * dx, p.y + 2 * dy)) {   // Felsvorsprung: hinunterspringen
+      this._begin(2 * dx, 2 * dy);
+      p.jump = true;
+      return true;
+    }
     if (this.isBlocked(p.x + dx, p.y + dy)) {                // vor eine Wand laufen = nur drehen
       const gate = this.gateAt(p.x + dx, p.y + dy);
       if (gate && !this.can(gate.requires) && this.hintCooldown <= 0) {   // vor einer Sperre: einmal Hinweis, dann kurz Ruhe
@@ -236,6 +243,7 @@ export class World {
     const prev = { x: p.fromX, y: p.fromY };
     p.moving = false;
     p.progress = 0;
+    p.jump = false;
     p.fromX = p.x;
     p.fromY = p.y;
     p.stepCount++;
@@ -318,7 +326,9 @@ export class World {
       const ny = n.moving ? n.fromY + (n.y - n.fromY) * n.wp : n.y;
       return { y: ny, draw: () => drawPerson(ctx, Math.round(nx * T - camX), Math.round(ny * T - camY), T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
     });
-    people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY), T, p.dir, p.stepCount, p.moving) });
+    const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung
+    if (hop) { ctx.fillStyle = 'rgba(10,20,10,0.3)'; ctx.fillRect(Math.round(rx * T - camX + T * 0.2), Math.round(ry * T - camY + T * 0.78), Math.round(T * 0.6), Math.round(T * 0.18)); }
+    people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     if (this.env && isOutdoor(this.map)) {

@@ -226,3 +226,19 @@ Besuchte Orte sind farbig, deren Nachbarn grau mit „?“. Mit dem Flügelpass 
 
 Neuer Ort: Eintrag in `orte.js` (Daten), `weltkarte.js` (Lage), `chroniken.js` (Geschichte), `quests-orte.js` (Auftraggeber). Die Tests `orte`, `weltkarte`, `chronik`, `balance` sagen, was fehlt.
 
+## 7. Wildnis: lange Routen mit eigener Höhle (Runde 6)
+
+Sieben neue Gebiete, je eine lange Route und eine Höhle mit zwei Stockwerken, die nicht in einer Stadt liegt:
+
+| Route | Höhle | angeschlossen an | Stufe |
+|---|---|---|---|
+| Moosweg | Moosgrotte | Flüsterwald (Osten) | 6 |
+| Klippenpfad | Brandungshöhle | Salzbucht (Westen) | 14 |
+| Geröllsteig | Erzspalte | Felsheim (Süden) | 22 |
+| Schilfpfad | Nebelgrotte | Torfhausen (Süden) | 36 |
+| Glutsteig | Schlackenhöhle | Kohlenau (Süden) | 44 |
+| Eiswindweg | Gletscherspalte | Eisbach (Süden) | 56 |
+| Sternenpfad | Uralte Tiefe | Schneeglanz (Osten) | 72 (Nachspiel) |
+
+Neues Gebiet: Eintrag in `data/maps/wildnis.js` und zwei Punkte in `data/world/weltkarte.js` (Route und Höhle). Der Test `tests/wildnis.test.js` prüft Türen, Erreichbarkeit, Trainer, Fundstücke und Stufen.
+

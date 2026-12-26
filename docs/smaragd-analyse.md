@@ -63,3 +63,26 @@ Der **Stil** von Smaragd (Aufbau von Häusern, Land, Wasser, Figuren, Monster-Lo
 jedes Design ist **eigen**: andere Formen, Farben und Namen. Beispiel: Das Pflegehaus hat ein **grünes** Dach
 (statt rot), der Laden ein blaues. Umgesetzt: Umrisse an Gebäuden, Schatten unter Häusern, Uferschaum am Wasser,
 Wegränder, Raster-Schattierung (Dithering) bei den Monstern.
+
+## Routen im Detail (Runde 6, Kartenbilder angesehen)
+
+Diesmal haben wir Kartenbilder einzelner Routen und Höhlen angesehen: Route 104 und Route 119, die Granithöhle und die
+Meteorfälle (Bilder aus dem Bulbagarden-Archiv, nur angeschaut, nichts kopiert oder gespeichert). Was dabei auffällt und was wir daraus gebaut haben:
+
+| Beobachtung | Bei uns (src/world/wildnis.js) |
+|---|---|
+| Routen sind **lang und schmal**: 40 Felder breit, 80 bis 140 lang. Unsere alten Routen waren 30 x 14. | Neue Routen: 28 breit, 50 bis 60 lang |
+| Der **Rand ist nie gerade**: Waldkanten springen vor und zurück, dazwischen Buchten | Rand 2 bis 4 Felder tief, wellig |
+| **Dichte Wälder**: die Baumkronen überlappen, man sieht kein Gras dazwischen, nur am Rand runde Kronen | Bäume neu gezeichnet: runde Krone ohne Quadrat, im Wald füllt dunkles Blätterdach die Lücken |
+| Der **Weg windet sich**, zwei Felder breit, mit Ecken und langen Geraden | Wegpunkte alle ~10 Felder, Weg zwei breit |
+| **Abschnitte** mit eigenem Charakter: Teich mit Steg, Grasfeld, Waldstück, Strand, Felsen | Abschnitte gras, wald, see, lichtung, felsen in wechselnder Reihenfolge |
+| **Felsvorsprünge**: man springt hinunter, aber nicht hinauf (Einbahn-Abkürzung) | Neues Feld `j`, Sprung über zwei Felder mit Hüpfer |
+| **Zäune** und Schilder gliedern offene Flächen | Neues Feld `z` (Holzzaun), Schild am Eingang |
+| **Sackgassen** mit Fundstück hinter Bäumen | Fundstücke dort, wo viele Wände ringsum sind und der Weg weit weg ist |
+| Trainer stehen **am Wegrand** und schauen auf den Weg | Trainer neben dem Weg, Blick auf den Weg, Sichtweite 3 |
+| **Höhlen haben Stockwerke**: Leitern nach unten, Kammern, erhöhte Felskanten mit Licht oben und Schatten unten | Höhle mit 6 Kammern, Gänge, Leiter `v` in die Tiefe; Fels mit hellem Grat und Felswand |
+| Ganz unten liegt **das Seltene** | Unten seltene Monster, Schatz und ein Einsiedler mit einer kleinen Geschichte |
+
+Alle Karten entstehen aus Daten (`data/maps/wildnis.js`) und sind immer gleich (kein Zufall beim Spielen).
+Nach jedem Bauschritt wird geprüft, dass jedes begehbare Feld erreichbar bleibt.
+

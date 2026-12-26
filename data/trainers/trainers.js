@@ -11,6 +11,7 @@ import { TRAINERS_STORY } from './trainers-story.js';
 import { TRAINERS_ARENA } from './trainers-arena.js';
 import { TRAINERS_ORTE } from './trainers-orte.js';
 import { TRAINERS_RHEA } from './trainers-rhea.js';
+import { TRAINERS_WILDNIS } from './trainers-wildnis.js';
 
 const BASIS = {
   timo: {
@@ -270,6 +271,6 @@ const BASIS = {
 };
 
 /** Alle Trainer: Grundspiel und späte Gebiete. */
-export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET, ...TRAINERS_STORY, ...TRAINERS_ARENA, ...TRAINERS_ORTE, ...TRAINERS_RHEA };
+export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET, ...TRAINERS_STORY, ...TRAINERS_ARENA, ...TRAINERS_ORTE, ...TRAINERS_RHEA, ...TRAINERS_WILDNIS };
 
 export const BADGE_TOTAL = 10;   // so viele Arenen soll es am Ende geben

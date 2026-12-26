@@ -201,7 +201,7 @@ export function baueOrt(spec, encountersDerEltern) {
 }
 
 /** Sucht am Rand der Eltern-Karte eine Stelle für den Ausgang. */
-function findeAnschluss(eltern, seite, spec, belegt) {
+export function findeAnschluss(eltern, seite, spec, belegt) {
   const w = eltern.rows[0].length;
   const h = eltern.rows.length;
   const okBoden = (c) => '.,f-i"a'.includes(c);

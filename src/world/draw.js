@@ -94,7 +94,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const isRoof = (n) => !!n && (n.startsWith('roof') || n.startsWith('eave'));
   const isWall = (n) => n === 'wall' || n === 'door';
   const isBuilding = (n) => isRoof(n) || isWall(n);
-  const LAND = ['grass', 'flower', 'tallgrass', 'forestFloor', 'tree', 'sand', 'pine', 'sign', 'pedestal'];
+  const LAND = ['grass', 'flower', 'tallgrass', 'forestFloor', 'tree', 'sand', 'pine', 'sign', 'pedestal', 'ledge', 'fence'];
   const isLand = (n) => LAND.includes(n);
   const SIDES = [['t', 0, -1], ['b', 0, 1], ['l', -1, 0], ['r', 1, 0]];
   const edges = (test, size, color, hi) => {
@@ -114,8 +114,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(...{ t: [0, 0, 16, 1], b: [0, 15, 16, 1], l: [0, 0, 1, 16], r: [15, 0, 1, 16] }[s], OUT);
     }
   };
-  const groundShadow = () => {                                    // Schatten unter Häusern
+  const groundShadow = () => {                                    // Schatten unter Häusern und Felsen
     if (isWall(nb(0, -1))) r(0, 0, 16, 3, 'rgba(20,20,50,0.18)');
+    else if (nb(0, -1) === 'rock') r(0, 0, 16, 2, 'rgba(20,20,50,0.2)');
   };
 
   const floorTile = () => {
@@ -123,6 +124,101 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     r(0, 0, 16, 16, light ? '#ece2cc' : '#ddd0b6');
     r(0, 15, 16, 1, 'rgba(0,0,0,0.08)');
     r(15, 0, 1, 16, 'rgba(0,0,0,0.08)');
+  };
+
+  // ---- Bäume: kein Quadrat mehr. Boden wie in der Umgebung, Krone mit Umriss.
+  // Stehen Bäume dicht, füllt dunkles Blätterdach die Lücken; am Waldrand bleibt die Kante rund.
+  const isTreeN = (n) => n === 'tree' || n === 'pine';
+  const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor' };
+  const groundName = () => {
+    const count = {};
+    for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const n = nb(dx, dy);
+      if (!n || isTreeN(n)) continue;
+      const g = GROUND_OF[n] ?? (['grass', 'tallgrass', 'flower', 'path', 'sign', 'itemBall', 'berrybush', 'ledge', 'fence', 'bush'].includes(n) ? 'grass' : null);
+      if (!g) continue;                                             // Fels, Wasser, Wände zählen nicht als Boden
+      count[g] = (count[g] ?? 0) + (dx && dy ? 1 : 2);
+    }
+    let best = 'grass', bestN = 0;
+    for (const [g, c] of Object.entries(count)) if (c > bestN) { best = g; bestN = c; }
+    if (!bestN && name === 'pine') return 'forestFloor';
+    return best;
+  };
+  const TREE_COL = {
+    leaf: { O: '#173d1d', h: '#7fd46a', m: '#4caa48', d: '#2f8038', D: '#1f5a2a', canopy: '#1b4a24' },
+    pine: { O: '#132f22', h: '#6cc48a', m: '#36905a', d: '#25704a', D: '#1a5238', canopy: '#16402c' },
+  };
+  const LEAF = [
+    '.....OOOOOO.....',
+    '...OOhhhmmmOO...',
+    '..OhhhhmmmmmdO..',
+    '.OhhhmmmmhmmmdO.',
+    '.OhhmmmmhhmmmdO.',
+    'OhhmmmmmmmmmmddO',
+    'OhmmmhmmmmmmdddO',
+    'OmmmhhmmmmmmmddO',
+    'OmmmmmmmmmdmmddO',
+    'OmmmmmmmdmmmdDDO',
+    '.OdmmmmmmmmddDO.',
+    '.ODddmmmdddDDDO.',
+    '..ODDddddDDDOO..',
+    '...OOODDDOOO....',
+  ];
+  const PINE = [
+    '.......OO.......',
+    '......OhmO......',
+    '.....OhhmdO.....',
+    '....OhhmmmdO....',
+    '.....OOmmdO.....',
+    '....OhhmmmdO....',
+    '...OhhmmmmmdO...',
+    '..OhmmmmmmmddO..',
+    '...OOOmmmdOOO...',
+    '...OhhmmmmmdO...',
+    '..OhhmmmmmmddO..',
+    '.OhmmmmmmmmmddO.',
+    '.ODddmmmmdddDDO.',
+    '..OOOOOOOOOOOO..',
+  ];
+  const ground = () => {                                          // Boden wie in der Umgebung (für Büsche, Steine, Schilder)
+    const g = groundName();
+    if (g === 'grass') grass(); else drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);
+  };
+  const treeTile = (pine) => {
+    const C = TREE_COL[pine ? 'pine' : 'leaf'];
+    const g = groundName();
+    drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);              // Boden darunter (Gras, Schnee, Sand, Waldboden ...)
+    const up = isTreeN(nb(0, -1)), dn = isTreeN(nb(0, 1)), lf = isTreeN(nb(-1, 0)), rt = isTreeN(nb(1, 0));
+    // Blätterdach zwischen den Kronen: Seiten zu Nachbarbäumen, Ecken nur, wenn alle drei Nachbarn Bäume sind
+    if (up) r(4, 0, 8, 4, C.canopy);
+    if (dn) r(3, 10, 10, 6, C.canopy);
+    if (lf) r(0, 4, 4, 10, C.canopy);
+    if (rt) r(12, 4, 4, 10, C.canopy);
+    if (up && lf && isTreeN(nb(-1, -1))) r(0, 0, 5, 5, C.canopy);
+    if (up && rt && isTreeN(nb(1, -1))) r(11, 0, 5, 5, C.canopy);
+    if (dn && lf && isTreeN(nb(-1, 1))) r(0, 10, 5, 6, C.canopy);
+    if (dn && rt && isTreeN(nb(1, 1))) r(11, 10, 5, 6, C.canopy);
+    if (!dn) {                                                      // Stamm und Schatten nur, wo man ihn sieht
+      r(3, 14, 10, 2, 'rgba(10,30,15,0.28)');
+      r(6, 12, 4, 4, OUT);
+      r(7, 12, 2, 3, pine ? '#6a4424' : '#7a5028');
+      r(7, 12, 1, 3, pine ? '#8a5c34' : '#9a6a3a');
+    }
+    const mask = pine ? PINE : LEAF;
+    const flip = pick(2, 6) === 1 && !pine;                          // gespiegelte Kronen: weniger Gleichförmigkeit
+    for (let y = 0; y < mask.length; y++) {
+      const row = mask[y];
+      for (let x = 0; x < 16; x++) {
+        const c = row[flip ? 15 - x : x];
+        if (c === '.') continue;
+        r(x, y, 1, 1, C[c]);
+      }
+    }
+    if (fx.snowy || g === 'snow') {                                  // Schneehäubchen
+      r(pine ? 6 : 5, pine ? 1 : 1, pine ? 3 : 6, 1, '#f4f8ff');
+      r(pine ? 5 : 3, pine ? 5 : 2, pine ? 5 : 4, 1, '#e4ecfa');
+      if (pine) r(4, 9, 7, 1, '#e4ecfa');
+    }
   };
 
   switch (name) {
@@ -149,18 +245,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(3 + pick(8, 13), 12, 1, 1, '#fff2c8');
       break;
 
-    case 'tree':                                                     // Rand-Baum: Kronen laufen ineinander
-      r(0, 0, 16, 16, '#2c6e2e');
-      r(0, 0, 16, 16, (tx + ty) % 2 ? '#2c6e2e' : '#32792f');
-      r(0, 9, 16, 7, '#1f5524');
-      for (let i = 0; i < 3; i++) {
-        const bx = (i * 6 + pick(3, 4)) % 12;
-        r(bx, 1 + (i % 2) * 5, 5, 5, '#46a046');
-        r(bx, 1 + (i % 2) * 5, 3, 2, '#6fcf62');
-        r(bx + 1, 5 + (i % 2) * 5, 4, 1, '#1f5524');
-      }
-      r(6, 12, 4, 4, '#5b3a1c');
-      r(6, 12, 1, 4, '#7a5028');
+    case 'tree':                                                     // Laubbaum: runde Krone auf dem Boden, im Wald wachsen die Kronen zusammen
+      treeTile(false);
       break;
 
     case 'water': {
@@ -237,15 +323,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     // ---------- Sperren: mit passender Fähigkeit sieht man sie "geöffnet" ----------
     case 'bush': {
-      grass();
+      ground();
       if (fx.abilities?.sichel) {                                    // abgeschnitten: nur noch Stümpfe
         for (const [sx, sy] of [[3, 5], [9, 3], [11, 10], [5, 11]]) { r(sx, sy, 2, 2, '#7a5a30'); r(sx, sy, 2, 1, '#b08848'); }
         r(6, 8, 3, 1, '#5aa83c');
         break;
       }
-      r(0, 3, 16, 12, OUT);
-      r(1, 2, 14, 12, '#2f7a2c');
-      r(2, 1, 12, 5, '#3f9a38');
+      r(1, 3, 14, 12, OUT); r(0, 5, 16, 8, OUT); r(3, 1, 10, 2, OUT);
+      r(1, 4, 14, 10, '#2f7a2c'); r(3, 2, 10, 2, '#2f7a2c');
+      r(3, 2, 10, 4, '#3f9a38');
       for (const [bx, by] of [[3, 3], [8, 2], [11, 6], [4, 8], [9, 9]]) { r(bx, by, 3, 2, '#7ad852'); r(bx, by, 1, 1, '#c8f6a0'); }
       r(1, 11, 14, 3, '#1f5a22');
       r(2, 14, 12, 1, 'rgba(0,0,0,0.25)');
@@ -253,7 +339,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
 
     case 'boulder': {
-      grass();
+      ground();
       if (fx.abilities?.kraftring) {                                 // beiseite geschoben: Geröll
         r(2, 11, 4, 3, OUT); r(3, 11, 2, 2, '#9a9aaa');
         r(9, 12, 5, 3, OUT); r(10, 12, 3, 2, '#8a8a9c');
@@ -308,7 +394,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
 
     case 'itemBall':
-      grass();
+      ground();
       r(4, 4, 8, 8, OUT);
       r(5, 5, 6, 3, '#e8483c');
       r(5, 8, 6, 3, '#f4f4f4');
@@ -372,7 +458,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
     case 'sign':
-      grass();
+      ground();
       r(7, 9, 2, 7, '#5b3a1c');
       r(1, 1, 14, 9, OUT);
       r(2, 2, 12, 7, '#d9a85f');
@@ -538,29 +624,39 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       if (h % 5 === 0) r(10, 5, 1, 1, '#f0d060');
       break;
 
-    case 'pine':
-      r(0, 0, 16, 16, '#3f8a3a');
-      r(7, 12, 2, 4, '#5b3a1c');
-      r(2, 8, 12, 5, OUT);
-      r(3, 9, 10, 3, '#2a6a3a');
-      r(3, 5, 10, 4, OUT);
-      r(4, 6, 8, 3, '#2f7a42');
-      r(5, 1, 6, 5, OUT);
-      r(6, 2, 4, 3, '#3c9650');
-      r(6, 2, 2, 2, '#6fcf8a');
-      r(3, 9, 10, 1, '#1f5030');
+    case 'pine':                                                     // Nadelbaum: spitze Krone, gleiche Regeln wie der Laubbaum
+      treeTile(true);
       break;
 
-    case 'rock':
-      r(0, 0, 16, 16, '#5a5870');
-      r(0, 0, 16, 2, '#8a88a4');
-      r(1, 3 + pick(3, 3), 6, 3, '#6e6c88');
-      r(9, 8 + pick(3, 7), 6, 4, '#6e6c88');
-      r(2, 9, 5, 1, '#3e3c52');
-      r(10, 4, 1, 3, '#3e3c52');
-      r(0, 13, 16, 3, '#3e3c52');
-      r(3, 1, 1, 1, '#b8b6d0');
+    case 'rock': {                                                   // Fels: dunkle Masse, oben eine helle Kante, unten eine Felswand mit Rissen
+      const isR = (n) => n === 'rock' || n === 'crystal' || n === null;      // außerhalb der Karte zählt als Fels
+      const up = isR(nb(0, -1)), dn = isR(nb(0, 1)), lf = isR(nb(-1, 0)), rt = isR(nb(1, 0));
+      r(0, 0, 16, 16, '#4a4862');
+      r(1 + pick(5, 2), 2 + pick(5, 5), 6, 4, '#5a5876');                   // Buckel
+      r(1 + pick(5, 2), 2 + pick(5, 5), 3, 1, '#6e6c8e');
+      r(8 + pick(4, 8), 8 + pick(4, 11), 5, 3, '#56546e');
+      r(8 + pick(4, 8), 8 + pick(4, 11), 2, 1, '#6a6888');
+      if (h % 3 === 0) r(4 + pick(6, 13), 12, 2, 1, '#38364c');
+      if (!up) {                                                    // Grat: Licht von oben
+        r(0, 0, 16, 3, '#8a88a8');
+        r(0, 0, 16, 1, '#b2b0cc');
+        r(2 + pick(8, 4), 1, 3, 1, '#c8c6de');
+        r(0, 3, 16, 1, '#34324a');
+      }
+      if (!dn) {                                                    // Felswand zum Boden hin
+        r(0, 9, 16, 7, '#3a3850');
+        r(0, 9, 16, 1, '#5e5c7a');
+        r(2 + pick(3, 3), 10, 1, 5, '#28263a');
+        r(7 + pick(3, 6), 11, 1, 4, '#28263a');
+        r(12 + pick(2, 9), 10, 1, 3, '#28263a');
+        r(0, 15, 16, 1, OUT);
+      }
+      if (!lf) { r(0, 0, 1, 16, OUT); r(1, up ? 0 : 3, 1, dn ? 16 : 6, '#6a6888'); }
+      if (!rt) { r(15, 0, 1, 16, OUT); r(14, up ? 0 : 3, 1, dn ? 16 : 6, '#3a3850'); }
+      if (!up && !lf) r(0, 0, 2, 2, '#34324a');
+      if (!up && !rt) r(14, 0, 2, 2, '#34324a');
       break;
+    }
 
     case 'caveFloor':
       r(0, 0, 16, 16, '#4c4660');
@@ -568,6 +664,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(2 + pick(8, 3), 3 + pick(8, 6), 3, 2, '#5e5878');
       r(9 + pick(4, 9), 10 + pick(4, 12), 2, 1, '#3a3450');
       if (h % 4 === 0) r(6, 7, 1, 1, '#7a7498');
+      if (h % 7 === 0) { r(3 + pick(6, 2), 9 + pick(4, 7), 2, 2, '#38324a'); r(3 + pick(6, 2), 9 + pick(4, 7), 1, 1, '#6a6488'); }   // Kiesel
+      if (nb(0, -1) === 'rock' || nb(0, -1) === 'crystal') r(0, 0, 16, 3, 'rgba(10,6,20,0.35)');                                  // Schatten unter der Felswand
+      if (nb(-1, 0) === 'rock') r(0, 0, 2, 16, 'rgba(10,6,20,0.2)');
       break;
 
     case 'crystal': {
@@ -610,8 +709,44 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(5, 5, 6, 11, '#181424');
       break;
 
+    case 'ledge': {                                                  // Felsvorsprung: Boden oben, Erdkante unten (man springt hinunter)
+      ground();
+      const lf = nb(-1, 0) === 'ledge', rt = nb(1, 0) === 'ledge';
+      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, '#3f8a30');                 // Grasrand
+      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#8bdc66');
+      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, '#a8743c');                // Erdkante
+      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#d0a060');
+      r(lf ? 0 : 2, 13, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#6e4420');
+      r(lf ? 0 : 2, 14, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 2, 'rgba(20,40,10,0.25)');    // Schatten darunter
+      if (!lf) r(1, 8, 1, 6, '#6e4420');
+      if (!rt) r(14, 8, 1, 6, '#6e4420');
+      for (let i = 2 + pick(3, 2); i < 14; i += 5) r(i, 11, 2, 1, '#8a5a2c');
+      break;
+    }
+
+    case 'fence': {                                                  // Holzzaun: Pfosten und zwei Latten, Latten nur zu Nachbarzäunen
+      ground();
+      const lf = nb(-1, 0) === 'fence', rt = nb(1, 0) === 'fence';
+      const up = nb(0, -1) === 'fence', dn = nb(0, 1) === 'fence';
+      if (lf || rt || (!up && !dn)) {
+        r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 1, '#d8a868');
+        r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 1, '#c08850');
+      }
+      if (up || dn) r(7, up ? 0 : 6, 2, dn ? (up ? 16 : 10) : 10, '#b07a40');
+      r(6, 3, 4, 11, OUT); r(7, 4, 2, 9, '#c89058'); r(7, 4, 1, 9, '#e8b878');
+      r(5, 14, 6, 1, 'rgba(0,0,0,0.25)');
+      break;
+    }
+
+    case 'ladder':                                                   // Leiter in der Höhle: Loch mit Sprossen
+      drawTile(ctx, 'caveFloor', ox, oy, T, tx, ty, time, fx, nb);
+      r(2, 2, 12, 12, OUT); r(3, 3, 10, 10, '#141020');
+      r(4, 1, 1, 14, '#a07a48'); r(11, 1, 1, 14, '#a07a48');
+      for (let y = 3; y < 14; y += 3) { r(4, y, 8, 1, '#c89a60'); r(4, y + 1, 8, 1, '#5a4020'); }
+      break;
+
     case 'berrybush': {                                              // Beerenbusch: mit Beeren (bereit) oder nur Laub
-      grass();
+      ground();
       r(2, 5, 12, 10, OUT); r(3, 4, 10, 10, '#2f8a3a'); r(4, 3, 8, 3, '#3fa84a'); r(3, 11, 10, 3, '#1f6a2c');
       r(5, 6, 2, 1, '#6bd070'); r(9, 8, 2, 1, '#6bd070');
       if (fx.berryReady?.(tx, ty)) {

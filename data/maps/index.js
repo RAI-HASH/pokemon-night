@@ -48,7 +48,9 @@ import schlafkammer from './schlafkammer.js';
 import { withUmwelt } from './umwelt.js';
 import { belebe } from '../../src/world/leben.js';
 import { ORTE } from './orte.js';
-import { baueOrte } from '../../src/world/ortbau.js';
+import { baueOrte, findeAnschluss } from '../../src/world/ortbau.js';
+import { WILDNISSE } from './wildnis.js';
+import { baueWildnisse } from '../../src/world/wildnis.js';
 import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
@@ -75,6 +77,9 @@ export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
 
 // Auftraggeber der neuen Orte (Nebenquests) auf freie Plätze
 for (const o of ORTE) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id), ...RHEA_FIGUREN.filter((r) => r.ort === o.id)]));
+
+// Wildnis: lange Routen mit eigener Höhle am Ende (data/maps/wildnis.js, Bauplan: src/world/wildnis.js)
+export const WILDNIS_FEHLEND = baueWildnisse(WILDNISSE, MAPS, findeAnschluss);
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
