@@ -18,9 +18,9 @@ export default {
     't"GGGG"""",,"""""""""t',
     ',,,,,,,,,,,,"""""""""t',
     't"GGGG"""""""""""""""t',
-    't""""""""""~~~"""""""t',
-    't"""""""""~~~~"""""""t',
-    't""""""""""~~~"""""""t',
+    'ttttt""""""~~~"""""""t',
+    't"""u"""""~~~~"""""""t',
+    't"T"t""""""~~~"""""""t',
     'tttttttttttttttttttttt',
   ],
 
@@ -29,7 +29,9 @@ export default {
     '18,3': { map: 'kristallhoehle', x: 8, y: 12, dir: 'up' },
   },
 
-  interact: {},
+  interact: {
+    '2,12': { item: 'heiltrank', n: 3, id: 'wald_trank', leave: '"' },     // hinter dem Busch: erst mit Sichel erreichbar
+  },
   npcs: [],
 
   encounters: [

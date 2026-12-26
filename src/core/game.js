@@ -21,15 +21,11 @@ import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../mo
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
-import fluesterwald from '../../data/maps/fluesterwald.js';
-import kristallhoehle from '../../data/maps/kristallhoehle.js';
-import kristallstadt from '../../data/maps/kristallstadt.js';
-import { pflegehaus, laden, wohnhaus, arena } from '../../data/maps/innen.js';
 import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
+import { MAPS } from '../../data/maps/index.js';
+import { ABILITIES } from '../../data/world/abilities.js';
+import { meets } from '../world/gates.js';
 
-const MAPS = Object.fromEntries(
-  [startdorf, fluesterwald, kristallhoehle, kristallstadt, pflegehaus, laden, wohnhaus, arena].map((m) => [m.id, m]),
-);
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
 const HEAL_BEEPS = [1.3, 1.9, 2.5]; // Piep, Piep, Piep
@@ -76,13 +72,15 @@ export class Game {
     this.flags = saved?.flags ?? {};
     this.flags.defeated ??= {};     // besiegte Trainer: { id: true }
     this.flags.badges ??= [];       // Orden
+    this.flags.abilities ??= {};    // Fähigkeiten: { sichel: true, ... } (data/world/abilities.js)
+    this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
+    this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
 
     this.world = new World(map, player);
+    this._hookWorld();
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
-    if (this.world.isBlocked(player.x, player.y)) this.world = new World(startdorf, startdorf.spawn);
-    this.world.onInteract = (entry) => this._interact(entry);
-    this.world.onStep = (x, y) => this._onStep(x, y);
+    if (this.world.isBlocked(player.x, player.y)) { this.world = new World(startdorf, startdorf.spawn); this._hookWorld(); }
 
     this.playtime = saved?.playtime ?? 0;
     this.dialog = new Dialog();
@@ -101,6 +99,7 @@ export class Game {
       getMoney: () => this.money,
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
+      getAbilities: () => Object.keys(ABILITIES).filter((id) => this.flags.abilities[id]).map((id) => ({ id, ...ABILITIES[id] })),
     });
 
     this._bindLifecycle();
@@ -110,6 +109,18 @@ export class Game {
 
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this._frame(t));
+  }
+
+  /** Verbindet die Welt mit dem Spiel: Ereignisse, Fähigkeiten, Bedingungen. */
+  _hookWorld() {
+    const w = this.world;
+    w.onInteract = (entry) => this._interact(entry);
+    w.onStep = (x, y) => this._onStep(x, y);
+    w.can = (id) => !!this.flags.abilities[id];
+    w.check = (req) => meets(this.flags, req);
+    w.taken = this.flags.taken;
+    w.fx.abilities = this.flags.abilities;
+    w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
   }
 
   /** Spielstand speichern. */
@@ -135,6 +146,7 @@ export class Game {
       return;
     }
     if (entry.give) this._giveStarter(entry.give);
+    if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
@@ -145,6 +157,16 @@ export class Game {
         this.save();
       }));
     }
+  }
+
+  /** Fundstück am Boden aufheben: landet im Beutel und verschwindet von der Karte. */
+  _pickUp(e) {
+    if (this.flags.taken[e.id]) return;
+    this.flags.taken[e.id] = true;
+    this.items[e.item] = (this.items[e.item] ?? 0) + (e.n ?? 1);
+    this.dialog.open(`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`);
+    jingle();
+    this.save();
   }
 
   // ---------------- Trainer ----------------
@@ -192,6 +214,10 @@ export class Game {
         lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
       }
     }
+    if (t.ability && !this.flags.abilities[t.ability]) {
+      this.flags.abilities[t.ability] = true;
+      lines.push(`Du erhältst: ${ABILITIES[t.ability].name}! ${ABILITIES[t.ability].desc}`);
+    }
     if (lines.length) this.dialog.open(lines);
     this.save();
   }
@@ -199,7 +225,7 @@ export class Game {
   /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */
   _checkSight(x, y) {
     const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-    for (const npc of this.world.npcs) {
+    for (const npc of this.world.visibleNpcs()) {
       if (!npc.trainer || !npc.sight || this.flags.defeated[npc.trainer]) continue;
       const [dx, dy] = vec[npc.dir];
       for (let i = 1; i <= npc.sight; i++) {
@@ -255,7 +281,10 @@ export class Game {
     }
     this.dialog.open(
       ['Willkommen im Pflegehaus!', 'Gib mir deine Monster, ich päppele sie wieder auf.'],
-      () => { this.heal = { t: 0 }; },
+      () => {
+        this.heal = { t: 0 };
+        if (this.world.map.respawn) this.flags.respawn = this.world.map.respawn;     // hier wachst du nach einer Niederlage auf
+      },
     );
   }
 
@@ -329,6 +358,13 @@ export class Game {
     if (this.safeSteps > 0) this.safeSteps--;
     const warp = this.world.map.warps?.[`${x},${y}`];
     if (warp) {
+      if (!meets(this.flags, warp.requires)) {            // verschlossene Tür (z. B. Einbahn-Tür von der falschen Seite)
+        const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[this.world.p.dir];
+        this.world.teleport({ x: x - dx, y: y - dy, dir: this.world.p.dir });
+        this.dialog.open(warp.lockedText ?? 'Verschlossen.');
+        return true;
+      }
+      if (warp.setsFlag) this.flags.set[warp.setsFlag] = true;
       this._warp(warp);
       return true;
     }
@@ -369,7 +405,8 @@ export class Game {
     this.safeSteps = SAFE_STEPS_AFTER_BATTLE;
     if (result === 'lose') {
       healAll(this.party);
-      this.world.setMap(startdorf, startdorf.respawn);
+      const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };      // zuletzt besuchtes Pflegehaus
+      this.world.setMap(MAPS[r.map] ?? startdorf, r);
       this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Pflegehaus gesund gepflegt.']);
     }
     this.save();

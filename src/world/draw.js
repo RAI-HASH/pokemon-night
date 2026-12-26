@@ -224,6 +224,88 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
+    // ---------- Sperren: mit passender Fähigkeit sieht man sie "geöffnet" ----------
+    case 'bush': {
+      grass();
+      if (fx.abilities?.sichel) {                                    // abgeschnitten: nur noch Stümpfe
+        for (const [sx, sy] of [[3, 5], [9, 3], [11, 10], [5, 11]]) { r(sx, sy, 2, 2, '#7a5a30'); r(sx, sy, 2, 1, '#b08848'); }
+        r(6, 8, 3, 1, '#5aa83c');
+        break;
+      }
+      r(0, 3, 16, 12, OUT);
+      r(1, 2, 14, 12, '#2f7a2c');
+      r(2, 1, 12, 5, '#3f9a38');
+      for (const [bx, by] of [[3, 3], [8, 2], [11, 6], [4, 8], [9, 9]]) { r(bx, by, 3, 2, '#7ad852'); r(bx, by, 1, 1, '#c8f6a0'); }
+      r(1, 11, 14, 3, '#1f5a22');
+      r(2, 14, 12, 1, 'rgba(0,0,0,0.25)');
+      break;
+    }
+
+    case 'boulder': {
+      grass();
+      if (fx.abilities?.kraftring) {                                 // beiseite geschoben: Geröll
+        r(2, 11, 4, 3, OUT); r(3, 11, 2, 2, '#9a9aaa');
+        r(9, 12, 5, 3, OUT); r(10, 12, 3, 2, '#8a8a9c');
+        break;
+      }
+      r(1, 3, 14, 12, OUT);
+      r(2, 3, 12, 11, '#8a8a9c');
+      r(3, 4, 7, 4, '#b4b4c4');
+      r(3, 4, 3, 1, '#dcdce8');
+      r(9, 9, 5, 4, '#6a6a7c');
+      r(4, 10, 4, 1, '#6a6a7c');
+      r(1, 14, 14, 1, 'rgba(0,0,0,0.25)');
+      break;
+    }
+
+    case 'cliff': {
+      if (fx.abilities?.kletterhaken) {                              // mit Haken und Seil: Weg nach oben
+        r(0, 0, 16, 16, '#7a6a58');
+        r(5, 0, 2, 16, '#c8a870'); r(9, 0, 2, 16, '#c8a870');
+        for (let y = 1; y < 16; y += 3) r(5, y, 6, 1, '#e8d098');
+        r(5, 0, 1, 16, '#e8d098');
+        break;
+      }
+      r(0, 0, 16, 16, '#6a5a4c');
+      r(0, 0, 16, 5, '#8a7a68');
+      for (let i = 0; i < 4; i++) { r(i * 4 + (pick(3, 3)), 5, 1, 11, '#4a3c30'); }
+      r(0, 5, 16, 1, '#4a3c30');
+      r(2 + pick(5, 5), 8, 4, 1, '#9a8a76');
+      r(0, 15, 16, 1, OUT);
+      break;
+    }
+
+    case 'rapids': {
+      r(0, 0, 16, 16, '#2f6fc0');
+      const wv = Math.floor(time * 3 + tx + ty) % 4;
+      for (let i = 0; i < 4; i++) r((i * 5 + wv * 3) % 14, 2 + i * 4, 5, 1, '#cfe8ff');   // schnelle Strömung
+      r(0, 14, 16, 2, '#245aa0');
+      if (fx.abilities?.floss) {                                     // Floß aus Baumstämmen
+        r(1, 5, 14, 7, OUT);
+        for (let i = 0; i < 3; i++) { r(2, 6 + i * 2, 12, 2, i % 2 ? '#8a5a30' : '#a8743c'); r(2, 6 + i * 2, 12, 1, '#c89458'); }
+      }
+      break;
+    }
+
+    case 'lava': {
+      const g2 = Math.floor(time * 2 + tx * 2 + ty) % 3;
+      r(0, 0, 16, 16, '#c8341c');
+      r(0, 0, 16, 16, g2 === 0 ? 'rgba(255,140,40,0.35)' : 'rgba(255,200,60,0.15)');
+      for (const [lx, ly] of [[2, 3], [9, 2], [5, 9], [11, 11], [1, 13]]) r(lx + (g2 === 1 ? 1 : 0), ly, 4, 2, '#ffb030');
+      if (fx.abilities?.aschenschuhe) { r(0, 0, 16, 16, 'rgba(40,20,20,0.55)'); r(3, 4, 10, 8, '#3a2a28'); }   // erkaltete Kruste
+      break;
+    }
+
+    case 'itemBall':
+      grass();
+      r(4, 4, 8, 8, OUT);
+      r(5, 5, 6, 3, '#e8483c');
+      r(5, 8, 6, 3, '#f4f4f4');
+      r(5, 7, 6, 1, OUT);
+      r(7, 7, 2, 2, '#ffffff');
+      r(5, 5, 2, 1, '#ff9a8c');
+      break;
+
     case 'sign':
       grass();
       r(7, 9, 2, 7, '#5b3a1c');

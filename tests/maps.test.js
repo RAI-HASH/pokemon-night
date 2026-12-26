@@ -4,17 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import startdorf from '../data/maps/startdorf.js';
-import fluesterwald from '../data/maps/fluesterwald.js';
-import kristallhoehle from '../data/maps/kristallhoehle.js';
-import kristallstadt from '../data/maps/kristallstadt.js';
+import { MAPS as maps } from '../data/maps/index.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
-import * as innen from '../data/maps/innen.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { ITEMS } from '../data/items/items.js';
 import { SHOPS } from '../data/items/shops.js';
 
-const maps = { startdorf, fluesterwald, kristallhoehle, kristallstadt, ...innen };
 const solidAt = (m, x, y) => TILE_INFO[m.rows[y]?.[x]]?.solid ?? true;
 
 for (const [id, m] of Object.entries(maps)) {

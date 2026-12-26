@@ -5,7 +5,7 @@ import { drawFrame, drawListBox } from './list-box.js';
 import { drawPartyList } from './party-list.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 
-const ITEM_LABELS = ['Weiter', 'Team', 'Beutel', 'Speichern'];
+const ITEM_LABELS = ['Weiter', 'Team', 'Beutel', 'Fähigkeiten', 'Speichern'];
 
 export class PauseMenu {
   /**
@@ -16,7 +16,8 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10 }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [] }) {
+    this.getAbilities = getAbilities;
     this.onSave = onSave;
     this.getPlaytime = getPlaytime;
     this.getParty = getParty;
@@ -25,7 +26,7 @@ export class PauseMenu {
     this.getBadges = getBadges;
     this.badgeTotal = badgeTotal;
     this.active = false;
-    this.view = 'menu';       // 'menu' | 'team' | 'bag'
+    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'skills'
     this.index = 0;
     this.message = '';
     this.time = 0;
@@ -63,6 +64,7 @@ export class PauseMenu {
       if (choice === 'Weiter') this.close();
       if (choice === 'Team') this.view = 'team';
       if (choice === 'Beutel') this.view = 'bag';
+      if (choice === 'Fähigkeiten') this.view = 'skills';
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
       }
@@ -83,7 +85,16 @@ export class PauseMenu {
         time: this.time,
       });
     } else if (this.view === 'bag') this._renderBag(ctx, W, H, T);
+    else if (this.view === 'skills') this._renderSkills(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
+  }
+
+  _renderSkills(ctx, W, H, T) {
+    const owned = this.getAbilities();
+    const rows = owned.length
+      ? owned.map((a) => ({ label: a.name, right: "✔" }))
+      : [{ label: 'Noch keine Fähigkeiten.', disabled: true }, { label: 'Besiege Arenaleiter!', disabled: true }];
+    drawListBox(ctx, W, H, T, { title: 'FÄHIGKEITEN', rows, index: -1, footer: 'B = zurück' });
   }
 
   _renderBag(ctx, W, H, T) {
@@ -102,7 +113,7 @@ export class PauseMenu {
 
   _renderMenu(ctx, W, H, T) {
     const boxW = Math.min(W - T, T * 7);
-    const boxH = T * 6.4;
+    const boxH = T * 7.2;
     const x = Math.round((W - boxW) / 2);
     const y = Math.round((H - boxH) / 2);
     const fontSize = Math.round(T * 0.6);

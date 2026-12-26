@@ -31,6 +31,22 @@ export const TRAINERS = {
     win: ['Okay, okay. Du darfst durch.'],
     after: ['Viel Glück gegen Kira!'],
   },
+  lena: {
+    name: 'Wanderin Lena',
+    team: [{ species: 'ruedan', level: 9 }, { species: 'pieps', level: 9 }],
+    reward: 380,
+    intro: ['Nach Westen? Dann musst du an meinem Rüdan vorbei!'],
+    win: ['Du bist wirklich stark.'],
+    after: ['Hinter den Büschen liegt noch etwas.', 'Ohne Sichel kommt man nicht ran.'],
+  },
+  jonas: {
+    name: 'Hirte Jonas',
+    team: [{ species: 'kuhloss', level: 10 }],
+    reward: 400,
+    intro: ['Meine Kuhloss lässt sich von nichts aufhalten!'],
+    win: ['Sogar das hat nicht gereicht ...'],
+    after: ['Der Weg nach Salzbucht wird bald fertig, sagt man.'],
+  },
   kira: {
     name: 'Arenaleiterin Kira',
     team: [
@@ -43,6 +59,7 @@ export const TRAINERS = {
     win: ['Beeindruckend! Du hast gewonnen.'],
     after: ['Du trägst das Blatt-Siegel. Weitere Arenen warten auf dich!'],
     badge: 'Blatt-Siegel',
+    ability: 'sichel',
     gift: { kraftelixier: 2 },
   },
 };

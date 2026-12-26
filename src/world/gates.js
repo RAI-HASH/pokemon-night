@@ -1,0 +1,19 @@
+// Bedingungen für Wächter, Türen und Sperren. Reine Funktionen: gut testbar, kein Browser nötig.
+//
+// Eine Bedingung ("req") ist ein Objekt mit einem dieser Felder:
+//   { ability: 'sichel' }    Fähigkeit vorhanden
+//   { defeated: 'kira' }     Trainer besiegt
+//   { badge: 'Blatt-Siegel' } Orden vorhanden
+//   { flag: 'abkuerzung1' }  Merker gesetzt (z. B. von einer Einbahn-Tür)
+//   { all: [req, ...] }      alle müssen gelten
+// Ohne req (undefined) ist alles erlaubt.
+
+export function meets(flags, req) {
+  if (!req) return true;
+  if (req.all) return req.all.every((r) => meets(flags, r));
+  if (req.ability) return !!flags.abilities?.[req.ability];
+  if (req.defeated) return !!flags.defeated?.[req.defeated];
+  if (req.badge) return !!flags.badges?.includes(req.badge);
+  if (req.flag) return !!flags.set?.[req.flag];
+  return true;
+}

@@ -27,6 +27,7 @@ export const pflegehaus = {
     '1,2': { box: true },
   },
   healer: { x: 6, y: 2 },
+  respawn: { map: 'startdorf', x: 8, y: 5, dir: 'down' },     // hier wachst du nach einer Niederlage auf
 };
 
 export const laden = {
@@ -74,8 +75,8 @@ export const arena = {
     'wwwwwwwwww',
   ],
   warps: {
-    '4,8': { map: 'kristallstadt', x: 11, y: 5, dir: 'down' },
-    '5,8': { map: 'kristallstadt', x: 11, y: 5, dir: 'down' },
+    '4,8': { map: 'kristallstadt', x: 14, y: 5, dir: 'down' },
+    '5,8': { map: 'kristallstadt', x: 14, y: 5, dir: 'down' },
   },
   npcs: [
     { x: 4, y: 2, dir: 'down', look: 'leader', trainer: 'kira', sight: 0 },

@@ -1,0 +1,137 @@
+// Spielt die Welt am Computer durch (Plan: docs/welt-layout.md, Abschnitt 7): Was kann man mit dem jeweiligen Stand erreichen?
+// Prüft: alle Karten sind erreichbar, jede Sperre lässt sich öffnen, kein Weg führt in eine Sackgasse, Wächter wirken.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAPS, START_MAP } from '../data/maps/index.js';
+import { TILE_INFO } from '../data/maps/tiles.js';
+import { TRAINERS } from '../data/trainers/trainers.js';
+import { ABILITIES } from '../data/world/abilities.js';
+import { meets } from '../src/world/gates.js';
+
+const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+/**
+ * Läuft von Startdorf aus los. winFights: besiegt jeden Trainer, an den man herankommt (und bekommt seine Fähigkeit).
+ * Gibt den Endstand zurück: erreichte Felder je Karte, Fähigkeiten, besiegte Trainer, gesetzte Merker.
+ */
+function explore({ winFights }) {
+  const flags = { abilities: {}, defeated: {}, badges: [], set: {} };
+  const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
+  seeds[START_MAP.id].add(`${START_MAP.spawn.x},${START_MAP.spawn.y}`);
+  let reached = {};
+  let changed = true;
+  while (changed) {
+    changed = false;
+    reached = {};
+    for (const [id, m] of Object.entries(MAPS)) {
+      const npcAt = new Map();
+      for (const n of m.npcs ?? []) if (!n.until || !meets(flags, n.until)) npcAt.set(`${n.x},${n.y}`, n);
+      const walk = (x, y) => {
+        const c = m.rows[y]?.[x];
+        const t = TILE_INFO[c];
+        if (!t || npcAt.has(`${x},${y}`)) return false;
+        return t.requires ? !!flags.abilities[t.requires] : !t.solid;
+      };
+      const seen = new Set();
+      const queue = [...seeds[id]].map((k) => k.split(',').map(Number));
+      for (const [x, y] of queue) seen.add(`${x},${y}`);
+      while (queue.length) {
+        const [x, y] = queue.shift();
+        for (const [dx, dy] of DIRS) {
+          const [nx, ny] = [x + dx, y + dy];
+          if (seen.has(`${nx},${ny}`) || !walk(nx, ny)) continue;
+          seen.add(`${nx},${ny}`);
+          queue.push([nx, ny]);
+        }
+      }
+      reached[id] = seen;
+      for (const key of seen) {                                    // Türen benutzen
+        const w = m.warps?.[key];
+        if (!w || !meets(flags, w.requires)) continue;
+        if (w.setsFlag && !flags.set[w.setsFlag]) { flags.set[w.setsFlag] = true; changed = true; }
+        const k = `${w.x},${w.y}`;
+        if (!seeds[w.map].has(k)) { seeds[w.map].add(k); changed = true; }
+      }
+      if (winFights) {                                             // Trainer neben einem erreichten Feld besiegen
+        for (const n of m.npcs ?? []) {
+          if (!n.trainer || flags.defeated[n.trainer]) continue;
+          if (!DIRS.some(([dx, dy]) => seen.has(`${n.x + dx},${n.y + dy}`))) continue;
+          flags.defeated[n.trainer] = true;
+          const t = TRAINERS[n.trainer];
+          if (t.badge) flags.badges.push(t.badge);
+          if (t.ability) flags.abilities[t.ability] = true;
+          changed = true;
+        }
+      }
+    }
+  }
+  return { reached, flags };
+}
+
+test('Am Anfang kommt man nicht durch den Wächter: Route 2 bleibt zu', () => {
+  const { reached } = explore({ winFights: false });
+  assert.ok(reached.kristallstadt.size > 0, 'Kristallstadt muss erreichbar sein');
+  assert.equal(reached.route2.size, 0, 'Route 2 darf ohne Orden nicht erreichbar sein');
+});
+
+test('Alle Karten sind erreichbar, wenn man alles gewinnt', () => {
+  const { reached } = explore({ winFights: true });
+  for (const id of Object.keys(MAPS)) assert.ok(reached[id].size > 0, `Karte ${id} ist nicht erreichbar`);
+});
+
+test('Jede Sperre auf einer Karte lässt sich mit einer erreichbaren Fähigkeit öffnen', () => {
+  const { flags } = explore({ winFights: true });
+  for (const m of Object.values(MAPS)) {
+    for (const row of m.rows) for (const c of row) {
+      const need = TILE_INFO[c]?.requires;
+      if (need) assert.ok(ABILITIES[need], `Fähigkeit ${need} fehlt in abilities.js`);
+    }
+  }
+  const unlock = Object.keys(flags.abilities);
+  assert.ok(unlock.includes('sichel'), 'Die Sichel muss von einem Trainer zu bekommen sein');
+});
+
+test('Die Büsche in Route 2 und im Wald sind erst mit der Sichel passierbar, dahinter liegen Fundstücke', () => {
+  const none = explore({ winFights: false });
+  const all = explore({ winFights: true });
+  const items = [['fluesterwald', '2,12'], ['route2', '17,2']];
+  for (const [map, key] of items) {
+    const [x, y] = key.split(',').map(Number);
+    assert.ok(MAPS[map].interact[key].item, `${map} ${key} ist kein Fundstück`);
+    const near = (r) => DIRS.some(([dx, dy]) => r.reached[map].has(`${x + dx},${y + dy}`));
+    assert.equal(near(none), false, `${map}: Fundstück ohne Sichel erreichbar`);
+    assert.equal(near(all), true, `${map}: Fundstück auch mit Sichel nicht erreichbar`);
+  }
+});
+
+test('Kein Weg führt in eine Sackgasse: von jeder erreichten Karte kommt man zurück nach Startdorf', () => {
+  const { flags } = explore({ winFights: true });
+  const back = new Set([START_MAP.id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [id, m] of Object.entries(MAPS)) {
+      if (back.has(id)) continue;
+      if (Object.values(m.warps ?? {}).some((w) => back.has(w.map) && meets(flags, w.requires))) { back.add(id); grew = true; }
+    }
+  }
+  for (const id of Object.keys(MAPS)) assert.ok(back.has(id), `Von ${id} kommt man nicht zurück`);
+});
+
+test('Wächter haben eine Bedingung und einen Text; Türen mit Bedingung haben einen Sperr-Text', () => {
+  for (const m of Object.values(MAPS)) {
+    for (const n of m.npcs ?? []) if (n.until) assert.ok(n.text?.length, `Wächter in ${m.id} ohne Text`);
+    for (const [k, w] of Object.entries(m.warps ?? {})) if (w.requires) assert.ok(w.lockedText, `Tür ${m.id} ${k} ohne lockedText`);
+  }
+});
+
+test('Gates: Bedingungen werden richtig ausgewertet', () => {
+  const f = { abilities: { sichel: true }, defeated: { kira: true }, badges: ['Blatt-Siegel'], set: { a: true } };
+  assert.ok(meets(f, undefined));
+  assert.ok(meets(f, { ability: 'sichel' }));
+  assert.ok(!meets(f, { ability: 'floss' }));
+  assert.ok(meets(f, { defeated: 'kira' }) && !meets(f, { defeated: 'ben' }));
+  assert.ok(meets(f, { badge: 'Blatt-Siegel' }) && meets(f, { flag: 'a' }) && !meets(f, { flag: 'b' }));
+  assert.ok(meets(f, { all: [{ ability: 'sichel' }, { flag: 'a' }] }) && !meets(f, { all: [{ ability: 'sichel' }, { flag: 'b' }] }));
+});

@@ -1,42 +1,58 @@
-// Kristallstadt: Route mit zwei Trainern und die erste Arena (violettes Dach).
-// Alle Zeilen sind 24 Zeichen lang.
+// Kristallstadt: Pflegehaus, Laden und die erste Arena (violettes Dach). Im Westen geht es nach Route 2,
+// aber ein Wächter lässt nur Trainer mit dem Blatt-Siegel durch (Plan: docs/welt-layout.md).
+// Alle Zeilen sind 28 Zeichen lang.
 
 export default {
   id: 'kristallstadt',
   name: 'Kristallstadt',
-  spawn: { x: 11, y: 14, dir: 'up' },
+  spawn: { x: 14, y: 18, dir: 'up' },
   respawn: null,
 
   rows: [
-    '########################',
-    '#......................#',
-    '#.......NNNNNN.........#',
-    '#.......nnOnnn.........#',
-    '#.......HHHDHH.........#',
-    '#..........,...........#',
-    '#..........,...........#',
-    '#..........,...........#',
-    '#..GGGG....,....GGG....#',
-    '#..GGGG....,....GGG....#',
-    '#..........,...........#',
-    '#.ff.......,.......ff..#',
-    '#..........,...........#',
-    '#..........,...........#',
-    '#..........,...........#',
-    '###########,############',
+    '############################',
+    '#..........................#',
+    '#.RRRR.....NNNNNN.....BBBB.#',
+    '#.rMrr.....nnOnnn.....bCbb.#',
+    '#.HHDH.....HHHDHH.....HHDH.#',
+    '#...,.........,.........,..#',
+    '#...,...f...S.,....f....,..#',
+    '#.f.,.........,.........,f.#',
+    '#..f,..##.....,....##...,.f#',
+    '#...,..##.....,....##...,..#',
+    '##..,.........,.........,..#',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,,#',
+    '##.S..........,............#',
+    '#.............,............#',
+    '#..GGGGG......,.....GGGGG..#',
+    '#..GGGGG......,.....GGGGG..#',
+    '#..GGGGG......,.....GGGGG..#',
+    '#.............,............#',
+    '#........f....,...f........#',
+    '##############,#############',
   ],
 
   warps: {
-    '11,4': { map: 'arena', x: 4, y: 7, dir: 'up' },
-    '11,15': { map: 'startdorf', x: 12, y: 18, dir: 'up' },
+    '4,4': { map: 'pflegehaus_ks', x: 4, y: 6, dir: 'up' },
+    '14,4': { map: 'arena', x: 4, y: 7, dir: 'up' },
+    '24,4': { map: 'laden_ks', x: 4, y: 6, dir: 'up' },
+    '14,19': { map: 'startdorf', x: 12, y: 18, dir: 'up' },
+    '0,11': { map: 'route2', x: 26, y: 7, dir: 'left' },
   },
 
-  interact: {},
+  interact: {
+    '12,6': ['Kristallstadt', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Westen: Route 2.'],
+    '3,12': ['Route 2 und weiter nach Salzbucht.', 'Nur für Trainer mit Arena-Orden!'],
+  },
 
   // Trainer: sight = so viele Felder weit sehen sie in Blickrichtung
+  // "until" = Wächter: steht im Weg, bis die Bedingung erfüllt ist (siehe src/world/gates.js)
   npcs: [
-    { x: 9, y: 10, dir: 'right', look: 'trainerBlue', trainer: 'timo', sight: 3 },
-    { x: 14, y: 6, dir: 'left', look: 'trainerGreen', trainer: 'mia', sight: 4 },
+    { x: 10, y: 14, dir: 'right', look: 'trainerBlue', trainer: 'timo', sight: 3 },
+    { x: 18, y: 7, dir: 'left', look: 'trainerGreen', trainer: 'mia', sight: 3 },
+    {
+      x: 2, y: 11, dir: 'right', look: 'trainerRed', until: { defeated: 'kira' },
+      text: ['Halt! Der Weg nach Westen ist nur für Trainer mit Orden.', 'Besiege erst Kira in der Arena im Norden!'],
+    },
   ],
 
   encounters: [
@@ -49,5 +65,6 @@ export default {
     { species: 'wolkina', min: 5, max: 8, weight: 14 },
     { species: 'pieps', min: 5, max: 7, weight: 8 },
     { species: 'kiesel', min: 6, max: 8, weight: 6 },
+    { species: 'ruedan', min: 6, max: 8, weight: 8 },
   ],
 };

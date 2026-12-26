@@ -171,3 +171,18 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 - Passen die Namen und Typen der Arenen? (Der 9. und 10. Typ, **Eis** und **Nacht**, gibt es noch nicht.)
 - Soll Aeternum erst ganz am Ende frei sein (so oben) oder früher sichtbar, aber verschlossen?
 - Fähre als Reise (Bildschirm-Überblendung) oder zum Selberlaufen auf dem Wasser?
+
+
+## 10. Stand der Umsetzung
+
+**Abschnitt A ist gebaut.**
+- Fähigkeiten: `data/world/abilities.js`, im Spielstand `flags.abilities`, Anzeige im Pause-Menü. Vergeben über das Feld `ability` bei Trainern (`trainers.js`).
+- Sperr-Felder in `data/maps/tiles.js`: `u` Busch (Sichel), `o` Felsbrocken (Kraftring), `l` Felswand (Kletterhaken), `W` Wasserweg (Floß), `L` Lava (Aschenschuhe). Mit der Fähigkeit werden sie begehbar und anders gezeichnet. Nur der Busch ist bisher im Einsatz.
+- Wächter: Figur mit `until: { defeated: 'kira' }` und `text`. Sie steht im Weg, bis die Bedingung gilt (Bedingungen: `src/world/gates.js`).
+- Türen mit Bedingung: `requires`, `lockedText`, `setsFlag` am Eintrag in `warps` (damit sind Einbahn-Türen möglich).
+- Fundstücke: Feld `T` plus `interact: { 'x,y': { item, n, id, leave } }`. Aufgehobene Fundstücke verschwinden (`flags.taken`).
+- Niederlage: Man wacht im zuletzt benutzten Pflegehaus auf (`respawn` an der Pflegehaus-Karte).
+- Karten: Kristallstadt (28×20, mit Pflegehaus und Laden), Route 2 (Busch-Riegel, Nische mit Fundstück, Westende gesperrt bis Abschnitt B), alle Karten in `data/maps/index.js`.
+- Test: `tests/welt.test.js` (Erreichbarkeit, Wächter, Sperren, Rückwege).
+
+**Als Nächstes: Abschnitt B** (Route 2 weiterführen, Salzbucht, Hafen-Quest mit Rückweg in die Kristallhöhle, Arena 2).

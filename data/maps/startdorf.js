@@ -36,7 +36,7 @@ export default {
     '16,4': { map: 'laden', x: 4, y: 6, dir: 'up' },
     '4,7': { map: 'wohnhaus', x: 3, y: 5, dir: 'up' },
     '23,9': { map: 'fluesterwald', x: 1, y: 8, dir: 'right' },
-    '12,19': { map: 'kristallstadt', x: 11, y: 14, dir: 'up' },
+    '12,19': { map: 'kristallstadt', x: 14, y: 18, dir: 'up' },
   },
 
   // Texte und Aktionen, wenn man mit A davor steht. Schlüssel: "x,y" des Feldes.

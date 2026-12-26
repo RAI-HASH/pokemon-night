@@ -16,6 +16,11 @@
 // Wald und Höhle
 //   "  Waldboden     t  Kiefer      ^  Felswand     :  Höhlenboden (hier sind Monster)
 //   *  Kristall      A  Höhleneingang / -ausgang (begehbar)      V  Fusions-Altar
+// Sperren (nur mit der passenden Fähigkeit begehbar, siehe data/world/abilities.js)
+//   u  Busch (Sichel)    o  Felsbrocken (Kraftring)    l  Felswand (Kletterhaken)
+//   W  Wasserweg (Floß)  L  Lava (Aschenschuhe)
+// Sonstiges
+//   T  Fundstück am Boden (Ball): verschwindet nach dem Aufheben
 
 export const TILE_INFO = {
   '.': { name: 'grass', solid: false },
@@ -58,4 +63,11 @@ export const TILE_INFO = {
   '*': { name: 'crystal', solid: true },
   A: { name: 'caveDoor', solid: false },
   V: { name: 'altar', solid: true },
+
+  u: { name: 'bush', solid: true, requires: 'sichel' },
+  o: { name: 'boulder', solid: true, requires: 'kraftring' },
+  l: { name: 'cliff', solid: true, requires: 'kletterhaken' },
+  W: { name: 'rapids', solid: true, requires: 'floss' },
+  L: { name: 'lava', solid: true, requires: 'aschenschuhe' },
+  T: { name: 'itemBall', solid: true },
 };
