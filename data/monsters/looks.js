@@ -18,5 +18,6 @@
 // Die Bausteine (E, P, T ...) stehen in kit.js; die 14 ersten Monster in looks-start.js.
 
 import { LOOKS_START } from './looks-start.js';
+import { LOOKS_TIERE } from './looks-tiere.js';
 
-export const LOOKS = LOOKS_START;
+export const LOOKS = { ...LOOKS_START, ...LOOKS_TIERE };

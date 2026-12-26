@@ -56,3 +56,35 @@ Maßstab sind die acht Konzeptbilder des Spielers (Stabil/Ruhig, Schnell/Instink
 - Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
 - Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen
 - Alle Monster in die Karten verteilen (Wildnis, Arenen, Seltene)
+
+## Tier-Körperformen (Runde 3)
+
+Regel: **Jedes Monster stellt ein Wesen dar, das man sofort erkennt** – nicht eine Schablone mit anderer Farbe.
+Die 14 Starter wurden zuerst alle mit demselben dicken Zweibeiner-Körper gezeichnet. Das war falsch. Jetzt gibt es echte Körperformen:
+
+| Körperform | Monster |
+|---|---|
+| Salamander (Seitenansicht, 4 Beine) | Glimmo |
+| Fisch | Tropfi |
+| Hirschkalb | Laubi |
+| Hase | Fluffo |
+| Wiesel (langer Körper) | Zappel |
+| Schildkröte | Kiesel |
+| Singvogel | Pieps |
+| Rochen/Falter mit Flügeln | Wolkina |
+| Fledermaus | Schemi |
+| Schlange (aufgerichtet, Haube) | Rankviper |
+| Hirschkäfer (6 Beine, Zangen) | Zangor |
+| Wolf | Nachtfang |
+| Hund | Rüdan |
+| Kuh | Kuhloss |
+| Dino mit Rückenplatten | Zackosaur |
+| Östlicher Drache (lang) | Donnerwyrm |
+| Hai mit Sägen-Schnauze | Sägehai |
+| Adler (Flügel gespreizt) | Sturzaar |
+
+Dateien: Aussehen `data/monsters/looks-tiere.js`, Werte `arten-tiere.js`, Pokédex `dex-tiere.js`. Gemischt mit den alten Formen (Frosch, Golem, Irrlicht, Pilz, Qualle) gibt es jetzt 23 handgemachte Körperformen.
+
+**Seitenansicht:** Die Tiere schauen nach links und haben ein einzelnes Auge (`eyes(kind, [x, y], { facing: -1 })`). Das eigene Monster im Kampf wird gespiegelt gezeigt (schaut nach rechts zum Gegner), weil Seitenansichten keine Rückseite haben. Das macht `drawMonster` in `sprite.js` automatisch, sobald ein Auge ein `facing` hat.
+
+**Neue Tier-Monster bauen:** Zuerst überlegen, welches Tier es ist (Skelett: Wirbelsäule als `tube`, Beine als `tube`, Kopf als Ellipse), dann Gesicht und Details. Nie den Körper eines anderen Monsters kopieren und nur die Farbe ändern.

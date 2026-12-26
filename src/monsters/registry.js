@@ -5,6 +5,7 @@ import { MONSTERS as HAND } from '../../data/monsters/monsters.js';
 import { LOOKS as HAND_LOOKS } from '../../data/monsters/looks.js';
 import { ARTEN_NATUR } from '../../data/monsters/arten-natur.js';
 import { ARTEN_KREATUR } from '../../data/monsters/arten-kreatur.js';
+import { ARTEN_TIERE } from '../../data/monsters/arten-tiere.js';
 import { LOOKS_NATUR } from '../../data/monsters/looks-natur.js';
 import { LOOKS_KREATUR } from '../../data/monsters/looks-kreatur.js';
 import { LINES } from '../../data/monsters/lines.js';
@@ -14,7 +15,7 @@ import { buildLines } from './generator/species.js';
 
 const generated = buildLines(LINES);
 
-const merged = { ...HAND, ...ARTEN_NATUR, ...ARTEN_KREATUR, ...generated.monsters };
+const merged = { ...HAND, ...ARTEN_NATUR, ...ARTEN_KREATUR, ...ARTEN_TIERE, ...generated.monsters };
 
 /** Trägt bei jeder Vorstufe ein, wohin sie sich entwickelt (evolvesTo), aus den evolvesFrom-Angaben der Entwicklungen. */
 function linkEvolutions(all) {

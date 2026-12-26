@@ -225,11 +225,11 @@ class Grid {
 
 // ---------- Gesicht ----------
 function drawEyes(g, part, colors) {
-  const [lx, y, rx] = part.at;
+  const [lx, y, rx] = part.at;               // zwei Augen [links, y, rechts]; mit nur [x, y] ein einzelnes Auge (Seitenansicht)
   const eye = colors.eye;
   const deep = mix(eye, '#4a5a9a', 0.35);
-  for (const x of [lx, rx]) {
-    const left = x < BASE / 2;
+  for (const x of rx === undefined ? [lx] : [lx, rx]) {
+    const left = part.facing != null ? part.facing > 0 : x < BASE / 2;     // facing: -1 = Tier schaut nach links, 1 = nach rechts
     if (part.kind === 'glossy') {                                    // große, glänzende Augen (Konzeptbilder): fast schwarz, blauer Schimmer, zwei Lichtpunkte
       const s = part.s ?? 1;
       const rx = 2.5 * s;
@@ -379,9 +379,12 @@ function buildImages(look, back) {
 export function drawMonster(ctx, spec, x, y, size, { back = false, t = 0 } = {}) {
   const look = typeof spec === 'string' ? LOOKS[spec] : spec;
   const key = `${typeof spec === 'string' ? spec : JSON.stringify(spec)}|${back}`;
+  // Seitenansicht-Tiere (Einzel-Auge mit "facing") haben keine Rückseite: Beim eigenen Monster wird das Tier gespiegelt gezeigt, es schaut dann nach rechts zum Gegner.
+  const sideView = look.parts.some((p) => p.t === 'eyes' && p.facing != null);
+  const mirror = back && sideView;
   let images = cache.get(key);
   if (!images) {
-    images = buildImages(look, back);
+    images = buildImages(look, back && !sideView);
     cache.set(key, images);
   }
   // kleinste Fassung nehmen, die noch mindestens so groß wie die Anzeige ist
@@ -390,5 +393,13 @@ export function drawMonster(ctx, spec, x, y, size, { back = false, t = 0 } = {})
   const bob = Math.round(Math.sin(t * 3) * 0.03 * size);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  if (mirror) {
+    ctx.save();
+    ctx.translate(Math.round(x) + Math.round(size), 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, Math.round(y + bob), Math.round(size), Math.round(size));
+    ctx.restore();
+    return;
+  }
   ctx.drawImage(img, Math.round(x), Math.round(y + bob), Math.round(size), Math.round(size));
 }

@@ -5,64 +5,21 @@
 // Regel: Kein Monster wird nur "anders eingefärbt". Zuerst kommt die Idee (Vorbild in der Natur,
 // Lebensraum, Geschichte), dann die Silhouette. Ein Test prüft, dass keiner dieser Einträge fehlt.
 
-export const DEX = {
+import { DEX_TIERE } from './dex-tiere.js';
+
+const DEX_BASIS = {
   // ---------- die ersten vier ----------
-  glimmo: {
-    kategorie: 'Funken-Monster', hoehe: 0.6, gewicht: 8.5,
-    text: 'Die Flamme an seinem Schweif brennt hell, solange es gesund ist. Im Regen kuschelt es sich eng an seinen Trainer.',
-    grund: 'Es ist ein Lagerfeuer-Funke mit Ohren: Reisende wärmten sich nachts an ihm, darum ist der Körper rund, warm orange und die Flamme groß.',
-  },
-  tropfi: {
-    kategorie: 'Tropfen-Monster', hoehe: 0.7, gewicht: 9.2,
-    text: 'Der Kristall auf seinem Kopf ist ein erstarrter Tautropfen. Bei Hitze schmilzt er und kühlt das Monster.',
-    grund: 'Seine Form ist ein fallender Tropfen: spitzer Scheitel, runder Bauch. Die Flossen sind die Spritzer, die beim Aufprall entstehen.',
-  },
-  laubi: {
-    kategorie: 'Knospen-Monster', hoehe: 0.7, gewicht: 7.8,
-    text: 'Die Blätter auf seinem Kopf drehen sich zum Licht. Auf Wiesen tankt es Sonne und wird dabei ganz ruhig.',
-    grund: 'Es schlüpft im Frühling aus einer Knospe, deshalb hat es die Farben junger Blätter und einen runden, weichen Knospen-Körper.',
-  },
-  fluffo: {
-    kategorie: 'Lausch-Monster', hoehe: 0.5, gewicht: 5.0,
-    text: 'Mit den langen Ohren hört es Schritte schon von weitem. Wird es überrascht, versteckt es sich in seinem eigenen Fell.',
-    grund: 'Ein Wesen, das kaum kämpft, braucht gute Ohren und weiches Fell zum Verstecken. Die kleinen Zähne sind sein einziger Trick.',
-  },
 
   // ---------- die zweite Runde ----------
-  zappel: {
-    kategorie: 'Funken-Marder', hoehe: 0.4, gewicht: 3.2,
-    text: 'Es flitzt so schnell, dass die Luft um es knistert. Sein Schweif speichert Strom für den nächsten Sprint.',
-    grund: 'Der Blitz-Schweif ist ein erstarrter Blitz: Zappel wurde in einer Gewitternacht geboren und hat ihn behalten.',
-  },
   ampero: {
     kategorie: 'Pfützen-Frosch', hoehe: 0.5, gewicht: 6.4,
     text: 'Nach Gewittern sitzt es in Pfützen und lässt die Kugeln auf den Antennen knistern. Es sammelt so Spannung.',
     grund: 'Die Antennen-Kugeln wirken wie ein Blitzableiter. Der Körper ist ein Frosch, weil Wasser den Strom besonders gut leitet.',
   },
-  kiesel: {
-    kategorie: 'Kiesel-Monster', hoehe: 0.6, gewicht: 14.0,
-    text: 'Im Winter rollt es sich wie ein Stein zusammen und schläft. Die orangen Kristalle wachsen mit jedem Jahr.',
-    grund: 'Es sieht aus wie ein runder Bachkiesel mit Ohren: Genau solche Steine wärmen sich im Sommer auf und halten die Wärme bis in die Nacht.',
-  },
   brockus: {
     kategorie: 'Geröll-Monster', hoehe: 1.3, gewicht: 96.0,
     text: 'Sein Körper besteht aus aufeinandergeschichteten Felsplatten. Wer an ihm vorbeigeht, hält es meist für eine Mauer.',
     grund: 'Ein Geröllhaufen, der sich über Jahrhunderte zusammenschob: Die Platten sind Schichten, die türkisen Kristalle wachsen dort, wo Blitze einschlugen.',
-  },
-  pieps: {
-    kategorie: 'Küken-Monster', hoehe: 0.4, gewicht: 2.6,
-    text: 'Es kann noch nicht hoch fliegen und segelt lieber von Ästen herunter. Laut piepsend übt es jeden Tag weiter.',
-    grund: 'Ein rundes Küken mit Himmelsfarben: Das Blau erinnert es daran, wohin es einmal fliegen will. Die Flügel sind noch zu klein.',
-  },
-  wolkina: {
-    kategorie: 'Dunst-Monster', hoehe: 0.5, gewicht: 0.9,
-    text: 'Sein Fell ist so leicht wie Morgennebel. Wer es streicheln will, greift oft kurz ins Leere.',
-    grund: 'Es entsteht aus Morgennebel, der an kalten Kristallen gefriert. Deshalb: weiß, weich, mit Eisflügeln wie Reif an einem Fensterglas.',
-  },
-  schemi: {
-    kategorie: 'Dachboden-Monster', hoehe: 0.5, gewicht: 4.1,
-    text: 'Tagsüber hängt es still in dunklen Ecken. Nur die gelben Augen verraten, dass es einen beobachtet.',
-    grund: 'Es lebt in Schatten, darum ist es violett wie die Dämmerung. Die einzigen hellen Stellen sind die Augen: Mehr will es nicht zeigen.',
   },
   nebuli: {
     kategorie: 'Irrlicht-Monster', hoehe: 0.8, gewicht: 2.2,
@@ -173,3 +130,6 @@ export const DEX = {
     grund: 'Ein Tropfstein aus einer Höhle: Wasser tropft auf ihn und lässt ihn Ring für Ring wachsen. Die blauen Kristalle am Fuß sind gefrorene Tropfen.',
   },
 };
+
+// Tier-Körperformen (neu gezeichnete Starter und neun neue Arten): data/monsters/dex-tiere.js
+export const DEX = { ...DEX_BASIS, ...DEX_TIERE };

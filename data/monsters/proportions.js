@@ -8,6 +8,6 @@ export const PROPORTIONS = {
   // die 14 ersten Monster (Konzeptbild-Stil) und die Natur-Monster sind schon so gezeichnet, wie sie sein sollen
   glimmo: false, tropfi: false, laubi: false, fluffo: false, zappel: false, ampero: false, kiesel: false,
   brockus: false, pieps: false, wolkina: false, schemi: false, nebuli: false, moosling: false, quallo: false,
-  haselmon: false, funkwurm: false, tuempelo: false, klippkrab: false, laternix: false, hortino: false, zapfstein: false,
+  haselmon: false, rankviper: false, zangor: false, nachtfang: false, ruedan: false, kuhloss: false, zackosaur: false, donnerwyrm: false, saegehai: false, sturzaar: false, funkwurm: false, tuempelo: false, klippkrab: false, laternix: false, hortino: false, zapfstein: false,
   kolibrix: false, zunderfux: false, distax: false, mondmotte: false, spuligel: false,
 };
