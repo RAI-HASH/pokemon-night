@@ -57,8 +57,15 @@ test('Entwicklungen verweisen auf echte Arten, nie im Kreis', () => {
     const parent = MONSTERS[sp.evolvesFrom.id];
     assert.ok(parent, `${id}: Vorstufe fehlt`);
     assert.ok(parent.evolvesTo.includes(id));
-    assert.ok(!parent.evolvesFrom, `${id}: Entwicklung einer Entwicklung (Stufen: Basis -> Endform)`);
     assert.ok(sp.evolvesFrom.level >= 16 && sp.evolvesFrom.level <= 100);
+    const seen = new Set([id]);                                  // Kette nach oben darf nie im Kreis laufen
+    for (let cur = parent, from = sp.evolvesFrom.id; ; cur = MONSTERS[cur.evolvesFrom.id]) {
+      assert.ok(!seen.has(from), `${id}: Entwicklungs-Kreis`);
+      seen.add(from);
+      if (!cur.evolvesFrom) break;
+      from = cur.evolvesFrom.id;
+    }
+    assert.ok(parent.evolvesFrom ? parent.evolvesFrom.level < sp.evolvesFrom.level : true, `${id}: Level-Reihenfolge`);
   }
 });
 

@@ -16,12 +16,23 @@ Das Spiel ist **für Erwachsene**. Die Monster sollen gefährlich, stark oder be
 
 - Renderer: feine Auflösung, abgerundete Polygone (`roundCorners`), ruhigere Augen, Proportions-System (`src/monsters/proportions.js`, Werte in `data/monsters/proportions.js`).
 - 26 einzeln entworfene Monster mit Pokédex-Text und Grund (`data/monsters/dex.js`).
-- Die zwölf Natur-Monster sind ein **erster Wurf** und noch zu niedlich für den Erwachsenen-Ton: sie werden im nächsten Schritt neu gezeichnet.
+- **Kreaturen-Baukasten** (Erwachsenen-Stil) ist im Renderer: Röhren (`tube`: Schweife, Hörner, Krallen, Arme, Fangarme), gedrehte Ellipsen (`rot`), Raubtier-Augen (`fierce`), leere Leuchtaugen (`void`), Mäuler mit Reißzähnen (`fangs`, `snarl`), Randlicht (`rim`), harter Kontrast (`punch`).
+- Drei Entwicklungsreihen mit je drei Stufen, vom niedlichen Anfang zum Furcht einflößenden Ende:
+  - Feuer: Zunderfux → Brandjäger → Glutalpha (Aschewolf, Rudelführer mit Hörnern und Glutkern)
+  - Gestein: Klippkrab → Felsenscherer → Granitkoloss (Brecher-Krabbe, unsymmetrisch: Granitfaust und Kristallkeule)
+  - Geist: Laternix → Irrlichtwächter → Seelenhirte (Kapuzenwächter mit Hakenstab, Geweih und Seelenlichter)
+- Fusionen übernehmen Leuchtfarbe, Randlicht und Kontrast, so entstehen neue Kreaturen aus den Teilen.
+- Die ersten Stufen und die übrigen zwölf Natur-Monster sind noch im weichen Stil. Sie werden nach und nach im Erwachsenen-Stil neu gezeichnet.
 
-## Nächster Schritt: Kreaturen-Baukasten
+## Wie ein neues Monster entsteht
 
-- Anatomie statt Blob: Hörner, Krallen, Reißzähne, Panzerplatten, Muskeln, Flügel, Stachelkämme, Narben als Bauteile.
-- Augen: schmale Pupillen, schwere Brauen, leuchtende Iris. Maul mit Zähnen.
-- Dunklere Paletten mit hartem Licht, ein Leuchtakzent pro Monster.
-- Drei Stufen je Linie: klein und schwach, kräftig, furchteinflößend. Jede Stufe eigene Silhouette, nicht nur größer.
-- Pokédex-Eintrag mit Erwachsenen-Ton (Jagdverhalten, Legenden), Grund fürs Design bleibt Pflicht.
+1. Idee mit Grund (Vorbild, Lebensraum, Geschichte), Silhouette zuerst: Soll man es auch als schwarzer Umriss erkennen?
+2. Aussehen in `data/monsters/looks-kreatur.js` aus Röhren, Ellipsen, Vielecken zusammensetzen. Kopf als Keil (Raubtier) oder Maske (Geist), nicht als Kugel.
+3. Werte und Entwicklung in `data/monsters/arten-kreatur.js`, Pokédex mit Grund in `data/monsters/dex.js`.
+4. `npm test` und im Browser ansehen.
+
+## Noch offen
+
+- Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
+- Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen
+- Alle Monster in die Karten verteilen (Wildnis, Arenen, Seltene)

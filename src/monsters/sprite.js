@@ -44,8 +44,66 @@ function hash(x, y) {
 }
 
 // ---------- Formen (in Bildpunkten) ----------
-function ellipse(cx, cy, rx, ry) {
-  return { cx, cy, rx, ry, inside: (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 };
+function ellipse(cx, cy, rx, ry, rot = 0) {
+  if (!rot) return { cx, cy, rx, ry, inside: (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 };
+  const a = (rot * Math.PI) / 180;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const local = (x, y) => [(x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c];
+  return {
+    cx, cy, rx, ry,
+    bx: Math.hypot(rx * c, ry * s), by: Math.hypot(rx * s, ry * c),      // Rahmen um die gedrehte Form
+    inside: (x, y) => { const [u, v] = local(x, y); return (u / rx) ** 2 + (v / ry) ** 2 <= 1; },
+    normal: (x, y) => {                                                   // Richtung zur Oberfläche, in Bildrichtung
+      const [u, v] = local(x, y);
+      const [nu, nv] = [u / rx, v / ry];
+      return [nu * c - nv * s, nu * s + nv * c, Math.hypot(nu, nv)];
+    },
+  };
+}
+
+/**
+ * Röhre: eine geschwungene Linie mit Dicke, die sich verjüngt (Schweife, Hörner, Krallen, Arme, Fangarme).
+ * pts = Punkte der Mittellinie (werden zu einer glatten Kurve), w0/w1 = Dicke am Anfang/Ende (in Bildpunkten).
+ */
+function tube(pts, w0, w1) {
+  const P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  const samples = [];
+  const steps = 14;                                                        // Kurvenstücke je Abschnitt (glatte Kurve)
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      const [p0, p1, p2, p3] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
+      const f = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (-a + 3 * b - 3 * c2 + d) * t ** 3);
+      samples.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  samples.push(pts[pts.length - 1]);
+  const rad = samples.map((_, i) => ((w0 + (w1 - w0) * (i / (samples.length - 1))) / 2));
+  const rmax = Math.max(w0, w1) / 2;
+  const xs = samples.map((q) => q[0]);
+  const ys = samples.map((q) => q[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs) - rmax, Math.max(...xs) + rmax, Math.min(...ys) - rmax, Math.max(...ys) + rmax];
+  const nearest = (x, y) => {
+    let best = Infinity;
+    let at = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const d = Math.hypot(x - samples[i][0], y - samples[i][1]) / rad[i];
+      if (d < best) { best = d; at = i; }
+    }
+    return [best, at];
+  };
+  return {
+    cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, rx: (maxX - minX) / 2, ry: (maxY - minY) / 2,
+    inside: (x, y) => {
+      if (x < minX || x > maxX || y < minY || y > maxY) return false;
+      for (let i = 0; i < samples.length; i++) if ((x - samples[i][0]) ** 2 + (y - samples[i][1]) ** 2 <= rad[i] ** 2) return true;
+      return false;
+    },
+    normal: (x, y) => {
+      const [d, i] = nearest(x, y);
+      return [(x - samples[i][0]) / rad[i], (y - samples[i][1]) / rad[i], d];
+    },
+  };
 }
 
 /**
@@ -109,16 +167,19 @@ class Grid {
    * Füllt eine Form (in Bildpunkten) mit Schattierung.
    * ring = feiner dunkler Umriss, tex = Oberflächen-Struktur ('grain' fein, 'stone' grob).
    */
-  paint(shape, color, { ring = true, shade = true, tex = null } = {}) {
+  paint(shape, color, { ring = true, shade = true, tex = null, rim = null, punch = 1 } = {}) {
     const pal = palette(color);
     const flat = rgbOf(color);
     const ringRgb = rgbOf(mix(color, '#0c0c18', 0.82));        // Umriss: fast schwarz, leicht in der Teil-Farbe getönt
     const amp = tex === 'stone' ? 0.2 : tex === 'grain' ? 0.1 : 0;
     const cell = tex === 'stone' ? 3 : 1;
-    const minX = Math.max(0, Math.floor(shape.cx - shape.rx - RING));
-    const maxX = Math.min(N - 1, Math.ceil(shape.cx + shape.rx + RING));
-    const minY = Math.max(0, Math.floor(shape.cy - shape.ry - RING));
-    const maxY = Math.min(N - 1, Math.ceil(shape.cy + shape.ry + RING));
+    const rimRgb = rim ? rgbOf(rim) : null;
+    const ex = shape.bx ?? shape.rx;
+    const ey = shape.by ?? shape.ry;
+    const minX = Math.max(0, Math.floor(shape.cx - ex - RING));
+    const maxX = Math.min(N - 1, Math.ceil(shape.cx + ex + RING));
+    const minY = Math.max(0, Math.floor(shape.cy - ey - RING));
+    const maxY = Math.min(N - 1, Math.ceil(shape.cy + ey + RING));
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
         const px = x + 0.5;
@@ -130,15 +191,19 @@ class Grid {
           continue;
         }
         if (!shade) { this.put(x, y, flat); continue; }
-        const nx = (px - shape.cx) / shape.rx;
-        const ny = (py - shape.cy) / shape.ry;
-        let light = -nx * 0.45 - ny * 0.65;                    // Licht von oben links
-        const r = Math.hypot(nx, ny);
-        if (r > 0.78) light -= (r - 0.78) * 1.1;               // Rand dunkler: wirkt rund
+        const [nx, ny, r] = shape.normal ? shape.normal(px, py) : [(px - shape.cx) / shape.rx, (py - shape.cy) / shape.ry, 0];
+        const rr = shape.normal ? r : Math.hypot(nx, ny);
+        let light = (-nx * 0.45 - ny * 0.65) * punch;          // Licht von oben links (punch = härterer Kontrast)
+        if (rr > 0.78) light -= (rr - 0.78) * 1.1 * punch;     // Rand dunkler: wirkt rund
         if (amp) light += (hash(Math.floor(x / cell), Math.floor(y / cell)) - 0.5) * amp * 2;
         let i = Math.round(Math.max(-1, Math.min(1, light)) * STEPS);
         if (light > 0.82 && shape.rx > 3 * K) i = STEPS;       // kleiner Glanzpunkt
-        this.put(x, y, pal[i + STEPS]);
+        let rgb = pal[i + STEPS];
+        if (rimRgb && rr > 0.62) {                             // Randlicht von rechts unten: Leuchtfarbe des Monsters
+          const k = Math.max(0, nx * 0.62 + ny * 0.5) * Math.min(1, (rr - 0.62) * 3.2);
+          if (k > 0.12) rgb = rgb.map((v, c) => v + (rimRgb[c] - v) * Math.min(0.85, k * 1.1));
+        }
+        this.put(x, y, rgb);
       }
     }
   }
@@ -165,7 +230,22 @@ function drawEyes(g, part, colors) {
   const deep = mix(eye, '#4a5a9a', 0.35);
   for (const x of [lx, rx]) {
     const left = x < BASE / 2;
-    if (part.kind === 'sleepy') {
+    if (part.kind === 'void') {                                      // leere Augenhöhle mit leuchtendem Schlitz
+      const glow = colors.glow ?? '#8cffe0';
+      g.disc(x, y, 2.4, 1.1, mix(glow, '#05070c', 0.55));
+      g.disc(x, y, 1.9, 0.7, glow);
+      g.disc(x, y, 1.0, 0.35, '#ffffff');
+    } else if (part.kind === 'fierce') {                                   // Raubtier-Auge: schmale Pupille, leuchtende Iris, schwere Braue
+      const glow = colors.glow ?? '#ffc933';
+      g.disc(x, y, 2.5, 1.55, OUT);
+      g.disc(x, y, 2.2, 1.25, glow);
+      g.disc(x + (left ? 0.4 : -0.4), y + 0.2, 1.3, 0.8, mix(glow, '#ffffff', 0.35));
+      g.disc(x, y, 0.45, 1.2, '#0a0a14');                           // schmale Pupille
+      g.disc(x - 0.9, y - 0.5, 0.35, 0.35, '#ffffff');
+      const dy = left ? [-3.4, -1.1] : [-1.1, -3.4];                // schwere Braue, stark nach innen geneigt
+      g.line(x - 3.1, y + dy[0], x + 3.1, y + dy[1], 1.15, OUT);
+      g.line(x - 2.5, y + dy[0] * 0.85 + 1.2, x + 2.5, y + dy[1] * 0.85 + 1.2, 0.5, OUT);   // Lid darunter
+    } else if (part.kind === 'sleepy') {
       g.disc(x, y, 2.7, 2.1, OUT);
       g.disc(x, y, 2.5, 1.9, eye);
       g.disc(x - 0.9, y - 0.3, 0.8, 0.8, '#ffffff');
@@ -193,6 +273,20 @@ function drawMouth(g, part) {
     g.disc(x, y, 2.3, 1.7, OUT);
     g.disc(x, y, 2.0, 1.4, '#7a2030');
     g.disc(x, y + 0.7, 1.1, 0.6, '#ff8a9a');
+  } else if (part.kind === 'fangs') {                               // grimmiger Strich mit zwei Reißzähnen
+    g.line(x - 3.2, y - 0.4, x - 1, y + 0.5, 0.65, OUT);
+    g.line(x - 1, y + 0.5, x + 1, y + 0.5, 0.65, OUT);
+    g.line(x + 1, y + 0.5, x + 3.2, y - 0.4, 0.65, OUT);
+    for (const dx of [-1.6, 1.6]) {
+      g.line(x + dx, y + 0.4, x + dx * 0.9, y + 2.1, 0.7, '#f4f0e4');
+      g.disc(x + dx * 0.9, y + 2.3, 0.3, 0.3, '#f4f0e4');
+    }
+  } else if (part.kind === 'snarl') {                               // offenes Maul mit Zahnreihe
+    g.disc(x, y, 3.4, 1.9, OUT);
+    g.disc(x, y + 0.2, 3.1, 1.6, '#5a1020');
+    g.disc(x, y + 1.0, 1.7, 0.7, '#c0485a');
+    for (let i = -2.4; i <= 2.4; i += 1.2) g.disc(x + i, y - 1.0, 0.45, 0.55, '#f4f0e4');
+    for (const dx of [-2.1, 2.1]) g.disc(x + dx, y + 1.0, 0.4, 0.55, '#f4f0e4');
   } else {                                                          // smile: kleiner Bogen
     let px = x - 2;
     let py = y;
@@ -220,10 +314,12 @@ export function buildGrid(look, back) {
     .sort((a, b) => (a.p.layer ?? 3) - (b.p.layer ?? 3) || a.i - b.i);
 
   for (const { p } of parts) {
-    const opts = { ring: p.ring !== false, tex: p.tex ?? look.tex ?? null };
+    const opts = { ring: p.ring !== false, tex: p.tex ?? look.tex ?? null, rim: p.norim ? null : (look.colors.rim ?? null), punch: look.punch ?? 1 };
     if (p.t === 'e') {
       const [cx, cy, rx, ry] = p.c;
-      g.paint(ellipse(cx * K, cy * K, rx * K, ry * K), resolve(look, p.col), opts);
+      g.paint(ellipse(cx * K, cy * K, rx * K, ry * K, p.rot ?? 0), resolve(look, p.col), opts);
+    } else if (p.t === 'tube') {
+      g.paint(tube(scale(p.pts), p.w[0] * K, p.w[1] * K), resolve(look, p.col), opts);
     } else if (p.t === 'p') {
       const pts = scale(p.pts);
       const shape = polygon(pts);                                    // Größe und Licht aus den Eckpunkten ...

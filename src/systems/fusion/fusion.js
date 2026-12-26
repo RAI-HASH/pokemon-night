@@ -51,6 +51,10 @@ function flatten(look) {
   return {
     eye: look.colors.eye,
     body: look.colors.body,
+    glow: look.colors.glow,                    // Leuchtfarbe der Augen, Randlicht, Kontrast und Oberfläche
+    rim: look.colors.rim,                      // wandern mit, damit auch Fusionen aus Raubtier-Teilen
+    punch: look.punch ?? 1,                    // dunkel und leuchtend aussehen
+    tex: look.tex,
     parts: look.parts.map((p) => (p.col === undefined ? { ...p } : { ...p, col: look.colors[p.col] ?? p.col })),
   };
 }
@@ -91,7 +95,15 @@ export function mixLooks(lookA, lookB, seed, level) {
     parts.push({ r: 'body', t: 'p', layer: 2, col: accent, pts: [[8, 26], [3, 20], [11, 24]] });
     parts.push({ r: 'body', t: 'p', layer: 2, col: accent, pts: [[32, 26], [37, 20], [29, 24]] });
   }
-  return { colors: { eye: shiftHue(head.eye, hue), body: tint(avgBody) }, parts };
+  const glow = head.glow ?? (source.body.glow);
+  const rim = head.rim ?? source.body.rim;
+  const colors = { eye: shiftHue(head.eye, hue), body: tint(avgBody) };
+  if (glow) colors.glow = shiftHue(glow, hue);
+  if (rim) colors.rim = shiftHue(rim, hue);
+  const out = { colors, parts };
+  if (Math.max(A.punch, B.punch) > 1) out.punch = Math.max(A.punch, B.punch);
+  if (head.tex) out.tex = head.tex;
+  return out;
 }
 
 // ---------- Werte, Attacken ----------
@@ -150,7 +162,13 @@ function resolveLook(m) {
 
 // Ein fusioniertes Aussehen hat schon Hex-Farben; für flatten() brauchen wir das alte Format.
 function toLookFormat(l) {
-  return { colors: { eye: l.colors.eye, body: l.colors.body }, parts: l.parts };
+  const colors = { eye: l.colors.eye, body: l.colors.body };
+  if (l.colors.glow) colors.glow = l.colors.glow;
+  if (l.colors.rim) colors.rim = l.colors.rim;
+  const out = { colors, parts: l.parts };
+  if (l.punch) out.punch = l.punch;
+  if (l.tex) out.tex = l.tex;
+  return out;
 }
 
 /** Fusioniert zwei Monster im Team (Plätze i und j). Eltern raus, Kind an die Stelle des ersten. */

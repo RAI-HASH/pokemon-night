@@ -29,6 +29,10 @@ test('Kein Pokédex-Text und kein Grund kommt doppelt vor', () => {
 test('Alle Zeichnungen passen ins 40er-Raster (nichts wird abgeschnitten)', () => {
   const edge = (p) => {
     if (p.t === 'e') return [p.c[0] - p.c[2], p.c[0] + p.c[2], p.c[1] - p.c[3], p.c[1] + p.c[3]];
+    if (p.t === 'tube') {
+      assert.ok(p.pts.length >= 2 && p.w.length === 2 && p.w.every((v) => v > 0), 'Röhre: Punkte und Dicke');
+      return [Math.min(...p.pts.map((q) => q[0])), Math.max(...p.pts.map((q) => q[0])), Math.min(...p.pts.map((q) => q[1])), Math.max(...p.pts.map((q) => q[1]))];
+    }
     if (p.t === 'p') return [Math.min(...p.pts.map((q) => q[0])), Math.max(...p.pts.map((q) => q[0])), Math.min(...p.pts.map((q) => q[1])), Math.max(...p.pts.map((q) => q[1]))];
     return null;
   };

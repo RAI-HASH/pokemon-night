@@ -136,6 +136,37 @@ export const DEX = {
     text: 'In seinen Backen versteckt es Körner für den Winter. Wer genau hinsieht, findet sogar noch einen Vorrat in der Pfote.',
     grund: 'Ein Hamster als Sammler: Die riesigen Backen sind Vorratskammern, die Sonnenblumenkern-Streifen zeigen, was es am liebsten hortet.',
   },
+  // ---------- Erwachsenen-Stil: Entwicklungsreihen ----------
+  brandjaeger: {
+    kategorie: 'Aschejäger', hoehe: 1.1, gewicht: 38.0,
+    text: 'Es jagt im Rudel durch verbrannte Wälder und folgt dem Rauch. Wo seine Mähne glüht, bleibt kein Gras stehen.',
+    grund: 'Aus dem Zunderfux wird ein Raubtier: Der Körper streckt sich, das Fell dunkelt nach wie verkohltes Holz, die Glut wandert in die Mähne. Der Keilschädel und die Krallen zeigen: Es jagt jetzt, statt sich zu verstecken.',
+  },
+  glutalpha: {
+    kategorie: 'Rudelführer', hoehe: 1.9, gewicht: 124.0,
+    text: 'Nur ein Tier pro Rudel erreicht diese Form. Der Glutkern in seiner Brust brennt heißer als jedes Schmiedefeuer, die Hörner wachsen mit jedem gewonnenen Kampf.',
+    grund: 'Die Endform eines Anführers: Hörner als Zeichen von Rang, zwei Schweife wie Fackeln und ein sichtbarer Glutkern, der verrät, woher seine Kraft kommt. Kein Niedlichkeitsrest mehr: massig, tief geduckt, bereit zum Sprung.',
+  },
+  felsenscherer: {
+    kategorie: 'Brecher-Krabbe', hoehe: 1.2, gewicht: 160.0,
+    text: 'Mit den Hammerscheren zerschlägt es Felsen und frisst die Muscheln darin. Die Kristalle auf seinem Rücken wachsen aus Mineralien, die es dabei aufnimmt.',
+    grund: 'Aus der Klippkrabbe wird ein Gesteinsbrecher: Der Panzer ist aus echten Steinplatten, die Scheren sind überproportional wie Vorschlaghämmer, und die Kristalle sind das, was vom gefressenen Fels übrig bleibt.',
+  },
+  granitkoloss: {
+    kategorie: 'Berg-Krabbe', hoehe: 2.6, gewicht: 640.0,
+    text: 'Wer seinen Rücken sieht, hält ihn für einen Hügel mit Kristallen. Die linke Faust ist ein einziger Brocken Granit und schlägt Schneisen in Felswände.',
+    grund: 'Bewusst unsymmetrisch: Eine Seite hat sich zur Granitfaust entwickelt, die andere zur Kristallkeule. So sieht man einem Monster seine Kämpfe an. Der Kristallgarten auf dem Rücken zeigt sein Alter.',
+  },
+  irrlichtwaechter: {
+    kategorie: 'Wegelagerer-Geist', hoehe: 1.6, gewicht: 0.3,
+    text: 'Es steht an Kreuzungen und schwenkt seine Laterne. Wer ihr folgt, findet den Weg, aber nicht immer den, den er suchte.',
+    grund: 'Aus der freundlichen Laterne wird ihr Träger: eine Gestalt in Kapuze, leeres Gesicht, nur leuchtende Augen. Die Laterne hängt jetzt am Hakenstab, ein Hinweis darauf, dass es Wanderer sammelt.',
+  },
+  seelenhirte: {
+    kategorie: 'Seelenhirte', hoehe: 2.4, gewicht: 0.2,
+    text: 'Es führt die Seelen Verirrter an einer Kette aus Licht. Sein Geweih trägt es seit Jahrhunderten, jede Zinke steht für eine Herde.',
+    grund: 'Die Endform trägt Geweih wie ein Hirte sein Zeichen: Knochenmaske, Kapuze, Ketten mit Seelenlichtern. Die schmale, hohe Silhouette hebt sich von den breiten Raubtieren ab: nicht Kraft, sondern Ehrfurcht.',
+  },
   zapfstein: {
     kategorie: 'Tropfstein-Monster', hoehe: 0.9, gewicht: 31.0,
     text: 'Jeder Ring an seinem Körper steht für ein Jahr. Der Tropfen über seiner Spitze fällt seit Jahrhunderten.',

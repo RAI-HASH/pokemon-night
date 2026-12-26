@@ -8,8 +8,8 @@
 
 const FLOOR = 38;                      // Boden im 40er-Raster
 
-const topOf = (p) => (p.t === 'e' ? p.c[1] - p.c[3] : p.t === 'p' ? Math.min(...p.pts.map((q) => q[1])) : p.t === 'dots' ? Math.min(...p.pts.map((q) => q[1] - q[2])) : Infinity);
-const bottomOf = (p) => (p.t === 'e' ? p.c[1] + p.c[3] : p.t === 'p' ? Math.max(...p.pts.map((q) => q[1])) : p.t === 'dots' ? Math.max(...p.pts.map((q) => q[1] + q[2])) : -Infinity);
+const topOf = (p) => (p.t === 'tube' ? Math.min(...p.pts.map((q) => q[1])) : p.t === 'e' ? p.c[1] - p.c[3] : p.t === 'p' ? Math.min(...p.pts.map((q) => q[1])) : p.t === 'dots' ? Math.min(...p.pts.map((q) => q[1] - q[2])) : Infinity);
+const bottomOf = (p) => (p.t === 'tube' ? Math.max(...p.pts.map((q) => q[1])) : p.t === 'e' ? p.c[1] + p.c[3] : p.t === 'p' ? Math.max(...p.pts.map((q) => q[1])) : p.t === 'dots' ? Math.max(...p.pts.map((q) => q[1] + q[2])) : -Infinity);
 
 /** Verändert Punkt (x, y) mit der Funktion f (gibt [x, y] zurück) in einem Teil; Radien über sx/sy. */
 function mapPart(p, f, sx, sy) {
@@ -18,6 +18,7 @@ function mapPart(p, f, sx, sy) {
     const [x, y] = f(p.c[0], p.c[1]);
     q.c = [x, y, p.c[2] * sx, p.c[3] * sy];
   } else if (p.t === 'p') q.pts = p.pts.map(([x, y]) => f(x, y));
+  else if (p.t === 'tube') q.pts = p.pts.map(([x, y]) => f(x, y));
   else if (p.t === 'dots') q.pts = p.pts.map(([x, y, r]) => [...f(x, y), r]);
   else if (p.t === 'eyes') {
     const [lx, y, rx] = p.at;

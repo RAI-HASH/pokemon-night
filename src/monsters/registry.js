@@ -4,7 +4,9 @@
 import { MONSTERS as HAND } from '../../data/monsters/monsters.js';
 import { LOOKS as HAND_LOOKS } from '../../data/monsters/looks.js';
 import { ARTEN_NATUR } from '../../data/monsters/arten-natur.js';
+import { ARTEN_KREATUR } from '../../data/monsters/arten-kreatur.js';
 import { LOOKS_NATUR } from '../../data/monsters/looks-natur.js';
+import { LOOKS_KREATUR } from '../../data/monsters/looks-kreatur.js';
 import { LINES } from '../../data/monsters/lines.js';
 import { PROPORTIONS } from '../../data/monsters/proportions.js';
 import { applyProportions } from './proportions.js';
@@ -12,9 +14,21 @@ import { buildLines } from './generator/species.js';
 
 const generated = buildLines(LINES);
 
-export const MONSTERS = { ...HAND, ...ARTEN_NATUR, ...generated.monsters };
+const merged = { ...HAND, ...ARTEN_NATUR, ...ARTEN_KREATUR, ...generated.monsters };
+
+/** Trägt bei jeder Vorstufe ein, wohin sie sich entwickelt (evolvesTo), aus den evolvesFrom-Angaben der Entwicklungen. */
+function linkEvolutions(all) {
+  const out = Object.fromEntries(Object.entries(all).map(([id, sp]) => [id, { ...sp, evolvesTo: [...(sp.evolvesTo ?? [])] }]));
+  for (const [id, sp] of Object.entries(out)) {
+    const from = sp.evolvesFrom?.id;
+    if (from && out[from] && !out[from].evolvesTo.includes(id)) out[from].evolvesTo.push(id);
+  }
+  return out;
+}
+
+export const MONSTERS = linkEvolutions(merged);
 const slim = (looks) => Object.fromEntries(Object.entries(looks).map(([id, look]) =>
   [id, PROPORTIONS[id] === false ? look : applyProportions(look, PROPORTIONS[id])]));
 
-export const LOOKS = { ...slim({ ...HAND_LOOKS, ...LOOKS_NATUR }), ...generated.looks };
+export const LOOKS = { ...slim({ ...HAND_LOOKS, ...LOOKS_NATUR }), ...LOOKS_KREATUR, ...generated.looks };
 export const SPECS = generated.specs;       // Beschreibungen der erzeugten Monster (für Tests und Galerien)
