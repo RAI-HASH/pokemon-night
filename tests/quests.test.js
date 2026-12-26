@@ -1,7 +1,8 @@
 // Nebenquests: Daten stimmen, Ablauf (annehmen, prüfen, abgeben, Kette), Auftragsbuch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QUESTS, QUEST_GIVERS } from '../data/story/quests.js';
+import { QUEST_GIVERS } from '../data/story/quests.js';
+import { ORT_GEBER } from '../src/systems/quests/quests-orte.js';
 import { MAPS } from '../data/maps/index.js';
 import { ITEMS } from '../data/items/items.js';
 import { MONSTERS } from '../src/monsters/registry.js';
@@ -9,7 +10,7 @@ import { createMonster } from '../src/monsters/monster.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { MOVES } from '../data/moves/moves.js';
 import { TRAINERS, BADGE_TOTAL } from '../data/trainers/trainers.js';
-import { progressOf, talkToGiver, currentQuest, questLog, questById } from '../src/systems/quests/quests.js';
+import { QUESTS, progressOf, talkToGiver, currentQuest, questLog, questById } from '../src/systems/quests/quests.js';
 
 const KINDS = ['item', 'catch', 'dexcount', 'level', 'fusion', 'tower', 'have', 'party', 'power', 'badges', 'defeat', 'typecaught', 'evolved'];
 const neu = (extra = {}) => ({
@@ -54,6 +55,15 @@ test('Figuren: Aufgaben existieren, letzte jeder Kette hat "after", Platz ist fr
     const gleich = m.npcs.filter((n) => n.x === g.x && n.y === g.y);
     assert.equal(gleich.length, 1, `${g.map} ${g.x},${g.y}: mehrere Figuren`);
     assert.ok(gleich[0].questIds, 'Figur hängt an der Karte');
+  }
+  for (const g of ORT_GEBER) {                                         // Auftraggeber der neuen Orte: Platz wird beim Bau gesucht
+    const m = MAPS[g.ort];
+    const fig = m.npcs.find((n) => n.questIds === g.quests);
+    assert.ok(fig, `${g.ort}: Auftraggeber ${g.name} hat keinen Platz`);
+    assert.equal(TILE_INFO[m.rows[fig.y][fig.x]].solid, false);
+    assert.equal(m.npcs.filter((n) => n.x === fig.x && n.y === fig.y).length, 1, `${g.ort}: zwei Figuren auf einem Feld`);
+    assert.ok(questById(g.quests.at(-1)).after?.length, `${g.quests.at(-1)}: after fehlt`);
+    for (const id of g.quests) { assert.ok(!benutzt.has(id), `${id} doppelt`); benutzt.add(id); }
   }
   for (const q of QUESTS) assert.ok(benutzt.has(q.id), `${q.id} hat keine Figur`);
 });
@@ -156,4 +166,26 @@ test('Neue Arten: Stein-Entwicklung, Team-Level, Attacken-Stärke, Orden, Besieg
   assert.equal(progressOf(questById('reif_3'), e).have >= 0, true);
   assert.equal(progressOf(questById('stein_1'), e).have, 1);
   assert.equal(progressOf(questById('stein_1'), e).met, true);
+});
+
+test('Jede Auftrags-Kette der neuen Orte lässt sich von vorn bis hinten erledigen', () => {
+  for (const g of ORT_GEBER) {
+    const game = neu();
+    const giver = { quests: g.quests };
+    talkToGiver(giver, game);                                          // erste Aufgabe annehmen
+    for (const id of g.quests) {
+      const q = questById(id);
+      assert.equal(game.flags.quests[id], 'open', `${id} wurde nicht angenommen`);
+      if (q.kind === 'catch') for (const s of q.species) game.flags.dex.caught[s] = true;
+      if (q.kind === 'item') game.items[q.item] = (game.items[q.item] ?? 0) + q.n;
+      if (q.kind === 'defeat') for (const t of q.trainers) (game.flags.defeated ??= {})[t] = true;
+      if (q.kind === 'party') game.party = Array.from({ length: q.n }, () => createMonster('fluffo', q.level));
+      if (q.kind === 'level') game.party = [createMonster('fluffo', q.level)];
+      const r = talkToGiver(giver, game);
+      assert.equal(r.finished, true, `${id}: nicht abgeschlossen`);
+      assert.equal(game.flags.quests[id], 'done');
+    }
+    assert.equal(currentQuest(game.flags, giver), null);
+    assert.ok(game.money > 0);
+  }
 });

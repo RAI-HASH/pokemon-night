@@ -19,7 +19,11 @@
 import { dexCounts } from '../dex/dex.js';
 import { MONSTERS } from '../../monsters/registry.js';
 import { movesOf } from '../../monsters/monster.js';
-import { QUESTS, QUEST_GIVERS } from '../../../data/story/quests.js';
+import { QUESTS as QUESTS_BASIS, QUEST_GIVERS } from '../../../data/story/quests.js';
+import { ORT_QUESTS } from './quests-orte.js';
+
+/** Alle Aufgaben: die von Hand geschriebenen und die der neuen Dörfer und Städte. */
+export const QUESTS = [...QUESTS_BASIS, ...ORT_QUESTS];
 
 export const questById = (id) => QUESTS.find((q) => q.id === id);
 export const stateOf = (flags, id) => flags.quests?.[id] ?? null;

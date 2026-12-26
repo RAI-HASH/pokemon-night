@@ -19,6 +19,19 @@ function sperrfelder(map) {
   return set;
 }
 
+/** Setzt die Auftraggeber eines Ortes (src/systems/quests/quests-orte.js) auf freie Plätze nahe der Dorfmitte. Sie bleiben stehen. */
+export function platziereGeber(map, geber) {
+  if (!geber.length) return map;
+  const [mx, my] = [map.rows[0].length / 2, 9];
+  const plaetze = freiePlaetze(map, sperrfelder(map), { wegOk: false })
+    .sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my));
+  const gewaehlt = verteile(plaetze, geber.length, 3);
+  const neu = geber.slice(0, gewaehlt.length).map((g, i) => ({
+    x: gewaehlt[i][0], y: gewaehlt[i][1], dir: 'down', look: g.look, questIds: g.quests,
+  }));
+  return { ...map, npcs: [...(map.npcs ?? []), ...neu] };
+}
+
 /** Gibt die Karte mit zusätzlichen Einwohnern zurück (oder unverändert, wenn sie keine bekommt). */
 export function belebe(map) {
   const k = map.leben ?? KARTEN[map.id];

@@ -49,6 +49,8 @@ import { withUmwelt } from './umwelt.js';
 import { belebe } from '../../src/world/leben.js';
 import { ORTE } from './orte.js';
 import { baueOrte } from '../../src/world/ortbau.js';
+import { platziereGeber } from '../../src/world/leben.js';
+import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
@@ -65,6 +67,9 @@ export const MAPS = Object.fromEntries(
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
 // Neue Dörfer und Städte (data/maps/orte.js, Bauplan: src/world/ortbau.js)
 export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
+
+// Auftraggeber der neuen Orte (Nebenquests) auf freie Plätze
+for (const o of ORTE) MAPS[o.id] = platziereGeber(MAPS[o.id], ORT_GEBER.filter((g) => g.ort === o.id));
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
