@@ -610,6 +610,89 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(5, 5, 6, 11, '#181424');
       break;
 
+    // ---------- Arena-Dreher ----------
+    case 'hedge':
+      floorTile();
+      r(0, 1, 16, 15, OUT); r(1, 2, 14, 12, '#2f7d32'); r(1, 2, 14, 3, '#4fae4a');
+      for (let i = 0; i < 4; i++) r(2 + i * 3 + pick(2, 3 + i), 5 + (i % 2) * 4, 2, 2, '#1f5a26');
+      r(3 + pick(8, 2), 3, 2, 1, '#8be86e');
+      r(1, 13, 14, 1, '#1f5a26');
+      break;
+    case 'barrier': {
+      floorTile();
+      if (fx.gateStyle === 'shadow') {                                 // Schattenwand (Nacht-Arena)
+        r(0, 0, 16, 16, OUT); r(1, 0, 14, 16, '#2a1c4a');
+        const sh = Math.floor(time * 2 + ty) % 3;
+        r(3, 2 + sh, 4, 3, '#4a2f8a'); r(9, 8 - sh, 4, 3, '#3a2470'); r(6, 12, 3, 2, '#5a3aa8');
+        r(1, 0, 14, 1, 'rgba(200,160,255,0.35)');
+        break;
+      }
+      r(0, 5, 16, 6, OUT); r(0, 6, 16, 4, '#3a3f5a');                  // Strom-Sperre: Stäbe mit blauem Funken
+      r(1, 2, 2, 12, OUT); r(13, 2, 2, 12, OUT); r(1, 3, 2, 10, '#8a90b0'); r(13, 3, 2, 10, '#8a90b0');
+      const zz = Math.floor(time * 6 + tx) % 3;
+      r(3, 7 + (zz === 0 ? -1 : zz === 1 ? 0 : 1), 3, 1, '#8ae0ff'); r(6, 7 + (zz === 2 ? -1 : 1), 4, 1, '#ffffff'); r(10, 7 + (zz === 1 ? 1 : -1), 3, 1, '#8ae0ff');
+      break;
+    }
+    case 'ice':
+      r(0, 0, 16, 16, '#bfe6f8');
+      r(0, 0, 16, 2, '#e4f6ff'); r(0, 14, 16, 2, '#8cc4e4');
+      r(2 + pick(5, 3), 4 + pick(4, 5), 5, 1, '#e8fbff'); r(7 + pick(4, 7), 10, 4, 1, '#e8fbff');
+      r(1, 1, 1, 6, 'rgba(255,255,255,0.45)');
+      if (hash(tx, ty) % 5 === 0) r(10 + pick(3, 9), 3, 1, 1, '#ffffff');
+      break;
+    case 'windUp': case 'windDown': case 'windLeft': case 'windRight': {
+      floorTile();
+      r(0, 0, 16, 16, 'rgba(160,220,255,0.28)');
+      const dirv = { windUp: [0, -1], windDown: [0, 1], windLeft: [-1, 0], windRight: [1, 0] }[name];
+      const along = (Math.floor(time * 8) % 4) * 4;
+      for (let k = 0; k < 2; k++) {                                    // laufende Pfeilspitzen
+        const t0 = ((along + k * 8) % 16);
+        const cx = dirv[0] ? (dirv[0] > 0 ? t0 : 15 - t0) : 8;
+        const cy = dirv[1] ? (dirv[1] > 0 ? t0 : 15 - t0) : 8;
+        for (let j = -3; j <= 3; j++) {
+          const px = cx - (dirv[0] ? Math.abs(j) * dirv[0] : -j);
+          const py = cy - (dirv[1] ? Math.abs(j) * dirv[1] : -j);
+          r(Math.max(0, Math.min(15, px)), Math.max(0, Math.min(15, py)), 1, 1, '#ffffff');
+        }
+      }
+      break;
+    }
+    case 'jet': {
+      floorTile();
+      const on = (Math.floor(time / 1.2) + ty) % 2 === 0;       // gleiche Regel wie jetActive() in movement.js
+      const rock = fx.hazard === 'rock';
+      if (!on) {                                                       // ruhig: nur ein Gitter im Boden
+        r(2, 2, 12, 12, rock ? '#6e695e' : '#7a3a2a'); r(3, 3, 10, 10, rock ? '#4e4a42' : '#3a1a14');
+        r(5, 7, 6, 2, rock ? '#8f897b' : '#a04a2a');
+        break;
+      }
+      if (rock) {                                                      // Steinschlag
+        r(1, 2, 14, 13, 'rgba(60,50,40,0.5)');
+        r(3, 4, 10, 8, OUT); r(4, 5, 8, 6, '#9a9484'); r(4, 5, 3, 2, '#c8c2b0'); r(9, 9, 3, 2, '#6e695e');
+        r(0, 1, 1, 4, '#cfc9b8'); r(15, 0, 1, 5, '#cfc9b8');
+      } else {                                                         // Flammenstoß
+        const fl = Math.floor(time * 10) % 2;
+        r(2, 2, 12, 13, 'rgba(255,120,40,0.35)');
+        r(4, 3 - fl, 8, 12 + fl, OUT); r(5, 4 - fl, 6, 10 + fl, '#e8481c'); r(6, 6 - fl, 4, 7 + fl, '#ffa030'); r(7, 8, 2, 5, '#ffe070');
+      }
+      break;
+    }
+    case 'mirror': {
+      floorTile();
+      r(2, 0, 12, 16, OUT); r(3, 1, 10, 14, '#a08ad8'); r(4, 2, 8, 12, '#d8f0ff');
+      const sh2 = Math.floor(time * 1.5 + tx) % 4;
+      r(5 + sh2, 3, 1, 5, '#ffffff'); r(9, 9 + (sh2 % 2), 2, 2, '#b8d8f4');
+      r(6, 5, 4, 1, 'rgba(80,60,140,0.35)');
+      break;
+    }
+    case 'curtain':
+      floorTile();
+      r(0, 0, 16, 16, OUT); r(1, 0, 14, 16, '#a45ac8');
+      for (let x = 2; x < 15; x += 3) { r(x, 1, 1, 14, '#c48ae4'); r(x + 1, 1, 1, 14, '#7a3a9c'); }
+      for (const [px, py] of [[3, 4], [8, 7], [12, 10], [5, 12]]) { r(px, py, 2, 2, '#ffffff'); r(px, py, 1, 1, '#ffe8ff'); }
+      r(0, 0, 16, 2, '#e8c040');
+      break;
+
     default:
       r(0, 0, 16, 16, '#ff00ff');       // unbekanntes Feld = pink, fällt sofort auf
   }
@@ -714,4 +797,14 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
 
 export function drawPlayer(ctx, ox, oy, T, dir, stepCount, moving) {
   drawPerson(ctx, ox, oy, T, dir, 'player', stepCount, moving);
+}
+
+/** Bodenschalter (Arena-Dreher): ein Knopf im Boden, nach dem Betreten eingedrückt und grün. */
+export function drawPlate(ctx, ox, oy, T, pressed, time = 0) {
+  const u = T / 16;
+  const r = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+  r(2, 3, 12, 11, OUT);
+  r(3, 4, 10, 9, pressed ? '#2e6a3a' : '#7a7e9a');
+  r(4, 5, 8, 6, pressed ? '#58c070' : (Math.floor(time * 2) % 2 ? '#e8d040' : '#c8b030'));
+  if (!pressed) r(4, 5, 8, 1, '#fff2a0');
 }

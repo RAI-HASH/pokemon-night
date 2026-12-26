@@ -8,6 +8,7 @@
 
 import { TRAINERS_SPAET } from './trainers-spaet.js';
 import { TRAINERS_STORY } from './trainers-story.js';
+import { TRAINERS_ARENA } from './trainers-arena.js';
 
 const BASIS = {
   timo: {
@@ -267,6 +268,6 @@ const BASIS = {
 };
 
 /** Alle Trainer: Grundspiel und späte Gebiete. */
-export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET, ...TRAINERS_STORY };
+export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET, ...TRAINERS_STORY, ...TRAINERS_ARENA };
 
 export const BADGE_TOTAL = 10;   // so viele Arenen soll es am Ende geben

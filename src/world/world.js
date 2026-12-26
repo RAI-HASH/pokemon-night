@@ -4,7 +4,8 @@
 // weich von einem Feld zum nächsten ("progress" geht von 0 bis 1).
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
-import { drawTile, drawPlayer, drawPerson } from './draw.js';
+import { drawTile, drawPlayer, drawPerson, drawPlate } from './draw.js';
+import { jetActive, forcedDir } from './movement.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
@@ -38,11 +39,14 @@ export class World {
     this.w = map.rows[0].length;
     this.h = map.rows.length;
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n }));   // Kopie, damit sich Figuren drehen dürfen
+    if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; }   // Aussehen der Arena-Dreher
   }
 
   /** Das Zeichen eines Feldes; aufgehobene Fundstücke sind weg (an ihrer Stelle steht "leave" oder Gras). */
   charAt(x, y) {
     const c = this.rows[y]?.[x];
+    const gate = this.map.gates?.[`${x},${y}`];                       // veränderbares Feld: sobald die Bedingung gilt, steht dort "open"
+    if (gate && this.check(gate.requires)) return gate.open;
     if (c === 'T') {
       const e = this.map.interact?.[`${x},${y}`];
       if (e?.item && this.taken[e.id]) return e.leave ?? '.';
@@ -129,6 +133,15 @@ export class World {
   _tryStartStep(input) {
     const p = this.p;
     const d = input.dir;
+    if (p.forced) {                // Eis oder Windband: man wird weitergeschoben
+      const f = p.forced;
+      p.forced = null;
+      p.dir = f;
+      const [fx, fy] = VEC[f];
+      if (this.isBlocked(p.x + fx, p.y + fy)) return false;
+      this._begin(fx, fy);
+      return true;
+    }
     if (!d) return false;
     if (d !== p.dir) {            // erst zur Richtung drehen
       p.dir = d;
@@ -145,28 +158,43 @@ export class World {
       }
       return false;
     }
+    this._begin(dx, dy);
+    return true;
+  }
+
+  _begin(dx, dy) {
+    const p = this.p;
     p.fromX = p.x;
     p.fromY = p.y;
     p.x += dx;
     p.y += dy;
     p.moving = true;
     p.progress = 0;
-    return true;
   }
 
   _finishStep() {
     const p = this.p;
+    const prev = { x: p.fromX, y: p.fromY };
     p.moving = false;
     p.progress = 0;
     p.fromX = p.x;
     p.fromY = p.y;
     p.stepCount++;
-    return this.onStep?.(p.x, p.y) ?? false;
+    const tile = this.tileAt(p.x, p.y);
+    if (tile?.hazard && jetActive(this.time, p.x, p.y)) {          // Flammenstoß / Steinschlag: zurück aufs Feld davor
+      this.teleport({ ...prev, dir: p.dir });
+      this.onHazard?.();
+      return false;
+    }
+    const stop = this.onStep?.(p.x, p.y) ?? false;
+    const forced = forcedDir(tile, p.dir);                         // Eis: weiterrutschen. Wind: in Pfeilrichtung schieben.
+    p.forced = !stop && forced ? forced : null;
+    return stop;
   }
 
   /** Setzt die Figur sofort auf ein Feld (z. B. zurück zum Start nach einer Niederlage). */
   teleport({ x, y, dir }) {
-    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0 });
+    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null });
   }
 
   /** Was gespeichert werden muss. */
@@ -203,6 +231,11 @@ export class World {
         const nb = (dx, dy) => TILE_INFO[this.charAt(tx + dx, ty + dy)]?.name ?? null;   // Nachbarfeld (für Kanten)
         drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, this.fx, nb);
       }
+    }
+
+    for (const [key, plate] of Object.entries(this.map.plates ?? {})) {      // Bodenschalter
+      const [px, py] = key.split(',').map(Number);
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1) drawPlate(ctx, px * T - camX, py * T - camY, T, this.check({ flag: plate.flag }), this.time);
     }
 
     // Figuren (hinter dem Spieler, wenn sie weiter oben stehen)

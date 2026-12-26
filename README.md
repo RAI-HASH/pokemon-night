@@ -40,6 +40,7 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 23. **Welt-Galerie:** `tools/welt-galerie.html` zeigt alle Außenkarten, Türen (gelb) und Figuren. Öffnen mit dem Entwicklungs-Server (`http://localhost:8080/tools/welt-galerie.html`).
 24. **Hauptgeschichte:** Rivalin **Rhea** (fünf Kämpfe, wählt immer das Monster, das gegen deins gewinnt) und der **Zirkel der Letzten Nacht** mit Zirklern, drei Schleiern und **Magister Vael** als Endgegner vor der Liga. Szenen mit Namensschild über der Textbox. Details: `docs/story.md`.
 25. **Vergleich mit Smaragd:** `docs/smaragd-vergleich.md` (Aufbau-Rhythmus und was noch fehlt).
+26. **Arena-Dreher:** Jede der zehn Arenen hat ein eigenes Rätsel (Hecken, Pegel-Schalter, Strom-Sperren, Steinschlag, Windbänder, Spukspiegel, Flammenreihen, Perlenvorhänge, Glatteis, Schattenwände) und zwei Trainer vor dem Leiter. Karten in `data/maps/arenen.js`, Regeln in `src/world/movement.js`, Beschreibung in `docs/arenen.md`.
 12. **Box:** Am PC im Pflegehaus (links oben) öffnet sich die Box wie im Vorbild: Infofeld mit Monster-Daten, Reiter, Banner mit Box-Nummer und eine Wiese mit 30 Plätzen pro Box. Mit dem Steuerkreuz bewegst du den Zeiger, am Rand blätterst du zur nächsten Box, mit A wählst du: ins Team holen, in die Box lagern oder tauschen. Ein kampffähiges Monster bleibt immer im Team. Gefangene Monster landen bei vollem Team automatisch in der Box.
 13. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 

@@ -128,6 +128,7 @@ export class Game {
     w.check = (req) => meets(this.flags, req);
     w.taken = this.flags.taken;
     w.fx.abilities = this.flags.abilities;
+    w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); };
     w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
   }
 
@@ -424,6 +425,14 @@ export class Game {
       }
       if (warp.setsFlag) this.flags.set[warp.setsFlag] = true;
       this._warp(warp);
+      return true;
+    }
+    const plate = this.world.map.plates?.[`${x},${y}`];       // Bodenschalter (Arena-Dreher)
+    if (plate && !this.flags.set[plate.flag]) {
+      this.flags.set[plate.flag] = true;
+      jingle();
+      this.dialog.open(plate.text ?? 'Klick! Irgendwo bewegt sich etwas.');
+      this.save();
       return true;
     }
     if (this._checkEvents(x, y)) return true;

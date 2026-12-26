@@ -38,13 +38,23 @@ import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
 import { STORY_NPCS, STORY_EVENTS } from '../story/story.js';
+import { ARENEN } from './arenen.js';
 
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
     voltburg, floszroute, route3, felsheim, bergwerk, pflegehausVB, ladenVB, kraftwerk, arenaElektro, pflegehausFH, ladenFH, arenaGestein,
     route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, windkamm_ruine, aeternum, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
-    ...SPAET_INNEN]
+    ...SPAET_INNEN,
+    ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
 );
+// Türen der Städte führen zum Eingang der neuen Arenen (jede Arena legt ihren Eingang selbst fest)
+for (const m of Object.values(MAPS)) {
+  for (const [key, w] of Object.entries(m.warps ?? {})) {
+    const target = MAPS[w.map];
+    if (target?.entry && target.id !== m.id) m.warps[key] = { ...w, ...target.entry };
+  }
+}
+
 export const START_MAP = MAPS.startdorf;

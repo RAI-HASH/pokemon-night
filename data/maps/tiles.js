@@ -21,6 +21,7 @@
 //   W  Wasserweg (Floß)  L  Lava (Aschenschuhe)
 // Sonstiges
 //   T  Fundstück am Boden (Ball): verschwindet nach dem Aufheben
+// Arena: 1 Hecke, 3 Sperre, 4 Eis, 5 6 7 8 Wind (hoch, runter, links, rechts), 9 Flammen/Steinschlag, 0 Spiegel, $ Vorhang
 
 export const TILE_INFO = {
   '.': { name: 'grass', solid: false },
@@ -81,4 +82,16 @@ export const TILE_INFO = {
   k: { name: 'ruinFloor', solid: false },                      // Ruinenboden (Aeternum)
   q: { name: 'ruinPillar', solid: true },                      // Ruinensäule
   h: { name: 'hotspring', solid: true },                       // heiße Quelle
+
+  // Arena-Dreher (siehe data/maps/arenen.js)
+  1: { name: 'hedge', solid: true },                           // Hecke
+  3: { name: 'barrier', solid: true },                         // Sperre (Strom oder Schatten, je nach Karte)
+  4: { name: 'ice', solid: false, slide: true },               // Glatteis: man rutscht, bis etwas im Weg ist
+  5: { name: 'windUp', solid: false, push: 'up' },             // Windband: schiebt in Pfeilrichtung
+  6: { name: 'windDown', solid: false, push: 'down' },
+  7: { name: 'windLeft', solid: false, push: 'left' },
+  8: { name: 'windRight', solid: false, push: 'right' },
+  9: { name: 'jet', solid: false, hazard: true },              // Flammenstoß / Steinschlag im Takt: wer drauftritt, wird zurückgeworfen
+  0: { name: 'mirror', solid: false },                         // Spukspiegel (Tür innerhalb der Karte)
+  $: { name: 'curtain', solid: true },                         // Perlenvorhang
 };

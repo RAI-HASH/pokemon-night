@@ -8,6 +8,7 @@ import { TILE_INFO } from '../data/maps/tiles.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
 import { ABILITIES } from '../data/world/abilities.js';
 import { meets } from '../src/world/gates.js';
+import { forcedDir, VEC } from '../src/world/movement.js';
 
 const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 
@@ -28,25 +29,41 @@ function explore({ winFights, without = null }) {
     for (const [id, m] of Object.entries(MAPS)) {
       const npcAt = new Map();
       for (const n of m.npcs ?? []) if ((!n.until || !meets(flags, n.until)) && (!n.from || meets(flags, n.from))) npcAt.set(`${n.x},${n.y}`, n);
+      const charOf = (x, y) => {                                   // veränderbare Felder (Arena-Sperren, Stege)
+        const g = m.gates?.[`${x},${y}`];
+        return g && meets(flags, g.requires) ? g.open : m.rows[y]?.[x];
+      };
       const walk = (x, y) => {
-        const c = m.rows[y]?.[x];
+        const c = charOf(x, y);
         const t = TILE_INFO[c];
         if (!t || npcAt.has(`${x},${y}`)) return false;
         return t.requires ? !!flags.abilities[t.requires] : !t.solid;
       };
       const seen = new Set();
+      const seeded = new Set();
       const queue = [...seeds[id]].map((k) => k.split(',').map(Number));
-      for (const [x, y] of queue) seen.add(`${x},${y}`);
+      for (const [x, y] of queue) { seen.add(`${x},${y}`); seeded.add(`${x},${y}`); }
       while (queue.length) {
         const [x, y] = queue.shift();
-        for (const [dx, dy] of DIRS) {
-          const [nx, ny] = [x + dx, y + dy];
-          if (seen.has(`${nx},${ny}`) || !walk(nx, ny)) continue;
-          seen.add(`${nx},${ny}`);
-          queue.push([nx, ny]);
+        for (const [dir, [dx, dy]] of Object.entries(VEC)) {
+          let [nx, ny] = [x + dx, y + dy];
+          if (!walk(nx, ny)) continue;
+          let cur = dir;
+          for (;;) {                                                // Eis und Windbänder schieben weiter
+            seen.add(`${nx},${ny}`);
+            const f = forcedDir(TILE_INFO[charOf(nx, ny)], cur);
+            if (!f) break;
+            const [fx, fy] = VEC[f];
+            if (!walk(nx + fx, ny + fy)) break;
+            cur = f; nx += fx; ny += fy;
+          }
+          if (!seeded.has(`${nx},${ny}`)) { seeded.add(`${nx},${ny}`); queue.push([nx, ny]); }
         }
       }
       reached[id] = seen;
+      for (const [key, pl] of Object.entries(m.plates ?? {})) {      // Bodenschalter: Merker setzen, wenn man drauftreten kann
+        if (seen.has(key) && !flags.set[pl.flag]) { flags.set[pl.flag] = true; changed = true; }
+      }
       for (const key of seen) {                                    // Türen benutzen
         const w = m.warps?.[key];
         if (!w || !meets(flags, w.requires)) continue;
