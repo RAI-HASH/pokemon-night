@@ -7,6 +7,9 @@ import { C, text, pill, heading, cursor, selectBar } from './theme.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import { DexView } from './dex-menu.js';
 import { isUsable, useItemOn } from '../systems/items/use-item.js';
+import { swapParty } from '../systems/team/team.js';
+import { drawMonsterReport } from './monster-report.js';
+import { nameOf } from '../monsters/monster.js';
 
 
 export class PauseMenu {
@@ -19,6 +22,9 @@ export class PauseMenu {
    * @param {() => number}  opts.getMoney     deine Münzen
    */
   constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {} }) {
+    this.teamIndex = 0;              // Auswahl in der Team-Liste
+    this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
+    this.swapFrom = -1;              // Platz, der gerade getauscht wird
     this.getQuests = getQuests;      // Auftragsbuch: [{ quest, done, progress }]
     this.questIndex = 0;
     this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
@@ -82,6 +88,8 @@ export class PauseMenu {
       return;
     }
 
+    if (['team', 'teamact', 'swap', 'report'].includes(this.view)) { this._updateTeam(input, d); return; }
+
     if (this.view === 'skills') {                                   // Liste scrollen (es gibt viele Fähigkeiten)
       const n = this.getAbilities().length;
       if (n && d === 'up') this.skillIndex = (this.skillIndex + n - 1) % n;
@@ -110,7 +118,7 @@ export class PauseMenu {
     if (input.consume('a')) {
       const choice = labels[this.index];
       if (choice === 'Weiter') this.close();
-      if (choice === 'Team') this.view = 'team';
+      if (choice === 'Team') { this.view = 'team'; this.teamIndex = 0; this.message = ''; }
       if (choice === 'Monsterdex') { this.view = 'dex'; this.dex.open(); }
       if (choice === 'Beutel') { this.view = 'bag'; this.bagIndex = 0; this.message = ''; }
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
@@ -129,12 +137,20 @@ export class PauseMenu {
     ctx.fillStyle = 'rgba(8, 8, 20, 0.6)';
     ctx.fillRect(0, 0, W, H);
 
-    if (this.view === 'team') {
+    if (this.view === 'team' || this.view === 'teamact' || this.view === 'swap') {
+      const party = this.getParty();
+      const swapping = this.view === 'swap';
       drawPartyList(ctx, W, H, T, {
-        party: this.getParty(),
-        footer: `${this.getMoney()} ${MONEY_NAME}      B = zurück`,
+        party,
+        index: party.length ? this.teamIndex : -1,
+        title: swapping ? 'TAUSCHEN' : 'TEAM',
+        footer: swapping ? `${nameOf(party[this.swapFrom])}: A = hierher, B = abbrechen` : (this.message || 'A = wählen   B = zurück'),
         time: this.time,
       });
+      if (this.view === 'teamact') this._renderTeamAct(ctx, W, H, T);
+    } else if (this.view === 'report') {
+      const party = this.getParty();
+      if (party[this.teamIndex]) drawMonsterReport(ctx, W, H, T, { mon: party[this.teamIndex], time: this.time });
     } else if (this.view === 'target') {
       drawPartyList(ctx, W, H, T, {
         party: this.getParty(), index: this.targetIndex, title: `${ITEMS[this.bagItem].name} BENUTZEN`,
@@ -146,6 +162,11 @@ export class PauseMenu {
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
     else if (this.view === 'dex') this.dex.render(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
+  }
+
+  _renderTeamAct(ctx, W, H, T) {
+    const rows = [{ label: 'Bericht' }, { label: 'Tauschen' }, { label: 'Zurück' }];
+    drawListBox(ctx, W, H, T, { title: nameOf(this.getParty()[this.teamIndex]).toUpperCase(), rows, index: this.teamAct });
   }
 
   _renderFly(ctx, W, H, T) {
@@ -179,6 +200,43 @@ export class PauseMenu {
   ownedItems() {
     const items = this.getItems();
     return Object.keys(ITEMS).filter((id) => (items[id] ?? 0) > 0);
+  }
+
+  /** Team-Ansicht: Monster wählen, dann Bericht ansehen oder Plätze tauschen. */
+  _updateTeam(input, d) {
+    const party = this.getParty();
+    const n = party.length;
+    if (n === 0) { if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'menu'; return; }
+    this.teamIndex = Math.min(this.teamIndex, n - 1);
+    const ACTS = ['Bericht', 'Tauschen', 'Zurück'];
+    if (this.view === 'team') {
+      if (d === 'up') this.teamIndex = (this.teamIndex + n - 1) % n;
+      if (d === 'down') this.teamIndex = (this.teamIndex + 1) % n;
+      if (input.consume('b') || input.consume('start')) { this.view = 'menu'; this.message = ''; return; }
+      if (input.consume('a')) { this.view = 'teamact'; this.teamAct = 0; }
+    } else if (this.view === 'teamact') {
+      if (d === 'up') this.teamAct = (this.teamAct + ACTS.length - 1) % ACTS.length;
+      if (d === 'down') this.teamAct = (this.teamAct + 1) % ACTS.length;
+      if (input.consume('b') || input.consume('start')) { this.view = 'team'; return; }
+      if (input.consume('a')) {
+        const act = ACTS[this.teamAct];
+        if (act === 'Bericht') this.view = 'report';
+        else if (act === 'Tauschen' && n > 1) { this.view = 'swap'; this.swapFrom = this.teamIndex; this.message = ''; }
+        else this.view = 'team';
+      }
+    } else if (this.view === 'swap') {
+      if (d === 'up') this.teamIndex = (this.teamIndex + n - 1) % n;
+      if (d === 'down') this.teamIndex = (this.teamIndex + 1) % n;
+      if (input.consume('b') || input.consume('start')) { this.view = 'team'; this.teamIndex = this.swapFrom; return; }
+      if (input.consume('a')) {
+        if (swapParty(party, this.swapFrom, this.teamIndex)) this.message = `${nameOf(party[this.teamIndex])} steht jetzt auf Platz ${this.teamIndex + 1}.`;
+        this.view = 'team';
+      }
+    } else if (this.view === 'report') {
+      if (d === 'left') this.teamIndex = (this.teamIndex + n - 1) % n;     // mit links/rechts durchblättern
+      if (d === 'right') this.teamIndex = (this.teamIndex + 1) % n;
+      if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'team';
+    }
   }
 
   _updateBag(input, d) {
