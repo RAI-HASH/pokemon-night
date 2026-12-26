@@ -1,6 +1,7 @@
 // Alle Gegenstände. Eigene Namen, keine Original-Bezeichnungen.
 //
 // kind 'heal':  stellt KP wieder her (heal = Menge)
+// kind 'cure':  heilt Zustände (cures = Liste von Zuständen, 'all' = alle)
 // kind 'ball':  Fangstein; catchBonus verbessert die Fangchance (1 = normal)
 // kind 'key':   Auftrags-Gegenstand, nicht benutzbar, nicht käuflich
 // price:        Preis im Laden (in Münzen)
@@ -13,6 +14,11 @@ export const ITEMS = {
   silberstein: { name: 'Silberstein', kind: 'ball', catchBonus: 1.5, price: 600, desc: 'Fängt besser als der Fangstein.' },
   kristallkern: { name: 'Kristallkern', kind: 'key', desc: 'Leuchtet warm. Der Hafenmeister sucht ihn.' },
   dynamoteil: { name: 'Dynamo-Teil', kind: 'key', desc: 'Ein schweres Ersatzteil für ein Kraftwerk.' },
+  gegengift: { name: 'Gegengift', kind: 'cure', cures: ['gift'], price: 150, desc: 'Heilt Gift.' },
+  brandsalbe: { name: 'Brandsalbe', kind: 'cure', cures: ['brand'], price: 150, desc: 'Heilt Verbrennungen.' },
+  lockerpuder: { name: 'Lockerpuder', kind: 'cure', cures: ['laehmung'], price: 150, desc: 'Löst eine Lähmung.' },
+  weckglocke: { name: 'Weckglocke', kind: 'cure', cures: ['schlaf'], price: 150, desc: 'Weckt ein schlafendes Monster.' },
+  hyperheiler: { name: 'Hyperheiler', kind: 'cure', cures: 'all', price: 350, desc: 'Heilt jeden Zustand.' },
   goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
 };
 

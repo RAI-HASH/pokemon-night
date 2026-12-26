@@ -3,6 +3,7 @@
 
 import { EFFECT } from '../../data/types/types.js';
 import { statsOf, typeOf, movesOf, maxHp, speciesOf } from '../monsters/monster.js';
+import { TYPE_STATUS, IMMUNE } from '../../data/moves/status.js';
 
 export function typeFactor(moveType, defenderType) {
   return EFFECT[moveType]?.[defenderType] ?? 1;
@@ -10,7 +11,7 @@ export function typeFactor(moveType, defenderType) {
 
 /** Schaden einer Attacke. Gibt { damage, factor, crit } zurück. */
 export function calcDamage(attacker, defender, move, rng = Math.random) {
-  const atk = statsOf(attacker).atk;
+  const atk = statsOf(attacker).atk * (attacker.status === 'brand' ? 0.5 : 1);   // Verbrennung schwächt Angriffe
   const def = statsOf(defender).def;
   const base = Math.floor(Math.floor(((2 * attacker.level) / 5 + 2) * move.power * atk / def) / 50) + 2;
   const factor = typeFactor(move.type, typeOf(defender));
@@ -54,4 +55,58 @@ export function pickEncounter(table, rng = Math.random) {
   const entry = table.find((e) => (roll -= e.weight) < 0) ?? table[table.length - 1];
   const level = entry.min + Math.floor(rng() * (entry.max - entry.min + 1));
   return { species: entry.species, level };
+}
+
+// ---------------- Zustände ----------------
+
+/** Schnelligkeit im Kampf: Lähmung halbiert sie. */
+export function effSpeed(m) {
+  return statsOf(m).spd * (m.status === 'laehmung' ? 0.5 : 1);
+}
+
+/** Chance (0 bis 1), dass eine Attacke ihren Zustand auslöst. */
+export function statusChance(move) {
+  if (!TYPE_STATUS[move.type]) return 0;
+  return move.power >= 100 ? 0.3 : move.power >= 80 ? 0.2 : 0.1;
+}
+
+/** Löst die Attacke einen Zustand beim Verteidiger aus? Gibt die Zustands-ID oder null zurück. */
+export function rollStatus(move, defender, rng = Math.random) {
+  const kind = TYPE_STATUS[move.type];
+  if (!kind || defender.status || defender.hp <= 0) return null;
+  if (IMMUNE[kind].includes(typeOf(defender))) return null;
+  return rng() < statusChance(move) ? kind : null;
+}
+
+/** Setzt einen Zustand (Schlaf dauert 1 bis 3 Runden). */
+export function applyStatus(m, kind, rng = Math.random) {
+  m.status = kind;
+  m.sleep = kind === 'schlaf' ? 1 + Math.floor(rng() * 3) : 0;
+}
+
+export function clearStatus(m) {
+  m.status = null;
+  m.sleep = 0;
+}
+
+/** Schaden am Rundenende: Gift 1/8, Verbrennung 1/16 der Max-KP. */
+export function statusDamage(m) {
+  if (m.status === 'gift') return Math.max(1, Math.floor(maxHp(m) / 8));
+  if (m.status === 'brand') return Math.max(1, Math.floor(maxHp(m) / 16));
+  return 0;
+}
+
+/**
+ * Darf das Monster in dieser Runde angreifen? Zählt dabei den Schlaf herunter.
+ * Gibt 'ok' | 'wakes' (wacht auf und greift an) | 'sleeps' | 'paralyzed' zurück.
+ */
+export function actCheck(m, rng = Math.random) {
+  if (m.status === 'schlaf') {
+    m.sleep = (m.sleep ?? 1) - 1;
+    if (m.sleep > 0) return 'sleeps';
+    clearStatus(m);
+    return 'wakes';
+  }
+  if (m.status === 'laehmung' && rng() < 0.25) return 'paralyzed';
+  return 'ok';
 }

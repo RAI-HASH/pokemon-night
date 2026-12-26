@@ -3,6 +3,7 @@
 
 import { drawMonster } from '../monsters/sprite.js';
 import { nameOf, maxHp, typeOf, lookOf } from '../monsters/monster.js';
+import { STATUS } from '../../data/moves/status.js';
 import { TYPES } from '../../data/types/types.js';
 import { drawFrame } from './list-box.js';
 import { C, text, pill, heading, cursor, selectBar, hpBar } from './theme.js';
@@ -39,6 +40,7 @@ export function drawPartyList(ctx, W, H, T, { party, index = -1, title = 'TEAM',
     const t = TYPES[typeOf(m)];
     pill(ctx, x + boxW - pad * 0.8, ry + rowH * 0.02, t.name, { size: font * 0.52, bg: t.color, align: 'right' });
     pill(ctx, tx, ry + font * 1.25, `Lv ${m.level}`, { size: font * 0.5, bg: C.night2 });
+    if (m.status && !fainted) pill(ctx, tx + font * 2.2, ry + font * 1.25, STATUS[m.status].short, { size: font * 0.5, bg: STATUS[m.status].color });
 
     const frac = m.hp / maxHp(m);
     const barX = tx + font * 2.6;

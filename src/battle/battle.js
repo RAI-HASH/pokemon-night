@@ -19,7 +19,9 @@ import {
 } from '../monsters/monster.js';
 import {
   calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove,
+  effSpeed, rollStatus, applyStatus, clearStatus, statusDamage, actCheck,
 } from './battle-logic.js';
+import { STATUS } from '../../data/moves/status.js';
 
 const CHARS_PER_SECOND = 45;
 const MENU = ['Kampf', 'Beutel', 'Team', 'Flucht'];     // 2 x 2 Felder
@@ -36,7 +38,8 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, rng = () => Math.random() }) {
+    this.rng = rng;                  // Zufall (in Tests fest einstellbar)
     this.party = party;
     this.scene = scene;              // Hintergrund: 'wiese' | 'abend' | 'wald' | 'hoehle' | 'arena'
     this.fx = createFx();            // Animations-Zustand (Auftritt, Treffer, Fangstein)
@@ -88,9 +91,9 @@ export class Battle {
   *turn(choice) {
     this.fainted = false;
     const enemyMove = pickEnemyMove(this.enemy);
-    const pSpd = statsOf(this.active).spd;
-    const eSpd = statsOf(this.enemy).spd;
-    const playerFirst = pSpd > eSpd || (pSpd === eSpd && Math.random() < 0.5);
+    const pSpd = effSpeed(this.active);
+    const eSpd = effSpeed(this.enemy);
+    const playerFirst = pSpd > eSpd || (pSpd === eSpd && this.rng() < 0.5);
     const order = playerFirst
       ? [['player', choice], ['enemy', { move: enemyMove, index: -1 }]]
       : [['enemy', { move: enemyMove, index: -1 }], ['player', choice]];
@@ -98,6 +101,28 @@ export class Battle {
       yield* this.attack(side, c.move, c.index);
       if (this.fainted || this.result) return;   // nach einem K.o. endet die Runde
     }
+    yield* this.residual();
+  }
+
+  /** Rundenende: Gift und Verbrennung tun weh. */
+  *residual() {
+    for (const side of ['player', 'enemy']) {
+      const m = side === 'player' ? this.active : this.enemy;
+      const dmg = isAlive(m) ? statusDamage(m) : 0;
+      if (!dmg) continue;
+      yield {
+        text: `${this.whoName(side)} ${STATUS[m.status].tick}`,
+        apply: () => { m.hp = Math.max(0, m.hp - dmg); },
+      };
+      if (m.hp > 0) continue;
+      yield* (side === 'player' ? this.playerFainted() : this.enemyFainted());
+      return;
+    }
+  }
+
+  whoName(side) {
+    if (side === 'player') return nameOf(this.active);
+    return this.trainer ? `Gegnerisches ${nameOf(this.enemy)}` : `Das wilde ${nameOf(this.enemy)}`;
   }
 
   *attack(side, move, index = -1) {
@@ -105,9 +130,16 @@ export class Battle {
     const def = side === 'player' ? this.enemy : this.active;
     if (!isAlive(atk)) return;
 
-    const who = side === 'enemy' ? (this.trainer ? `Gegnerisches ${nameOf(atk)}` : `Das wilde ${nameOf(atk)}`) : nameOf(atk);
-    const r = calcDamage(atk, def, move);
-    const hit = (move.acc ?? 100) >= 100 || Math.random() * 100 < move.acc;
+    const who = this.whoName(side);
+    const other = side === 'player' ? 'enemy' : 'player';
+
+    const act = actCheck(atk, this.rng);                  // Schlaf und Lähmung
+    if (act === 'sleeps') { yield { text: `${who} schläft tief und fest.` }; return; }
+    if (act === 'wakes') yield { text: `${who} ist aufgewacht!` };
+    if (act === 'paralyzed') { yield { text: `${who} ist gelähmt und kann sich nicht bewegen!` }; return; }
+
+    const r = calcDamage(atk, def, move, this.rng);
+    const hit = (move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc;
     yield {
       text: `${who} setzt ${move.name} ein!`,
       apply: () => {
@@ -123,7 +155,11 @@ export class Battle {
     if (r.factor > 1) yield { text: 'Das war sehr effektiv!' };
     else if (r.factor < 1) yield { text: 'Das war nicht sehr effektiv ...' };
 
-    if (def.hp > 0) return;
+    if (def.hp > 0) {
+      const kind = rollStatus(move, def, this.rng);        // Gift, Brand, Lähmung oder Schlaf?
+      if (kind) yield { text: `${this.whoName(other)} ${STATUS[kind].hit}`, apply: () => applyStatus(def, kind, this.rng) };
+      return;
+    }
     yield* (side === 'player' ? this.enemyFainted() : this.playerFainted());
   }
 
@@ -131,6 +167,8 @@ export class Battle {
   *enemyTurn() {
     this.fainted = false;
     yield* this.attack('enemy', pickEnemyMove(this.enemy));
+    if (this.fainted || this.result) return;
+    yield* this.residual();
   }
 
   *enemyFainted() {
@@ -139,7 +177,7 @@ export class Battle {
     const xp = Math.round(xpReward(this.enemy) * (this.trainer ? 1.5 : 1));
     let gained;
     const levelBefore = p.level;
-    yield { text: `${this.trainer ? 'Gegnerisches' : 'Das wilde'} ${nameOf(this.enemy)} wurde besiegt!` };
+    yield { text: `${this.trainer ? 'Gegnerisches' : 'Das wilde'} ${nameOf(this.enemy)} wurde besiegt!`, apply: () => clearStatus(this.enemy) };
     yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { gained = gainXp(p, xp); } };
     if (gained.levelsGained) {
       yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
@@ -186,7 +224,7 @@ export class Battle {
 
   *playerFainted() {
     this.fainted = true;
-    yield { text: `${nameOf(this.active)} wurde besiegt!` };
+    yield { text: `${nameOf(this.active)} wurde besiegt!`, apply: () => clearStatus(this.active) };
     if (!this.party.some(isAlive)) {
       yield { text: 'Du hast keine einsatzfähigen Monster mehr!' };
       this.result = 'lose';
@@ -219,6 +257,18 @@ export class Battle {
       return;
     }
     const m = this.active;
+    if (item.kind === 'cure') {                        // Zustand heilen (kostet nur einen Zug, wenn es etwas heilt)
+      const works = m.status && (item.cures === 'all' || item.cures.includes(m.status));
+      if (!works) {
+        yield { text: m.status ? `${item.name} hilft gegen ${STATUS[m.status].name} nicht.` : `${nameOf(m)} fehlt nichts.` };
+        return;
+      }
+      const was = m.status;
+      yield { text: `Du setzt ${item.name} bei ${nameOf(m)} ein!`, apply: () => { this.items[id]--; clearStatus(m); } };
+      yield { text: `${nameOf(m)} ${STATUS[was].cure}` };
+      yield* this.enemyTurn();
+      return;
+    }
     if (m.hp >= maxHp(m)) {                            // kostet keinen Zug
       yield { text: `${nameOf(m)} hat schon volle KP.` };
       return;
@@ -234,7 +284,7 @@ export class Battle {
 
   *catching(ballId) {
     const e = this.enemy;
-    const success = Math.random() < catchChance(e, ITEMS[ballId].catchBonus);
+    const success = this.rng() < catchChance(e, ITEMS[ballId].catchBonus) * (e.status === 'schlaf' || e.status === 'laehmung' ? 1.5 : 1);
     yield { text: `Du wirfst einen ${ITEMS[ballId].name}!`, apply: () => { this.items[ballId]--; this.fx.ball = 0; } };
     yield { text: 'Wackel ... wackel ...' };
     if (success) {
@@ -284,7 +334,10 @@ export class Battle {
       arg = undefined;
       if (done) {
         this.script = null;
-        if (this.result) this.onEnd(this.result);
+        if (this.result) {
+          for (const m of this.party) if (m.status === 'schlaf') clearStatus(m);   // Schlaf endet mit dem Kampf
+          this.onEnd(this.result);
+        }
         else this.phase = 'menu';
         return;
       }

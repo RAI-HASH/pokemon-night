@@ -112,5 +112,7 @@ export function healAll(party) {
   for (const m of party) {
     m.hp = maxHp(m);
     m.pp = movesOf(m).map((mv) => mv.pp);
+    m.status = null;                              // auch alle Zustände sind weg
+    m.sleep = 0;
   }
 }

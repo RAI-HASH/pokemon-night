@@ -3,6 +3,7 @@
 
 import { drawMonster } from '../monsters/sprite.js';
 import { nameOf, typeOf, maxHp, movesOf, xpProgress, lookOf } from '../monsters/monster.js';
+import { STATUS } from '../../data/moves/status.js';
 import { TYPES } from '../../data/types/types.js';
 import { wrap } from '../ui/dialog.js';
 import { C, FONT, panel, plate, pill, text, hpBar, thinBar, rr } from '../ui/theme.js';
@@ -92,6 +93,7 @@ function hudEnemy(ctx, b, T, x, y, w, h) {
   pill(ctx, x + w - T * 0.3, y + T * 0.22, `Lv ${m.level}`, { size: T * 0.38, bg: 'rgba(255,255,255,0.18)', align: 'right' });
   text(ctx, 'KP', x + pad, y + h - T * 0.72, { size: T * 0.36, color: '#9fb0e0' });
   hpBar(ctx, x + pad + T * 0.75, y + h - T * 0.72, w - pad * 2 - T * 0.55, T * 0.34, b.barE / maxHp(m));
+  statusPill(ctx, m, x + pad * 0.6, y + h + T * 0.12, T * 0.34);
   if (b.trainer) pill(ctx, x + w - T * 0.3, y + h + T * 0.12, `Trainer ${b.trainer.name}`, { size: T * 0.34, bg: '#6a4ab8', align: 'right' });
 }
 
@@ -107,6 +109,13 @@ function hudPlayer(ctx, b, T, x, y, w, h) {
   text(ctx, `${Math.ceil(b.barP)} / ${max}`, x + w - T * 0.3, y + T * 1.52, { size: T * 0.42, color: '#fff', align: 'right' });
   text(ctx, 'EP', x + pad, y + h - T * 0.7, { size: T * 0.34, color: '#9fc8ff' });
   thinBar(ctx, x + pad + T * 0.75, y + h - T * 0.64, w - pad * 2 - T * 0.55, T * 0.2, xpProgress(m), '#5aa8ff');
+  statusPill(ctx, m, x + pad * 0.6, y - T * 0.62, T * 0.34);   // über der Tafel (darunter liegt die Textbox)
+}
+
+/** Kleines Schild mit dem Zustand (GIFT, BRAND, LÄHM, SCHLAF); ohne Zustand wird nichts gezeichnet. */
+function statusPill(ctx, m, x, y, size, align = 'left') {
+  if (!m.status) return;
+  pill(ctx, x, y, STATUS[m.status].short, { size, bg: STATUS[m.status].color, align });
 }
 
 // ---------- Menü-Symbole ----------
