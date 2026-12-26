@@ -24,7 +24,7 @@ export default {
     '#....,.....,.....,......,....,...#',
     '#....,.....,.....,......,....,~~~#',
     '#....,.....,.....,......,....,~~~#',
-    ',,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,S',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
     '#................,............~~~#',
     '#.-------........,............~~~#',
     '#.-~~~~~-...f....,...GGGG........#',
@@ -46,13 +46,13 @@ export default {
     '29,4': { map: 'laden_vb', x: 4, y: 6, dir: 'up' },
     '17,25': { map: 'floszroute', x: 11, y: 1, dir: 'down' },
     '0,13': { map: 'route3', x: 28, y: 7, dir: 'left' },
+    '33,13': { map: 'route5', x: 1, y: 7, dir: 'right' },     // Brücke nach Osten (Wächter weg, wenn das Kraftwerk läuft)
     '17,0': { map: 'route4', x: 10, y: 24, dir: 'up' },     // hinter dem Felsbrocken (Kraftring): Weg nach Windkamm
   },
 
   interact: {
     '14,6': ['Voltburg', 'Norden: Arena. Mitte: Kraftwerk.', 'Westen: Felsheim. Osten: Brücke.'],
     '21,6': ['Kraftwerk Voltburg', 'Seit einer Woche außer Betrieb!', 'Ein Dynamo-Teil fehlt.'],
-    '33,13': ['Brücke nach Osten', 'Dort liegt das Nebelmoor.', 'Der Weg dorthin kommt später.'],
   },
 
   npcs: [

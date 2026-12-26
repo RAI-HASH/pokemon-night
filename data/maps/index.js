@@ -19,11 +19,31 @@ import { pflegehausFH, ladenFH, arenaGestein } from './innen-felsheim.js';
 import route4 from './route4.js';
 import windkamm from './windkamm.js';
 import { pflegehausWK, ladenWK, flugschule, arenaFlug } from './innen-windkamm.js';
+import route5 from './route5.js';
+import nebelmoor from './nebelmoor.js';
+import geisterturm from './geisterturm.js';
+import geisterturm_2 from './geisterturm_2.js';
+import route6 from './route6.js';
+import aschendorf from './aschendorf.js';
+import perlinsel from './perlinsel.js';
+import frostpfad from './frostpfad.js';
+import frostzinne from './frostzinne.js';
+import windkamm_ruine from './windkamm_ruine.js';
+import aeternum from './aeternum.js';
+import nachtgipfel from './nachtgipfel.js';
+import liga_1 from './liga_1.js';
+import liga_2 from './liga_2.js';
+import liga_3 from './liga_3.js';
+import liga_4 from './liga_4.js';
+import liga_5 from './liga_5.js';
+import { SPAET_INNEN } from './innen-spaet.js';
 
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
     voltburg, floszroute, route3, felsheim, bergwerk, pflegehausVB, ladenVB, kraftwerk, arenaElektro, pflegehausFH, ladenFH, arenaGestein,
-    route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug]
+    route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
+    route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, windkamm_ruine, aeternum, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
+    ...SPAET_INNEN]
     .map((m) => [m.id, m]),
 );
 export const START_MAP = startdorf;

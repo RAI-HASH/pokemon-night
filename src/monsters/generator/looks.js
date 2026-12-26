@@ -20,7 +20,7 @@ export const TAILS = ['none', 'spike', 'fluff', 'zig', 'whip', 'fin'];
 export const CRESTS = ['none', 'spikes', 'gem', 'leaf', 'antenna', 'flame'];
 export const TEMPERAMENTS = ['A', 'B', 'C'];
 
-const HUE = { normal: 32, feuer: 14, wasser: 208, pflanze: 112, elektro: 52, gestein: 215, flug: 262, geist: 272 };
+const HUE = { normal: 32, feuer: 14, wasser: 208, pflanze: 112, elektro: 52, gestein: 215, flug: 262, geist: 272, eis: 195, nacht: 250 };
 
 // ---------- kleine Helfer ----------
 const E = (r, layer, col, c, x = {}) => ({ r, t: 'e', layer, col, c, ...x });

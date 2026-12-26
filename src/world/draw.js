@@ -317,6 +317,60 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(5, 5, 2, 1, '#ff9a8c');
       break;
 
+    case 'planks':
+      r(0, 0, 16, 16, '#7a5330');
+      for (let i = 0; i < 4; i++) { r(0, i * 4, 16, 1, '#a07040'); r(0, i * 4 + 3, 16, 1, '#4a3018'); }
+      r(1 + pick(3, 2), 1, 1, 1, '#2c1c0c'); r(13 - pick(3, 5), 9, 1, 1, '#2c1c0c');
+      break;
+    case 'moor':
+      r(0, 0, 16, 16, '#3f6a42');
+      r(2 + pick(8, 3), 4 + pick(6, 4), 5, 2, '#2c5058');             // Tümpel
+      r(8 + pick(5, 7), 11, 3, 1, '#2c5058');
+      r(1 + pick(10, 9), 2, 1, 3, '#7fae60'); r(12 - pick(6, 11), 8, 1, 3, '#7fae60');
+      r(0, 0, 16, 16, 'rgba(200,230,230,' + (0.08 + 0.05 * Math.sin(time * 0.9 + tx * 0.7 + ty * 0.4)).toFixed(3) + ')');   // Nebel
+      break;
+    case 'snow':
+      r(0, 0, 16, 16, '#eaf3fc');
+      r(2 + pick(8, 3), 4 + pick(6, 4), 3, 1, '#c8dcf0'); r(9 + pick(5, 7), 11, 4, 1, '#c8dcf0');
+      r(1 + pick(12, 9), 2 + pick(9, 5), 1, 1, '#ffffff'); r(10, 7 + pick(5, 2), 1, 1, '#ffffff');
+      break;
+    case 'deepSnow':
+      r(0, 0, 16, 16, '#dce9f6');
+      r(1 + pick(6, 3), 3, 6, 2, '#b9d0e6'); r(8 + pick(5, 7), 9, 6, 2, '#b9d0e6');
+      r(2 + pick(9, 4), 6 + pick(5, 8), 1, 1, '#ffffff'); r(12, 12, 1, 1, '#ffffff');
+      break;
+    case 'ash':
+      r(0, 0, 16, 16, '#5a4e54');
+      r(2 + pick(8, 3), 4 + pick(6, 4), 3, 1, '#473c42'); r(9 + pick(5, 7), 11, 4, 1, '#7a6a70');
+      if (hash(tx, ty) % 9 === 0) r(5 + pick(6, 2), 8, 1, 1, Math.floor(time * 3 + tx) % 2 ? '#e0602a' : '#a03a1c');   // Glut
+      break;
+    case 'ruinFloor':
+      r(0, 0, 16, 16, '#8f897b');
+      r(0, 7, 16, 1, '#6e695e'); r(7, 0, 1, 16, '#6e695e'); r(0, 15, 16, 1, '#6e695e'); r(15, 0, 1, 16, '#6e695e');
+      if (hash(tx * 3, ty) % 4 === 0) r(2 + pick(8, 5), 2 + pick(8, 6), 3, 2, '#5f7a4a');       // Moos
+      break;
+    case 'ruinPillar':
+      r(0, 0, 16, 16, '#8f897b');
+      r(3, 0, 10, 16, OUT); r(4, 0, 8, 16, '#b4ad9c'); r(4, 0, 2, 16, '#cfc9b8'); r(10, 0, 2, 16, '#8a8473');
+      r(2, 0, 12, 2, '#a39c8b'); r(2, 14, 12, 2, '#a39c8b');
+      break;
+    case 'hotspring': {
+      r(0, 0, 16, 16, '#3fb9b0');
+      const hv = Math.floor(time * 2 + tx + ty) % 3;
+      r(2 + hv, 4, 5, 1, '#a8f0e8'); r(8 - hv, 10, 5, 1, '#a8f0e8');
+      r(0, 0, 16, 1, '#2a8a88'); r(0, 15, 16, 1, '#2a8a88');
+      r(5, 1 + (Math.floor(time * 4) % 3), 2, 2, 'rgba(255,255,255,0.45)');   // Dampf
+      break;
+    }
+    case 'deepwater': {
+      r(0, 0, 16, 16, '#17387a');
+      const dv = Math.floor(time * 2 + tx + ty) % 4;
+      r((dv * 3) % 12, 3, 4, 1, '#2f5ca8'); r((dv * 5 + 6) % 12, 9, 4, 1, '#2f5ca8');
+      if (fx.abilities?.taucherglocke) {                              // Taucherglocke: Messingglocke mit Fenster
+        r(3, 3, 10, 10, OUT); r(4, 4, 8, 8, '#c8a040'); r(5, 5, 6, 3, '#9ed8f0'); r(4, 11, 8, 1, '#8a6a20');
+      }
+      break;
+    }
     case 'sign':
       grass();
       r(7, 9, 2, 7, '#5b3a1c');

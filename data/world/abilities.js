@@ -9,7 +9,10 @@ export const ABILITIES = {
   kraftring: { name: 'Kraftring', blocks: 'boulder', desc: 'Schiebt schwere Felsbrocken beiseite.', hint: ['Ein schwerer Felsbrocken.', 'Mit genug Kraft ließe er sich schieben.'] },
   kletterhaken: { name: 'Kletterhaken', blocks: 'cliff', desc: 'Damit kommst du Felswände hoch.', hint: ['Eine steile Felswand.', 'Mit einem Kletterhaken ginge es hinauf.'] },
   fluegelpass: { name: 'Flügelpass', blocks: null, desc: 'Schnellreise zu besuchten Städten.', hint: '' },
-  taucherglocke: { name: 'Taucherglocke', blocks: null, desc: 'Erlaubt Tauchgänge in tiefem Wasser.', hint: '' },
+  taucherglocke: { name: 'Taucherglocke', blocks: 'deepwater', desc: 'Erlaubt Tauchgänge in tiefem Wasser.', hint: ['Das Wasser ist hier viel zu tief.', 'Mit einer Taucherglocke könnte man hinab.'] },
+  ruinenschluessel1: { name: 'Ruinenschlüssel I', blocks: null, desc: 'Öffnet das erste Siegel von Aeternum.', hint: '' },
+  ruinenschluessel2: { name: 'Ruinenschlüssel II', blocks: null, desc: 'Öffnet das zweite Siegel von Aeternum.', hint: '' },
+  ruinenschluessel3: { name: 'Ruinenschlüssel III', blocks: null, desc: 'Öffnet das dritte Siegel von Aeternum.', hint: '' },
   aschenschuhe: { name: 'Aschenschuhe', blocks: 'lava', desc: 'Schützen deine Füße vor heißer Lava.', hint: ['Heiße Lava!', 'Ohne Spezialschuhe verbrennst du dir die Füße.'] },
 };
 

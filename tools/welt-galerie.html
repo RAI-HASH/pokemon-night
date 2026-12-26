@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pokémon Night – Weltkarte (Galerie)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #141826; color: #e8ecf8; font: 15px/1.4 system-ui, sans-serif; }
+  header { padding: 16px 20px; background: #1d2338; border-bottom: 1px solid #333c5c; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  #nav a { color: #9fc1ff; margin-right: 10px; white-space: nowrap; font-size: 13px; text-decoration: none; }
+  main { padding: 16px 20px 60px; }
+  section { margin: 0 0 34px; }
+  h2 { margin: 0 0 2px; font-size: 17px; }
+  .meta { color: #9aa3c4; font-size: 13px; margin-bottom: 8px; }
+  canvas { image-rendering: pixelated; border: 2px solid #2b3354; border-radius: 4px; max-width: 100%; height: auto; background: #000; }
+  .tag { display: inline-block; background: #2b3354; border-radius: 10px; padding: 1px 8px; margin-right: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pokémon Night – die ganze Welt</h1>
+  <div id="nav"></div>
+</header>
+<main id="main"></main>
+<script type="module">
+import { MAPS } from '../data/maps/index.js';
+import { TILE_INFO } from '../data/maps/tiles.js';
+import { TRAINERS } from '../data/trainers/trainers.js';
+import { drawTile, drawPerson } from '../src/world/draw.js';
+
+// Reihenfolge wie auf der Reise durch die Welt
+const ORDER = ['startdorf', 'fluesterwald', 'kristallhoehle', 'kristallstadt', 'route2', 'salzbucht', 'floszroute', 'voltburg', 'route3', 'felsheim', 'bergwerk',
+  'route4', 'windkamm', 'route5', 'nebelmoor', 'geisterturm', 'geisterturm_2', 'route6', 'aschendorf', 'perlinsel', 'frostpfad', 'frostzinne', 'windkamm_ruine',
+  'aeternum', 'nachtgipfel', 'liga_1', 'liga_2', 'liga_3', 'liga_4', 'liga_5'];
+const T = 20;
+const nav = document.getElementById('nav');
+const main = document.getElementById('main');
+const ids = [...ORDER, ...Object.keys(MAPS).filter((id) => !ORDER.includes(id))];
+
+function render(map, time) {
+  const w = map.rows[0].length, h = map.rows.length;
+  const c = document.createElement('canvas');
+  c.width = w * T; c.height = h * T;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const at = (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    drawTile(ctx, at(x, y), x * T, y * T, T, x, y, time, { abilities: {} }, (dx, dy) => at(x + dx, y + dy));
+  }
+  for (const n of map.npcs ?? []) drawPerson(ctx, n.x * T, n.y * T, T, n.dir ?? 'down', n.look ?? 'trainerBlue');
+  for (const k of Object.keys(map.warps ?? {})) {            // Türen und Ausgänge: kleine gelbe Raute
+    const [x, y] = k.split(',').map(Number);
+    ctx.fillStyle = 'rgba(255,230,60,0.9)'; ctx.fillRect(x * T + T * 0.35, y * T + T * 0.35, T * 0.3, T * 0.3);
+  }
+  if (map.cave) { ctx.fillStyle = 'rgba(10,6,30,0.38)'; ctx.fillRect(0, 0, c.width, c.height); }
+  return c;
+}
+
+const canvases = [];
+for (const id of ids) {
+  const m = MAPS[id];
+  if (!m || (m.indoor && !id.startsWith('liga'))) continue;
+  const sec = document.createElement('section');
+  sec.id = id;
+  const leaders = (m.npcs ?? []).map((n) => TRAINERS[n.trainer]).filter((t) => t?.badge);
+  const trainers = (m.npcs ?? []).filter((n) => n.trainer).length;
+  sec.innerHTML = `<h2>${m.name}</h2><div class="meta">${m.rows[0].length}×${m.rows.length} Felder · ${trainers} Trainer${m.fly ? ' · <span class="tag">Schnellreise-Stadt</span>' : ''}${m.cave ? ' · <span class="tag">dunkel</span>' : ''}${leaders.map((t) => ` <span class="tag">Arena: ${t.name} (${t.badge})</span>`).join('')}</div>`;
+  const c = render(m, 0);
+  canvases.push([m, c]);
+  sec.appendChild(c);
+  main.appendChild(sec);
+  nav.insertAdjacentHTML('beforeend', `<a href="#${id}">${m.name}</a>`);
+}
+let t = 0;
+setInterval(() => { t += 0.25; for (const [m, c] of canvases) { const n = render(m, t); c.getContext('2d').drawImage(n, 0, 0); } }, 250);
+</script>
+</body>
+</html>

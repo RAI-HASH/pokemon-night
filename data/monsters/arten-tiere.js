@@ -16,9 +16,9 @@ export const ARTEN_TIERE = {
     xpYield: 96, catchRate: 100,
   },
   nachtfang: {
-    name: 'Nachtfang', type: 'geist', unplaced: true,
+    name: 'Nachtfang', type: 'nacht', unplaced: true,
     base: { hp: 64, atk: 88, def: 58, spd: 92 },
-    learnset: [[1, 'biss'], [1, 'schreck'], [12, 'schattenhieb'], [20, 'spukball'], [28, 'wuchtschlag'], [38, 'fluchwelle']],
+    learnset: [[1, 'biss'], [1, 'dunkelhieb'], [12, 'nachtschlag'], [20, 'schreck'], [28, 'duesterwelle'], [38, 'schwarzesloch']],
     xpYield: 100, catchRate: 90,
   },
   ruedan: {

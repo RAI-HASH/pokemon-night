@@ -20,6 +20,7 @@ export class PauseMenu {
     this.getFlyTargets = getFlyTargets;     // [{ id, name }] besuchte Städte (nur mit Flügelpass)
     this.onFly = onFly;
     this.flyIndex = 0;
+    this.skillIndex = 0;
     this.onSave = onSave;
     this.getPlaytime = getPlaytime;
     this.getParty = getParty;
@@ -66,6 +67,11 @@ export class PauseMenu {
       return;
     }
 
+    if (this.view === 'skills') {                                   // Liste scrollen (es gibt viele Fähigkeiten)
+      const n = this.getAbilities().length;
+      if (n && d === 'up') this.skillIndex = (this.skillIndex + n - 1) % n;
+      if (n && d === 'down') this.skillIndex = (this.skillIndex + 1) % n;
+    }
     if (this.view !== 'menu') {
       if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'menu';
       return;
@@ -84,7 +90,7 @@ export class PauseMenu {
       if (choice === 'Weiter') this.close();
       if (choice === 'Team') this.view = 'team';
       if (choice === 'Beutel') this.view = 'bag';
-      if (choice === 'Fähigkeiten') this.view = 'skills';
+      if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
@@ -121,7 +127,7 @@ export class PauseMenu {
     const rows = owned.length
       ? owned.map((a) => ({ label: a.name, right: "✔" }))
       : [{ label: 'Noch keine Fähigkeiten.', disabled: true }, { label: 'Besiege Arenaleiter!', disabled: true }];
-    drawListBox(ctx, W, H, T, { title: 'FÄHIGKEITEN', rows, index: -1, footer: 'B = zurück' });
+    drawListBox(ctx, W, H, T, { title: 'FÄHIGKEITEN', rows, index: owned.length ? this.skillIndex : -1, footer: 'Hoch/Runter = blättern   B = zurück' });
   }
 
   _renderBag(ctx, W, H, T) {

@@ -204,4 +204,14 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 - Neue NPC-Bedingung `from` (Gegenstück zu `until`): Figur erscheint erst, wenn die Bedingung gilt (Flugschul-Lehrer nach dem Sieg über Böe).
 - Tests: `tests/welt.test.js` (Abschnitt D, Ohne-Kraftring-Probe, Schnellreise-Punkte).
 
-**Als Nächstes: Abschnitt E** (Nebelmoor hinter der Ost-Brücke von Voltburg, Geisterturm mit dem **Kletterhaken**, Arena 6 Geist, Aschendorf mit Arena 7 Feuer und den **Aschenschuhen**).
+**Abschnitt E und F sind gebaut: die Welt ist komplett.**
+- **E:** Voltburg-Ostbrücke (Wächter bis das Kraftwerk läuft) → `route5.js` (Fluss, Floß; Buschwand, Sichel) → **Nebelmoor** (`nebelmoor.js`, Stege `=`, Moor `m`) → **Geisterturm** (2 Stockwerke, Kletterhaken `{ ability }` ohne Gegenstand) → `route6.js` (Felswand `l`) → **Aschendorf** (Lavasee `L`, heiße Quellen `h`, Schmiede) mit Arena 7 (Aschenschuhe).
+- **F:** Salzbucht-Fähre (Merker + Glut-Siegel) → **Perlinsel** (Tiefwasser `d` braucht die Taucherglocke; Ruinenschlüssel I auf einer Insel; Fusions-Altar). Hinter den Windkamm-Felswänden: `frostpfad.js` → **Frostzinne** (Arena 9 Eis, Schlüssel II) und `windkamm_ruine.js` (Hüter Kael, Schlüssel III). Das Tor in Frostzinne braucht alle drei Schlüssel → **Aeternum** (Arena 10 Nacht, Altar) → `nachtgipfel.js` (Lavafeld, Aschenschuhe) → `liga_1` bis `liga_5` (Elite-Trainer Sarik, Wella, Terra, Voss, Champion Aeon; jede Tür öffnet erst nach dem Sieg).
+- **Neue Typen:** Eis und Nacht (`data/types/types.js`), sieben neue Monster (`arten-eisnacht.js`, `looks-eisnacht.js`, `dex-eisnacht.js`).
+- **Neue Felder** (`data/maps/tiles.js`): `=` Holzsteg, `m` Moor (wild), `i` Schnee, `e` Tiefschnee (wild), `a` Asche (wild), `k` Ruinenboden, `q` Ruinensäule, `h` heiße Quelle, `d` Tiefwasser (Taucherglocke).
+- **Innenräume** der neuen Städte entstehen mit dem Baukasten `data/maps/innen-bau.js` (`innen-spaet.js`).
+- **Alle zehn Siegel:** Blatt, Wellen, Funken, Fels, Wind, Irrlicht, Glut, Perlen, Frost, Nacht.
+- Tests: `tests/welt.test.js` spielt die ganze Kette bis zum Champion durch und prüft, dass jeder Schlüssel wirklich nötig ist.
+- Übersicht aller Karten: `tools/welt-galerie.html`.
+
+**Als Nächstes (nicht Teil der Welt-Karten):** Menüs im neuen Stil, Attacken-Animationen, Entwicklungen, Pokédex-Bildschirm, Story-Texte und Cutscenes, Musik, Tag/Nacht.

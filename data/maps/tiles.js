@@ -69,5 +69,16 @@ export const TILE_INFO = {
   l: { name: 'cliff', solid: true, requires: 'kletterhaken' },
   W: { name: 'rapids', solid: true, requires: 'floss' },
   L: { name: 'lava', solid: true, requires: 'aschenschuhe' },
+  d: { name: 'deepwater', solid: true, requires: 'taucherglocke' },
   T: { name: 'itemBall', solid: true },
+
+  // Gelände der späten Gebiete
+  '=': { name: 'planks', solid: false },                       // Holzsteg (Nebelmoor)
+  m: { name: 'moor', solid: false, encounter: true },          // Moorboden: wilde Monster
+  i: { name: 'snow', solid: false },                           // festgetretener Schnee (Wege, Frostzinne)
+  e: { name: 'deepSnow', solid: false, encounter: true },      // Tiefschnee: wilde Monster
+  a: { name: 'ash', solid: false, encounter: true },           // Asche (Aschendorf, Nachtgipfel)
+  k: { name: 'ruinFloor', solid: false },                      // Ruinenboden (Aeternum)
+  q: { name: 'ruinPillar', solid: true },                      // Ruinensäule
+  h: { name: 'hotspring', solid: true },                       // heiße Quelle
 };

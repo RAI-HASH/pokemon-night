@@ -186,8 +186,11 @@ export class Game {
   _pickUp(e) {
     if (this.flags.taken[e.id]) return;
     this.flags.taken[e.id] = true;
-    this.items[e.item] = (this.items[e.item] ?? 0) + (e.n ?? 1);
-    const lines = [`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`];
+    const lines = [];
+    if (e.item) {                                                    // Eintrag ohne item: nur eine Fähigkeit (z. B. Kletterhaken)
+      this.items[e.item] = (this.items[e.item] ?? 0) + (e.n ?? 1);
+      lines.push(`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`);
+    }
     if (e.ability && !this.flags.abilities[e.ability]) {
       this.flags.abilities[e.ability] = true;
       lines.push(`Du erhältst: ${ABILITIES[e.ability].name}! ${ABILITIES[e.ability].desc}`);

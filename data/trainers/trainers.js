@@ -6,7 +6,9 @@
 // win:    Text direkt nach dem Sieg (optional)
 // badge:  nur Arenaleiter: Name des Ordens, den man bekommt (und gift = Geschenk)
 
-export const TRAINERS = {
+import { TRAINERS_SPAET } from './trainers-spaet.js';
+
+const BASIS = {
   timo: {
     name: 'Käfersammler Timo',
     team: [{ species: 'fluffo', level: 5 }, { species: 'fluffo', level: 6 }],
@@ -262,5 +264,8 @@ export const TRAINERS = {
     gift: { kraftelixier: 2 },
   },
 };
+
+/** Alle Trainer: Grundspiel und späte Gebiete. */
+export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET };
 
 export const BADGE_TOTAL = 10;   // so viele Arenen soll es am Ende geben

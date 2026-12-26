@@ -9,7 +9,7 @@
 // und die Zahl bei CACHE_VERSION erhöhen. Dateien, die hier fehlen, werden zwar beim Online-Spielen
 // nachträglich gemerkt, stehen aber beim allerersten Offline-Start vielleicht noch nicht bereit.
 
-const CACHE_VERSION = 24;
+const CACHE_VERSION = 25;
 const CACHE = `pokemon-night-v${CACHE_VERSION}`;
 
 // Pfade sind relativ zu dieser Datei (public/)
@@ -63,6 +63,29 @@ const FILES = [
   '../data/maps/bergwerk.js',
   '../data/maps/innen-voltburg.js',
   '../data/maps/innen-felsheim.js',
+  '../data/maps/aeternum.js',
+  '../data/maps/aschendorf.js',
+  '../data/maps/frostpfad.js',
+  '../data/maps/frostzinne.js',
+  '../data/maps/geisterturm.js',
+  '../data/maps/geisterturm_2.js',
+  '../data/maps/innen-bau.js',
+  '../data/maps/innen-spaet.js',
+  '../data/maps/liga_1.js',
+  '../data/maps/liga_2.js',
+  '../data/maps/liga_3.js',
+  '../data/maps/liga_4.js',
+  '../data/maps/liga_5.js',
+  '../data/maps/nachtgipfel.js',
+  '../data/maps/nebelmoor.js',
+  '../data/maps/perlinsel.js',
+  '../data/maps/route5.js',
+  '../data/maps/route6.js',
+  '../data/maps/windkamm_ruine.js',
+  '../data/monsters/arten-eisnacht.js',
+  '../data/monsters/dex-eisnacht.js',
+  '../data/monsters/looks-eisnacht.js',
+  '../data/trainers/trainers-spaet.js',
   '../data/maps/route4.js',
   '../data/maps/windkamm.js',
   '../data/maps/innen-windkamm.js',

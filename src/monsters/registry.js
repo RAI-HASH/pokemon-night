@@ -6,6 +6,8 @@ import { LOOKS as HAND_LOOKS } from '../../data/monsters/looks.js';
 import { ARTEN_NATUR } from '../../data/monsters/arten-natur.js';
 import { ARTEN_KREATUR } from '../../data/monsters/arten-kreatur.js';
 import { ARTEN_TIERE } from '../../data/monsters/arten-tiere.js';
+import { ARTEN_EISNACHT } from '../../data/monsters/arten-eisnacht.js';
+import { looksEisNacht } from '../../data/monsters/looks-eisnacht.js';
 import { LOOKS_NATUR } from '../../data/monsters/looks-natur.js';
 import { LOOKS_KREATUR } from '../../data/monsters/looks-kreatur.js';
 import { LINES } from '../../data/monsters/lines.js';
@@ -15,7 +17,7 @@ import { buildLines } from './generator/species.js';
 
 const generated = buildLines(LINES);
 
-const merged = { ...HAND, ...ARTEN_NATUR, ...ARTEN_KREATUR, ...ARTEN_TIERE, ...generated.monsters };
+const merged = { ...HAND, ...ARTEN_NATUR, ...ARTEN_KREATUR, ...ARTEN_TIERE, ...ARTEN_EISNACHT, ...generated.monsters };
 
 /** Trägt bei jeder Vorstufe ein, wohin sie sich entwickelt (evolvesTo), aus den evolvesFrom-Angaben der Entwicklungen. */
 function linkEvolutions(all) {
@@ -32,5 +34,6 @@ const slim = (looks) => Object.fromEntries(Object.entries(looks).map(([id, look]
   [id, PROPORTIONS[id] === false ? look : applyProportions(look, PROPORTIONS[id])]));
 
 const soft = (looks) => Object.fromEntries(Object.entries(looks).map(([id, l]) => [id, { ...l, soft: true }]));
-export const LOOKS = { ...soft(slim({ ...HAND_LOOKS })), ...slim({ ...LOOKS_NATUR }), ...soft(LOOKS_KREATUR), ...generated.looks };
+const BASE_LOOKS = { ...soft(slim({ ...HAND_LOOKS })), ...slim({ ...LOOKS_NATUR }), ...soft(LOOKS_KREATUR), ...generated.looks };
+export const LOOKS = { ...BASE_LOOKS, ...looksEisNacht(BASE_LOOKS) };
 export const SPECS = generated.specs;       // Beschreibungen der erzeugten Monster (für Tests und Galerien)

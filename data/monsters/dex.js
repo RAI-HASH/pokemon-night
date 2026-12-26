@@ -6,6 +6,7 @@
 // Lebensraum, Geschichte), dann die Silhouette. Ein Test prüft, dass keiner dieser Einträge fehlt.
 
 import { DEX_TIERE } from './dex-tiere.js';
+import { DEX_EISNACHT } from './dex-eisnacht.js';
 
 const DEX_BASIS = {
   // ---------- die ersten vier ----------
@@ -132,4 +133,4 @@ const DEX_BASIS = {
 };
 
 // Tier-Körperformen (neu gezeichnete Starter und neun neue Arten): data/monsters/dex-tiere.js
-export const DEX = { ...DEX_BASIS, ...DEX_TIERE };
+export const DEX = { ...DEX_BASIS, ...DEX_TIERE, ...DEX_EISNACHT };

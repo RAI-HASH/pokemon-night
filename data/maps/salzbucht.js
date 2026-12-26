@@ -25,9 +25,9 @@ export default {
     '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
     '#.GGGGG........,.S.GGGGG.....#',
     '#.GGGGG.f......,...GGGGG...f.#',
-    '#--------------,-------------#',
-    '#~~~~~~~~~~~~~~,~~~~~~~~W~~~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~....~~#',
+    '#---------S----,-------------#',
+    '#~~~~~~~~,~~~~~,~~~~~~~~W~~~~#',
+    '#~~~~~~~~,~~~~~,~~~~~~~....~~#',
     '#~~~~~~~~~~~~~~,,~~~~~~..T.~~#',
     '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
     '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
@@ -40,6 +40,11 @@ export default {
     '15,4': { map: 'arena_wasser', x: 4, y: 7, dir: 'up' },
     '25,4': { map: 'laden_sb', x: 4, y: 6, dir: 'up' },
     '29,11': { map: 'route2', x: 1, y: 7, dir: 'right' },
+    '9,16': {
+      map: 'perlinsel', x: 1, y: 20, dir: 'right',
+      requires: { all: [{ flag: 'kern_abgegeben' }, { badge: 'Glut-Siegel' }] },
+      lockedText: ['Die Fähre nach Perlinsel!', 'Sie fährt erst, wenn der Antrieb läuft', 'und der Kapitän das Glut-Siegel aus Aschendorf an dir sieht.'],
+    },
     '15,21': {
       map: 'floszroute', x: 11, y: 20, dir: 'up',
       requires: { ability: 'floss' },
@@ -49,7 +54,8 @@ export default {
 
   interact: {
     '13,6': ['Salzbucht', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Süden: Hafen.'],
-    '17,12': ['Hafen von Salzbucht', 'Fähre nach Perlinsel: derzeit außer Betrieb.'],
+    '10,14': ['Fähre nach Perlinsel', 'Abfahrt am westlichen Steg.', 'Nur mit dem Glut-Siegel aus Aschendorf.'],
+    '17,12': ['Hafen von Salzbucht', 'Fähre nach Perlinsel: Steg am Westufer.'],
     '25,17': { item: 'lebenssaft', n: 1, id: 'salzbucht_insel', leave: '.' },     // Insel: nur mit dem Floß erreichbar
   },
 

@@ -50,6 +50,18 @@ export const MOVES = {
   spukball: { name: 'Spukball', type: 'geist', power: 65, pp: 20 },
   schattenhieb: { name: 'Schattenhieb', type: 'geist', power: 90, pp: 15, acc: 95 },
   fluchwelle: { name: 'Fluchwelle', type: 'geist', power: 110, pp: 5, acc: 80 },
+
+  // Eis
+  frostatem: { name: 'Frostatem', type: 'eis', power: 50, pp: 25 },
+  eisspeer: { name: 'Eisspeer', type: 'eis', power: 70, pp: 20 },
+  blizzard: { name: 'Blizzard', type: 'eis', power: 95, pp: 10, acc: 90 },
+  gletschersturz: { name: 'Gletschersturz', type: 'eis', power: 110, pp: 5, acc: 80 },
+
+  // Nacht
+  dunkelhieb: { name: 'Dunkelhieb', type: 'nacht', power: 50, pp: 25 },
+  nachtschlag: { name: 'Nachtschlag', type: 'nacht', power: 70, pp: 20 },
+  duesterwelle: { name: 'Düsterwelle', type: 'nacht', power: 95, pp: 10, acc: 90 },
+  schwarzesloch: { name: 'Schwarzes Loch', type: 'nacht', power: 110, pp: 5, acc: 80 },
 };
 
 // Wenn alle Attacken leer sind, kämpft das Monster mit dieser Notwehr-Attacke.

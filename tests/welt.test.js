@@ -56,11 +56,11 @@ function explore({ winFights, without = null }) {
       }
       const near = (x, y) => DIRS.some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`));
       for (const [key, e] of Object.entries(m.interact ?? {})) {   // Fundstücke aufheben (nur wenn man davor stehen kann)
-        if (!e.item || have[e.id ?? e.item]) continue;
+        if (!(e.item || e.ability) || have[e.id ?? e.item]) continue;
         const [x, y] = key.split(',').map(Number);
         if (!near(x, y)) continue;
         have[e.id ?? e.item] = true;
-        if (e.ability) flags.abilities[e.ability] = true;
+        if (e.ability && e.ability !== without) flags.abilities[e.ability] = true;
         changed = true;
       }
       for (const n of m.npcs ?? []) {                              // Aufträge: Gegenstand abgeben, Merker setzen
@@ -207,4 +207,43 @@ test('Jede Stadt mit Schnellreise-Punkt hat dort ein begehbares Feld', () => {
     const c = m.rows[m.fly.y]?.[m.fly.x];
     assert.ok(c && !TILE_INFO[c].solid, `${m.id}: Schnellreise-Punkt liegt auf festem Feld`);
   }
+});
+
+test('Abschnitt E und F: ganze Reisekette bis zum Champion ist lösbar', () => {
+  const all = explore({ winFights: true });
+  for (const id of ['route5', 'nebelmoor', 'geisterturm', 'geisterturm_2', 'route6', 'aschendorf', 'perlinsel', 'frostpfad', 'frostzinne', 'windkamm_ruine', 'aeternum', 'nachtgipfel', 'liga_1', 'liga_2', 'liga_3', 'liga_4', 'liga_5']) {
+    assert.ok(all.reached[id].size > 0, `${id} muss erreichbar sein`);
+  }
+  for (const a of ['kletterhaken', 'aschenschuhe', 'taucherglocke', 'ruinenschluessel1', 'ruinenschluessel2', 'ruinenschluessel3']) assert.ok(all.flags.abilities[a], `${a} muss zu bekommen sein`);
+  assert.equal(all.flags.badges.length, 10, 'Alle zehn Siegel müssen zu holen sein');
+  assert.ok(all.flags.defeated.aeon, 'Der Champion muss besiegbar sein');
+  for (const k of ['ad_lava', 'schluessel1']) assert.ok(all.have[k], `${k}: Fundstück muss erreichbar sein`);
+  for (const k of ['route5_insel', 'route5_busch', 'route6_busch', 'frostpfad_nische', 'ruine_wk', 'turm1_elixier']) assert.ok(all.have[k], `${k}: Fundstück muss erreichbar sein`);
+});
+
+test('Jeder Schlüssel ist wirklich nötig: ohne ihn bleibt das Ziel zu', () => {
+  const need = [
+    ['kletterhaken', ['aschendorf', 'frostpfad', 'windkamm_ruine']],
+    ['aschenschuhe', ['liga_1', 'liga_5']],
+    ['ruinenschluessel1', ['aeternum', 'nachtgipfel']],
+    ['ruinenschluessel2', ['aeternum']],
+    ['ruinenschluessel3', ['aeternum']],
+    ['floss', ['voltburg', 'perlinsel']],
+    ['leuchtkristall', ['bergwerk']],
+  ];
+  for (const [ability, maps] of need) {
+    const r = explore({ winFights: true, without: ability });
+    for (const id of maps) assert.equal(r.reached[id].size, 0, `${id} darf ohne ${ability} nicht erreichbar sein`);
+  }
+  const noDive = explore({ winFights: true, without: 'taucherglocke' });
+  assert.ok(!noDive.have.schluessel1, 'Ohne Taucherglocke kein Ruinenschlüssel I');
+});
+
+test('Die Liga lässt sich nur der Reihe nach durchschreiten', () => {
+  for (let i = 1; i <= 4; i++) {
+    const m = MAPS[`liga_${i}`];
+    const doors = Object.values(m.warps).filter((w) => w.requires);
+    assert.ok(doors.length >= 1 && doors.every((d) => d.requires.defeated), `liga_${i}: Tür braucht den Sieg`);
+  }
+  assert.ok(MAPS.liga_5.npcs.some((n) => n.trainer === 'aeon'));
 });

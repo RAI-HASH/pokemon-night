@@ -22,6 +22,8 @@ export const TYPE_MOVES = {
   gestein: ['steinwurf', 'felsbrocken', 'geroellhagel', 'bergsturz'],
   flug: ['fluegelschlag', 'windstoss', 'sturzflug', 'orkan'],
   geist: ['schreck', 'spukball', 'schattenhieb', 'fluchwelle'],
+  eis: ['frostatem', 'eisspeer', 'blizzard', 'gletschersturz'],
+  nacht: ['dunkelhieb', 'nachtschlag', 'duesterwelle', 'schwarzesloch'],
 };
 
 export function statsFor(temperament, stage) {
