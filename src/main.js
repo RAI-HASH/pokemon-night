@@ -2,6 +2,7 @@
 
 import { Input } from './core/input.js';
 import { Game } from './core/game.js';
+import { registerOffline } from './core/offline.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,3 +15,4 @@ const input = new Input({
 
 const game = new Game($('game'), $('screen'), input);
 game.start();
+registerOffline();

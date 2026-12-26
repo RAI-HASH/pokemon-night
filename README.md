@@ -15,6 +15,11 @@ Eigene Monster, eigene Story.
 Hochformat ist das Hauptlayout, Querformat funktioniert auch.
 Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 Sekunden).
 
+## Offline und Icon
+
+- Offline-Modus: `public/sw.js` (Service Worker) speichert alle Spieldateien im Handy. Neue Dateien dort in `FILES` eintragen und `CACHE_VERSION` erhöhen.
+- App-Icon: `python3 tools/make-icons.py` malt es und schreibt die PNGs nach `public/icons/`.
+
 ## Starten (am Laptop)
 
 ```bash

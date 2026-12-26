@@ -1,0 +1,77 @@
+// Service Worker = Offline-Modus.
+//
+// Beim ersten Besuch kopiert er alle Spieldateien in einen Speicher im Handy (Cache).
+// Danach gilt:
+//  - Mit Internet:  immer zuerst die neueste Version holen (und im Cache auffrischen).
+//  - Ohne Internet: die Dateien aus dem Cache liefern -> das Spiel startet trotzdem.
+//
+// WICHTIG: Kommt eine neue Datei ins Spiel (z. B. src/battle/battle.js), unten in FILES eintragen
+// und die Zahl bei CACHE_VERSION erhöhen. Dateien, die hier fehlen, werden zwar beim Online-Spielen
+// nachträglich gemerkt, stehen aber beim allerersten Offline-Start vielleicht noch nicht bereit.
+
+const CACHE_VERSION = 1;
+const CACHE = `pokemon-night-v${CACHE_VERSION}`;
+
+// Pfade sind relativ zu dieser Datei (public/)
+const FILES = [
+  './',
+  'index.html',
+  'style.css',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
+  '../src/main.js',
+  '../src/core/game.js',
+  '../src/core/input.js',
+  '../src/core/save.js',
+  '../src/core/offline.js',
+  '../src/world/world.js',
+  '../src/world/draw.js',
+  '../src/ui/dialog.js',
+  '../src/ui/pause.js',
+  '../data/maps/startdorf.js',
+  '../data/maps/tiles.js',
+].map((path) => new URL(path, self.location).href);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  event.respondWith(networkFirst(req));
+});
+
+async function networkFirst(req) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(req, { ignoreSearch: true });
+  try {
+    // Ist schon eine Kopie da und das Netz lahm (> 3 s), nehmen wir lieber die Kopie.
+    const res = await fetch(req, {
+      cache: 'no-cache',
+      signal: cached ? AbortSignal.timeout(3000) : undefined,
+    });
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  } catch (err) {
+    if (cached) return cached;
+    if (req.mode === 'navigate') {
+      const home = await cache.match(new URL('index.html', self.location).href);
+      if (home) return home;
+    }
+    throw err;
+  }
+}
