@@ -18,11 +18,12 @@ import {
   nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
 } from '../monsters/monster.js';
 import {
-  calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove, statusBlock,
+  calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove, statusBlock, contactStatus,
   effSpeed, rollStatus, applyStatus, clearStatus, statusDamage, actCheck,
 } from './battle-logic.js';
 import { STATUS } from '../../data/moves/status.js';
 import { WEATHER_TEXT } from '../systems/zeit/zeit.js';
+import { abilityOf } from '../monsters/ability.js';
 
 const CHARS_PER_SECOND = 45;
 const MENU = ['Kampf', 'Beutel', 'Team', 'Flucht'];     // 2 x 2 Felder
@@ -113,6 +114,9 @@ export class Battle {
   *residual() {
     for (const side of ['player', 'enemy']) {
       const m = side === 'player' ? this.active : this.enemy;
+      if (this.weather === 'regen' && abilityOf(m).id === 'regenfreund' && isAlive(m) && m.hp < maxHp(m)) {
+        yield { text: `${this.whoName(side)} genießt den Regen.`, apply: () => healBy(m, Math.max(1, Math.floor(maxHp(m) / 16))) };
+      }
       const dmg = isAlive(m) ? statusDamage(m) : 0;
       if (!dmg) continue;
       yield {
@@ -146,7 +150,8 @@ export class Battle {
     if (move.effect) { yield* this.statusMove(side, move, index); return; }
 
     const r = calcDamage(atk, def, move, this.rng, this.weather);
-    const hit = (move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc;
+    const dodge = abilityOf(def).id === 'schattenhaut' && this.rng() < 0.1;       // Schattenhaut: manchmal ausgewichen
+    const hit = !dodge && ((move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc);
     yield {
       text: `${who} setzt ${move.name} ein!`,
       apply: () => {
@@ -163,6 +168,11 @@ export class Battle {
     else if (r.factor < 1) yield { text: 'Das war nicht sehr effektiv ...' };
 
     if (def.hp > 0) {
+      const back = contactStatus(atk, def, move, this.rng);   // Flammenhaut, Giftdorn, Statik
+      if (back) {
+        yield { text: `${abilityOf(def).name} von ${this.whoName(other)} wirkt!` };
+        yield { text: `${who} ${STATUS[back].hit}`, apply: () => applyStatus(atk, back, this.rng) };
+      }
       const kind = rollStatus(move, def, this.rng);        // Gift, Brand, Lähmung oder Schlaf?
       if (kind) yield { text: `${this.whoName(other)} ${STATUS[kind].hit}`, apply: () => applyStatus(def, kind, this.rng) };
       return;

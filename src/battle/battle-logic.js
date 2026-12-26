@@ -5,6 +5,8 @@ import { EFFECT } from '../../data/types/types.js';
 import { statsOf, typeOf, movesOf, maxHp, speciesOf } from '../monsters/monster.js';
 import { TYPE_STATUS, IMMUNE } from '../../data/moves/status.js';
 import { weatherFactor } from '../systems/zeit/zeit.js';
+import { abilityOf } from '../monsters/ability.js';
+import { CONTACT } from '../../data/monsters/faehigkeiten.js';
 
 export function typeFactor(moveType, defenderType) {
   return EFFECT[moveType]?.[defenderType] ?? 1;
@@ -18,8 +20,18 @@ export function calcDamage(attacker, defender, move, rng = Math.random, weather 
   const factor = typeFactor(move.type, typeOf(defender));
   const crit = rng() < 1 / 16;
   const roll = 0.85 + rng() * 0.15;                      // kleine Zufallsschwankung
-  const damage = Math.max(1, Math.floor(base * factor * roll * (crit ? 1.5 : 1) * weatherFactor(weather, move.type)));
+  const damage = Math.max(1, Math.floor(base * factor * roll * (crit ? 1.5 : 1) * weatherFactor(weather, move.type) * abilityFactor(attacker, defender, move)));
   return { damage, factor, crit };
+}
+
+/** Fähigkeiten, die den Schaden ändern: Notkraft (Angreifer), Dickfell und Frostpanzer (Verteidiger). */
+export function abilityFactor(attacker, defender, move) {
+  let f = 1;
+  if (abilityOf(attacker).id === 'notkraft' && attacker.hp < maxHp(attacker) / 3) f *= 1.3;
+  const d = abilityOf(defender).id;
+  if (d === 'dickfell') f *= 0.85;
+  if (d === 'frostpanzer' && move.type === 'feuer') f *= 0.7;
+  return f;
 }
 
 /** Erfahrung fürs Besiegen. */
@@ -48,7 +60,7 @@ export function pickEnemyMove(enemy, rng = Math.random, target = null) {
   let moves = movesOf(enemy);
   if (target) {                                                // sinnlose Status-Attacken meiden
     const useful = moves.filter((mv) => {
-      if (mv.effect?.status) return !target.status && !IMMUNE[mv.effect.status].includes(typeOf(target));
+      if (mv.effect?.status) return !target.status && !isImmune(target, mv.effect.status);
       if (mv.effect?.heal) return enemy.hp < maxHp(enemy) * 0.6;
       return true;
     });
@@ -71,7 +83,23 @@ export function pickEncounter(table, rng = Math.random, phase = 'tag') {
 
 /** Schnelligkeit im Kampf: Lähmung halbiert sie. */
 export function effSpeed(m) {
-  return statsOf(m).spd * (m.status === 'laehmung' ? 0.5 : 1);
+  return statsOf(m).spd * (m.status === 'laehmung' ? 0.5 : 1) * (abilityOf(m).id === 'windlauf' ? 1.15 : 1);
+}
+
+/** Ist das Monster gegen den Zustand geschützt (durch Typ oder Fähigkeit)? */
+export function isImmune(m, kind) {
+  const a = abilityOf(m).id;
+  if (a === 'spukschleier' && kind === 'schlaf') return true;
+  if (a === 'frostpanzer' && kind === 'brand') return true;
+  return IMMUNE[kind].includes(typeOf(m));
+}
+
+/** Berührungs-Fähigkeit des Verteidigers: Zustand für den Angreifer oder null. */
+export function contactStatus(attacker, defender, move, rng = Math.random) {
+  const kind = CONTACT[abilityOf(defender).id];
+  if (!kind || !(move.power > 0) || attacker.status || attacker.hp <= 0) return null;
+  if (isImmune(attacker, kind)) return null;
+  return rng() < 0.3 ? kind : null;
 }
 
 /** Chance (0 bis 1), dass eine Attacke ihren Zustand auslöst. */
@@ -84,7 +112,7 @@ export function statusChance(move) {
 export function rollStatus(move, defender, rng = Math.random) {
   const kind = TYPE_STATUS[move.type];
   if (!kind || defender.status || defender.hp <= 0) return null;
-  if (IMMUNE[kind].includes(typeOf(defender))) return null;
+  if (isImmune(defender, kind)) return null;
   return rng() < statusChance(move) ? kind : null;
 }
 
@@ -93,7 +121,7 @@ export function statusBlock(move, defender) {
   const kind = move.effect?.status;
   if (!kind) return null;
   if (defender.status) return 'schon';
-  if (IMMUNE[kind].includes(typeOf(defender))) return 'immun';
+  if (isImmune(defender, kind)) return 'immun';
   return null;
 }
 

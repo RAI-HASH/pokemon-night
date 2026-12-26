@@ -10,6 +10,8 @@ import { MONSTERS } from '../monsters/registry.js';
 import { TYPES } from '../../data/types/types.js';
 import { DEX } from '../../data/monsters/dex.js';
 import { dexList, dexCounts, stateOf } from '../systems/dex/dex.js';
+import { abilityIdOf } from '../monsters/ability.js';
+import { ABILITIES } from '../../data/monsters/faehigkeiten.js';
 
 const no3 = (n) => String(n).padStart(3, '0');
 
@@ -105,6 +107,11 @@ export class DexView {
         let px = rx;
         px += pill(ctx, px, by + small * 4.1, `${dex.hoehe} m`, { size: small, bg: C.night2 }) + small * 0.4;
         pill(ctx, px, by + small * 4.1, `${dex.gewicht} kg`, { size: small, bg: C.night2 });
+        const ab = ABILITIES[abilityIdOf(sp)];
+        text(ctx, `Fähigkeit: ${ab.name}`, rx, by + small * 5.8, { size: Math.round(small * 0.9), color: C.goldDark });
+        const ab2 = Math.round(small * 0.68);
+        ctx.font = `bold ${ab2}px ${FONT}`;
+        wrap(ctx, ab.text, x + w - pad - rx).slice(0, 2).forEach((line, i) => text(ctx, line, rx, by + small * 6.85 + i * ab2 * 1.2, { size: ab2, color: C.inkSoft }));
       } else {
         text(ctx, 'Gesehen, aber noch', rx, by + small * 2.1, { size: small * 1.05, color: C.inkSoft });
         text(ctx, 'nicht gefangen.', rx, by + small * 3.4, { size: small * 1.05, color: C.inkSoft });
