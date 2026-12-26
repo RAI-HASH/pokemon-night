@@ -28,7 +28,8 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 9. **Kristallstadt** (Südausgang des Dorfs): zwei Trainer auf der Route, dann die erste **Arena** (violettes Dach). Arenaleiterin Kira gibt das Blatt-Siegel (Orden 1 von 10).
 10. **Attacken lernen:** Jedes Monster hat bis zu 4 Attacken und lernt neue beim Level-Aufstieg. Sind schon 4 da, wählst du, welche vergessen wird (oder „Nicht lernen“). Manche Attacken können danebengehen.
 11. **14 Monster, 8 Typen:** Neben den vier ersten gibt es Elektro-, Gestein-, Flug- und Geist-Monster (Liste in `docs/monsterliste.md`).
-12. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
+12. **Box:** Am PC im Pflegehaus (links oben) kannst du Monster aus der Box holen, einlagern und tauschen. Ist dein Team voll (6), wandern gefangene Monster automatisch in die Box. Ein kampffähiges Monster bleibt immer im Team.
+13. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 
 Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 

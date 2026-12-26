@@ -24,7 +24,7 @@ export const pflegehaus = {
   npcs: [{ x: 4, y: 2, dir: 'down', look: 'nurse' }],
   interact: {
     '4,3': { nurse: true },
-    '1,3': ['Ein Computer. Hier kann man später Monster in der Box ablegen.'],
+    '1,2': { box: true },
   },
   healer: { x: 6, y: 2 },
 };

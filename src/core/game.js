@@ -11,6 +11,8 @@ import { Dialog } from '../ui/dialog.js';
 import { PauseMenu } from '../ui/pause.js';
 import { Shop } from '../ui/shop.js';
 import { FusionMenu } from '../ui/fusion-menu.js';
+import { BoxMenu } from '../ui/box-menu.js';
+import { MAX_PARTY } from '../systems/box/box.js';
 import { beep, jingle } from './audio.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
@@ -36,7 +38,6 @@ const TILES_ACROSS_PORTRAIT = 11;   // so viele Felder sieht man im Hochformat n
 const TILES_HIGH_LANDSCAPE = 9;     // und so viele übereinander im Querformat
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
-const MAX_PARTY = 6;
 const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
 const START_MONEY = 300;
 
@@ -90,6 +91,7 @@ export class Game {
       setMoney: (n) => { this.money = n; },
     });
     this.fusionMenu = new FusionMenu({ getParty: () => this.party });
+    this.boxMenu = new BoxMenu({ getParty: () => this.party, getBox: () => this.box });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
       getPlaytime: () => this.playtime,
@@ -135,6 +137,7 @@ export class Game {
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
+    if (entry.box) this._usePc();
     if (entry.shop) {
       this.dialog.open(['Willkommen im Laden! Was darf es sein?'], () => this.shop.open(entry.shop, () => {
         this.dialog.open('Vielen Dank! Komm bald wieder!');
@@ -209,6 +212,14 @@ export class Game {
       }
     }
     return false;
+  }
+
+  // ---------------- PC / Box ----------------
+
+  _usePc() {
+    this.dialog.open('Du schaltest den PC an ...', () => this.boxMenu.open((changed) => {
+      if (changed) this.save();
+    }));
   }
 
   // ---------------- Fusions-Altar ----------------
@@ -416,6 +427,8 @@ export class Game {
       this._updateHeal(dt);
     } else if (this.fusionMenu.active) {
       this.fusionMenu.update(dt, this.input);
+    } else if (this.boxMenu.active) {
+      this.boxMenu.update(dt, this.input);
     } else if (this.shop.active) {
       this.shop.update(this.input);
     } else if (this.pause.active) {
@@ -449,6 +462,7 @@ export class Game {
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
     this.fusionMenu.render(ctx, canvas.width, canvas.height, T);
+    this.boxMenu.render(ctx, canvas.width, canvas.height, T);
     this.pause.render(ctx, canvas.width, canvas.height, T);
     if (this.fade) {                               // Überblendung
       const a = Math.min(1, this.fade.t / FADE_SECONDS);
