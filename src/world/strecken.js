@@ -52,6 +52,7 @@ export function verlaengere(map, spec) {
   const interact = schiebeKeys(map.interact, dx, dy);
   const npcs = (map.npcs ?? []).map((n) => ({ ...n, x: n.x + dx, y: n.y + dy }));
   const ausgaenge = [];
+  const zonen = [];
 
   exits.forEach((e, nr) => {
     const off = { w: [0, 0], e: [dx + W0, 0], n: [0, 0], s: [0, dy + H0] }[e.seite];
@@ -64,6 +65,7 @@ export function verlaengere(map, spec) {
       abschnitte: spec.abschnitte.slice(nr * 2, nr * 2 + 2),
     }, e.seite);
     r.rows.forEach((row, y) => [...row].forEach((c, x) => { g[y + off[1]][x + off[0]] = c; }));
+    if (spec.wild?.[e.seite]) zonen.push({ seite: e.seite, x: off[0], y: off[1], w: r.rows[0].length, h: r.rows.length, encounters: spec.wild[e.seite].map((w) => ({ ...w })) });
     for (const [k, v] of Object.entries(r.interact)) {
       const [x, y] = k.split(',').map(Number);
       interact[`${x + off[0]},${y + off[1]}`] = v;
@@ -84,8 +86,10 @@ export function verlaengere(map, spec) {
     ...(map.plates ? { plates: schiebeKeys(map.plates, dx, dy) } : {}),
     events: (map.events ?? []).map((ev) => (ev.area ? { ...ev, area: { ...ev.area, x: ev.area.x + dx, y: ev.area.y + dy } } : ev)),
     ...(map.spawn ? { spawn: { ...map.spawn, x: map.spawn.x + dx, y: map.spawn.y + dy } } : {}),
+    ...(zonen.length ? { zonen } : {}),
     layout: LAYOUT_VERSION,
     versatz: { dx, dy },
+    kern: { x: dx, y: dy, w: W0, h: H0 },          // wo der alte Teil jetzt liegt
   };
   return { karte, ausgaenge, dx, dy };
 }

@@ -265,3 +265,7 @@ bleibt der alte Teil als Mitte stehen (`src/world/strecken.js`):
 | Route 5 | 82 × 24 | Moor | 35 |
 | Route 6 | 24 × 74 | Asche | 42 |
 | Frostpfad | 78 × 24 | Frost | 52 |
+
+Wildmonster: Jeder neue Abschnitt ist eine Zone (`map.zonen`: x, y, w, h, encounters) mit eigener Liste aus
+`wild` in `data/maps/strecken.js`. Der alte Teil (`map.kern`) behält die Liste der Karte. Der Test prüft Stufen
+(höchstens 2 neben der alten Route), Entwicklungsstufen und dass jede Zone etwas Neues bietet.

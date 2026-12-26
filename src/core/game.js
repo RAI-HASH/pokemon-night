@@ -636,7 +636,9 @@ export class Game {
     if (this._checkEvents(x, y)) return true;
     if (this._checkSight(x, y)) return true;
     const tile = this.world.tileAt(x, y);
-    const table = this.world.map.encounters;
+    // Verlängerte Routen haben eigene Wildmonster in den neuen Abschnitten (map.zonen, src/world/strecken.js)
+    const zone = this.world.map.zonen?.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    const table = zone?.encounters ?? this.world.map.encounters;
     if (!tile?.encounter || !table || this.safeSteps > 0) return false;
     if (!this.party.some(isAlive) || Math.random() >= ENCOUNTER_CHANCE) return false;
 

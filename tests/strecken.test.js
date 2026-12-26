@@ -95,3 +95,30 @@ test('Alter Spielstand auf einer kurzen Route landet an derselben Stelle im alte
   assert.deepEqual(umrechnen({ map: 'startdorf', x: 3, y: 3 }, MAPS.startdorf), { map: 'startdorf', x: 3, y: 3 });
   assert.equal(umrechnen(null, m), null);
 });
+
+test('Neue Abschnitte haben eigene Wildmonster: passende Stufen, keine Safari- oder Starter-Arten', async () => {
+  const { MONSTERS } = await import('../src/monsters/registry.js');
+  const verboten = ['haselmon', 'spuligel', 'finsterhirsch', 'hortino', 'flammolch', 'magmador', 'flutlachs', 'tidenwal', 'sprossbock', 'eichenkoenig'];
+  for (const s of STRECKEN) {
+    const m = MAPS[s.route];
+    assert.equal(m.zonen?.length, 2, `${s.route}: zwei Zonen`);
+    const altMin = Math.min(...m.encounters.map((e) => e.min)), altMax = Math.max(...m.encounters.map((e) => e.max));
+    for (const z of m.zonen) {
+      // Zone deckt genau einen neuen Abschnitt ab und berührt den alten Teil nicht
+      const k = m.kern;
+      const ueberlapp = z.x < k.x + k.w && z.x + z.w > k.x && z.y < k.y + k.h && z.y + z.h > k.y;
+      assert.equal(ueberlapp, false, `${s.route} ${z.seite}: Zone überdeckt den alten Teil`);
+      assert.ok(z.encounters.filter((e) => !e.when).length >= 4, `${s.route} ${z.seite}: zu wenige Tagesmonster`);
+      assert.ok(z.encounters.some((e) => !m.encounters.some((x) => x.species === e.species)), `${s.route} ${z.seite}: nichts Neues`);
+      for (const e of z.encounters) {
+        const art = MONSTERS[e.species];
+        assert.ok(art, `${s.route}: ${e.species} gibt es nicht`);
+        assert.ok(!verboten.includes(e.species), `${s.route}: ${e.species} gehört nicht in die Wildnis`);
+        assert.ok(e.min <= e.max && e.weight > 0);
+        assert.ok(e.min >= altMin - 2 && e.max <= altMax + 2, `${s.route}: ${e.species} ${e.min}-${e.max} passt nicht zu ${altMin}-${altMax}`);
+        if (art.evolvesFrom?.level) assert.ok(e.min >= art.evolvesFrom.level, `${s.route}: ${e.species} zu früh (Entwicklung erst ab ${art.evolvesFrom.level})`);
+        if (art.evolvesFrom && !art.evolvesFrom.level) assert.fail(`${s.route}: ${e.species} entsteht nicht durch Stufe`);
+      }
+    }
+  }
+});
