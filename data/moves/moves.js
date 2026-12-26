@@ -64,5 +64,16 @@ export const MOVES = {
   schwarzesloch: { name: 'Schwarzes Loch', type: 'nacht', power: 110, pp: 5, acc: 80 },
 };
 
+// Status-Attacken: richten keinen Schaden an (power 0), sondern lösen einen Zustand aus oder heilen.
+//   effect.status = Zustand beim Gegner (gift | brand | laehmung | schlaf)   effect.heal = Anteil der Max-KP, den man selbst zurückbekommt
+export const STATUS_MOVES = {
+  schlummerlied: { name: 'Schlafsang', type: 'geist', power: 0, pp: 15, acc: 75, effect: { status: 'schlaf' } },
+  giftwolke: { name: 'Giftwolke', type: 'pflanze', power: 0, pp: 15, acc: 85, effect: { status: 'gift' } },
+  donnerwelle: { name: 'Donnerwelle', type: 'elektro', power: 0, pp: 15, acc: 90, effect: { status: 'laehmung' } },
+  glutschleier: { name: 'Glutschleier', type: 'feuer', power: 0, pp: 15, acc: 85, effect: { status: 'brand' } },
+  erholung: { name: 'Erholung', type: 'normal', power: 0, pp: 10, effect: { heal: 0.5 } },
+};
+Object.assign(MOVES, STATUS_MOVES);
+
 // Wenn alle Attacken leer sind, kämpft das Monster mit dieser Notwehr-Attacke.
 export const STRUGGLE = { name: 'Notwehr', type: 'normal', power: 35, pp: 1 };

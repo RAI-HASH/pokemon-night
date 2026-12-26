@@ -44,8 +44,16 @@ export function fleeSucceeds(player, enemy, rng = Math.random) {
   return statsOf(player).spd >= statsOf(enemy).spd || rng() < 0.5;
 }
 
-export function pickEnemyMove(enemy, rng = Math.random) {
-  const moves = movesOf(enemy);
+export function pickEnemyMove(enemy, rng = Math.random, target = null) {
+  let moves = movesOf(enemy);
+  if (target) {                                                // sinnlose Status-Attacken meiden
+    const useful = moves.filter((mv) => {
+      if (mv.effect?.status) return !target.status && !IMMUNE[mv.effect.status].includes(typeOf(target));
+      if (mv.effect?.heal) return enemy.hp < maxHp(enemy) * 0.6;
+      return true;
+    });
+    if (useful.length) moves = useful;
+  }
   return moves[Math.floor(rng() * moves.length)];
 }
 
@@ -78,6 +86,15 @@ export function rollStatus(move, defender, rng = Math.random) {
   if (!kind || defender.status || defender.hp <= 0) return null;
   if (IMMUNE[kind].includes(typeOf(defender))) return null;
   return rng() < statusChance(move) ? kind : null;
+}
+
+/** Wirkt eine Status-Attacke auf den Verteidiger? Gibt null (ja) oder den Grund zurück: 'schon' | 'immun'. */
+export function statusBlock(move, defender) {
+  const kind = move.effect?.status;
+  if (!kind) return null;
+  if (defender.status) return 'schon';
+  if (IMMUNE[kind].includes(typeOf(defender))) return 'immun';
+  return null;
 }
 
 /** Setzt einen Zustand (Schlaf dauert 1 bis 3 Runden). */

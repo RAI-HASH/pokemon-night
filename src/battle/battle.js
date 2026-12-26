@@ -18,7 +18,7 @@ import {
   nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
 } from '../monsters/monster.js';
 import {
-  calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove,
+  calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove, statusBlock,
   effSpeed, rollStatus, applyStatus, clearStatus, statusDamage, actCheck,
 } from './battle-logic.js';
 import { STATUS } from '../../data/moves/status.js';
@@ -95,7 +95,7 @@ export class Battle {
   /** Du greifst an. choice = { move, index } (index -1 = Notwehr, kostet keine PP). */
   *turn(choice) {
     this.fainted = false;
-    const enemyMove = pickEnemyMove(this.enemy);
+    const enemyMove = pickEnemyMove(this.enemy, this.rng, this.active);
     const pSpd = effSpeed(this.active);
     const eSpd = effSpeed(this.enemy);
     const playerFirst = pSpd > eSpd || (pSpd === eSpd && this.rng() < 0.5);
@@ -143,6 +143,8 @@ export class Battle {
     if (act === 'wakes') yield { text: `${who} ist aufgewacht!` };
     if (act === 'paralyzed') { yield { text: `${who} ist gelähmt und kann sich nicht bewegen!` }; return; }
 
+    if (move.effect) { yield* this.statusMove(side, move, index); return; }
+
     const r = calcDamage(atk, def, move, this.rng, this.weather);
     const hit = (move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc;
     yield {
@@ -168,10 +170,35 @@ export class Battle {
     yield* (side === 'player' ? this.enemyFainted() : this.playerFainted());
   }
 
+  /** Status-Attacke: kein Schaden, sondern Zustand beim Gegner oder KP für sich selbst. */
+  *statusMove(side, move, index) {
+    const atk = side === 'player' ? this.active : this.enemy;
+    const def = side === 'player' ? this.enemy : this.active;
+    const who = this.whoName(side);
+    const other = side === 'player' ? 'enemy' : 'player';
+    const hit = (move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc;
+    yield {
+      text: `${who} setzt ${move.name} ein!`,
+      apply: () => { if (side === 'player' && index >= 0) atk.pp[index]--; },
+    };
+    if (move.effect.heal) {
+      const room = maxHp(atk) - atk.hp;
+      if (room <= 0) { yield { text: `${who} hat schon alle KP.` }; return; }
+      yield { text: `${who} erholt sich!`, apply: () => healBy(atk, Math.ceil(maxHp(atk) * move.effect.heal)) };
+      return;
+    }
+    const kind = move.effect.status;
+    const block = statusBlock(move, def);
+    if (block === 'schon') { yield { text: `${this.whoName(other)} hat schon einen Zustand. Es passiert nichts.` }; return; }
+    if (block === 'immun') { yield { text: `${this.whoName(other)} ist dagegen geschützt.` }; return; }
+    if (!hit) { yield { text: 'Die Attacke geht daneben!' }; return; }
+    yield { text: `${this.whoName(other)} ${STATUS[kind].hit}`, apply: () => { applyStatus(def, kind, this.rng); if (kind === 'schlaf') def.sleep += 1; } };   // gezielter Schlaf hält länger (2-4 Runden)
+  }
+
   /** Nach einer Aktion ohne Angriff (Wechsel, Gegenstand) ist der Gegner dran. */
   *enemyTurn() {
     this.fainted = false;
-    yield* this.attack('enemy', pickEnemyMove(this.enemy));
+    yield* this.attack('enemy', pickEnemyMove(this.enemy, this.rng, this.active));
     if (this.fainted || this.result) return;
     yield* this.residual();
   }
@@ -509,14 +536,14 @@ export class Battle {
     const nw = MOVES[this.learning];
     const rows = movesOf(this.active).map((mv, i) => ({
       label: mv.name,
-      right: `${TYPES[mv.type].name} ${mv.power}`,
+      right: `${TYPES[mv.type].name} ${mv.effect ? 'Status' : mv.power}`,
     }));
     rows.push({ label: 'Nicht lernen' });
     drawListBox(ctx, W, H, T, {
       title: `NEU: ${nw.name}`,
       rows,
       index: this.forgetIndex,
-      footer: `${TYPES[nw.type].name}, Stärke ${nw.power}.  A = ersetzen`,
+      footer: `${TYPES[nw.type].name}, ${nw.effect ? 'Status-Attacke' : `Stärke ${nw.power}`}.  A = ersetzen`,
     });
   }
 

@@ -242,12 +242,21 @@ function drawMoves(ctx, b, x, y, w, h, T) {
     ctx.lineWidth = sel ? 3 : 1.5;
     ctx.stroke();
     const tx = bx + ch * 0.28;
-    text(ctx, mv.name, tx, by + ch * 0.1, { size, color: empty ? C.inkSoft : C.ink });
-    pill(ctx, tx, by + ch * 0.56, t.name, { size: size * 0.62, bg: t.color });
-    const f = typeFactor(mv.type, typeOf(b.enemy));
-    if (f !== 1) {                                            // Wirkung auf den Gegner
-      pill(ctx, bx + cw - T * 0.2, by + ch * 0.1, f > 1 ? 'stark' : 'schwach', { size: size * 0.55, bg: f > 1 ? C.green : '#9a8a8a', align: 'right' });
+    const f = mv.effect ? 1 : typeFactor(mv.type, typeOf(b.enemy));
+    const badge = mv.effect ? ['Status', '#6a7ab8'] : f > 1 ? ['stark', C.green] : f < 1 ? ['schwach', '#9a8a8a'] : null;   // Wirkung auf den Gegner
+    const bSize = size * 0.55;
+    let badgeW = 0;
+    if (badge) {
+      ctx.font = `bold ${bSize}px ${FONT}`;
+      badgeW = ctx.measureText(badge[0]).width + bSize * 1.1 + T * 0.1;
     }
+    let nameSize = size;                                      // lange Namen schrumpfen, damit sie nicht unter der Plakette liegen
+    ctx.font = `bold ${nameSize}px ${FONT}`;
+    const room = bx + cw - T * 0.2 - badgeW - tx;
+    while (nameSize > size * 0.5 && ctx.measureText(mv.name).width > room) { nameSize -= 1; ctx.font = `bold ${nameSize}px ${FONT}`; }
+    text(ctx, mv.name, tx, by + ch * 0.1 + (size - nameSize) * 0.4, { size: nameSize, color: empty ? C.inkSoft : C.ink });
+    pill(ctx, tx, by + ch * 0.56, t.name, { size: size * 0.62, bg: t.color });
+    if (badge) pill(ctx, bx + cw - T * 0.2, by + ch * 0.1, badge[0], { size: bSize, bg: badge[1], align: 'right' });
     text(ctx, `PP ${b.active.pp[i]}/${mv.pp}`, bx + cw - T * 0.2, by + ch * 0.58, { size: size * 0.7, color: empty ? C.red : C.inkSoft, align: 'right' });
   });
   if (b.hintTime > 0) text(ctx, b.hint, x + w - pad, y + 2, { size: size * 0.7, color: C.red, align: 'right' });

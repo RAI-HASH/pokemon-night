@@ -16,6 +16,7 @@ import { LINES } from '../../data/monsters/lines.js';
 import { PROPORTIONS } from '../../data/monsters/proportions.js';
 import { applyProportions } from './proportions.js';
 import { buildLines } from './generator/species.js';
+import { STATUS_LEARN } from '../../data/monsters/status-attacken.js';
 
 const generated = buildLines(LINES);
 
@@ -32,6 +33,10 @@ function linkEvolutions(all) {
 }
 
 export const MONSTERS = linkEvolutions(merged);
+for (const [id, [lv, mv]] of Object.entries(STATUS_LEARN)) {            // Status-Attacke in die Lernliste einsortieren
+  const sp = MONSTERS[id];
+  if (sp) sp.learnset = [...sp.learnset, [lv, mv]].sort((a, b) => a[0] - b[0]);
+}
 const slim = (looks) => Object.fromEntries(Object.entries(looks).map(([id, look]) =>
   [id, PROPORTIONS[id] === false ? look : applyProportions(look, PROPORTIONS[id])]));
 
