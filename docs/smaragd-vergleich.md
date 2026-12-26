@@ -43,19 +43,19 @@ und bleiben so.
 | 2 | Schurken-Team mit Story-Szenen (Zirkel der Letzten Nacht) | ✅ gebaut |
 | 3 | Arena-Dreh pro Arena | ✅ 10 Arenen mit Rutschfeldern, Schaltern, Wind, Dunkelheit |
 | 4 | Wetter-Routen | ✅ Regen, Nebel, Schnee, Sandsturm, Aschefall mit Kampf-Wirkung |
-| 5 | Entwicklungen | ✅ Starter-Linien und einige Monster; für die übrigen fehlen noch Zeichnungen |
+| 5 | Entwicklungen | ✅ Starter-Linien, viele Monster per Level und 6 Monster per Stein (Steinhändler); für die übrigen ~33 Arten fehlen noch Zeichnungen |
 | 6 | Zustände + Heilmittel + Status-Attacken | ✅ |
 | 7 | Monsterdex-Bildschirm | ✅ mit Fähigkeit und Entwicklungs-Verwandten |
-| 8 | Beeren | ✅ Büsche mit Nachwachsen; Geheimbasis und versteckte Gegenstände fehlen noch |
-| 9 | Kampfturm (Endgame) | ✅ Serie aus 5 Kämpfen; Wettbewerbe und Safari fehlen noch |
+| 8 | Beeren, Geheimbasis, Fundstücke | ✅ Büsche mit Nachwachsen, 27 versteckte Gegenstände mit Glitzern, Geheimbasis im Flüsterwald |
+| 9 | Kampfturm, Safari-Zone, Wettbewerb (Endgame) | ✅ Serie aus 5 Kämpfen; Safari auf Perlinsel (300 Schritte, Safari-Steine, seltene Monster); Tageswettbewerb in Kristallstadt (5 Kategorien) |
 | 10 | Tag/Nacht | ✅ nach der Uhr des Geräts, mit Nacht-Monstern |
 | 11 | Fähigkeiten der Monster | ✅ 10 Stück, nach Typ |
 
-Noch offen: Stein-Entwicklungen (brauchen neue Monster-Zeichnungen), Geheimbasis, Wettbewerbe, Safari-Zone.
+Noch offen: Entwicklungen für die übrigen Einzel-Monster (jede braucht eine neue Zeichnung im Spielstil), Wettbewerbe mit Vorführ-Szene statt reiner Wertung, Safari-Fangmechanik mit Ködern und Steinen werfen, Tests auf dem echten iPhone, Balance-Feinschliff.
 
 ## 4. Reihenfolge (erledigt)
 
-Rivale und Schurken-Team, Arena-Dreh, Zustände, Monsterdex und Entwicklungen, Wetter, Beeren, Tag/Nacht, Fähigkeiten, Kampfturm: alles in dieser Reihenfolge gebaut.
+Rivale und Schurken-Team, Arena-Dreh, Zustände, Monsterdex und Entwicklungen, Wetter, Beeren, Tag/Nacht, Fähigkeiten, Kampfturm, Safari-Zone, Geheimbasis, Wettbewerb, Stein-Entwicklungen: alles in dieser Reihenfolge gebaut.
 
 Was nicht passiert: die Originalkarten nachzeichnen oder Original-Namen und -Monster nutzen. Das wäre eine
 Rechtsverletzung, und es passt auch nicht zu eurem Ziel „eigene Monster, eigene Story, für Erwachsene“.
