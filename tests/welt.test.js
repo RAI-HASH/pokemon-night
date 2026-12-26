@@ -17,6 +17,7 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
  */
 function explore({ winFights }) {
   const flags = { abilities: {}, defeated: {}, badges: [], set: {} };
+  const have = {};                                                  // Gegenstände, die man auf dem Weg einsammeln konnte
   const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
   seeds[START_MAP.id].add(`${START_MAP.spawn.x},${START_MAP.spawn.y}`);
   let reached = {};
@@ -53,6 +54,18 @@ function explore({ winFights }) {
         const k = `${w.x},${w.y}`;
         if (!seeds[w.map].has(k)) { seeds[w.map].add(k); changed = true; }
       }
+      const near = (x, y) => DIRS.some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`));
+      for (const [key, e] of Object.entries(m.interact ?? {})) {   // Fundstücke aufheben (nur wenn man davor stehen kann)
+        if (!e.item || have[e.item]) continue;
+        const [x, y] = key.split(',').map(Number);
+        if (!near(x, y)) continue;
+        have[e.item] = true;
+        if (e.ability) flags.abilities[e.ability] = true;
+        changed = true;
+      }
+      for (const n of m.npcs ?? []) {                              // Aufträge: Gegenstand abgeben, Merker setzen
+        if (n.quest && have[n.quest.needs] && !flags.set[n.quest.sets] && near(n.x, n.y)) { flags.set[n.quest.sets] = true; changed = true; }
+      }
       if (winFights) {                                             // Trainer neben einem erreichten Feld besiegen
         for (const n of m.npcs ?? []) {
           if (!n.trainer || flags.defeated[n.trainer]) continue;
@@ -66,7 +79,7 @@ function explore({ winFights }) {
       }
     }
   }
-  return { reached, flags };
+  return { reached, flags, have };
 }
 
 test('Am Anfang kommt man nicht durch den Wächter: Route 2 bleibt zu', () => {
@@ -95,7 +108,7 @@ test('Jede Sperre auf einer Karte lässt sich mit einer erreichbaren Fähigkeit 
 test('Die Büsche in Route 2 und im Wald sind erst mit der Sichel passierbar, dahinter liegen Fundstücke', () => {
   const none = explore({ winFights: false });
   const all = explore({ winFights: true });
-  const items = [['fluesterwald', '2,12'], ['route2', '17,2']];
+  const items = [['fluesterwald', '2,12'], ['route2', '17,2'], ['kristallhoehle', '14,1']];
   for (const [map, key] of items) {
     const [x, y] = key.split(',').map(Number);
     assert.ok(MAPS[map].interact[key].item, `${map} ${key} ist kein Fundstück`);
@@ -134,4 +147,21 @@ test('Gates: Bedingungen werden richtig ausgewertet', () => {
   assert.ok(meets(f, { defeated: 'kira' }) && !meets(f, { defeated: 'ben' }));
   assert.ok(meets(f, { badge: 'Blatt-Siegel' }) && meets(f, { flag: 'a' }) && !meets(f, { flag: 'b' }));
   assert.ok(meets(f, { all: [{ ability: 'sichel' }, { flag: 'a' }] }) && !meets(f, { all: [{ ability: 'sichel' }, { flag: 'b' }] }));
+});
+
+test('Salzbucht: Arena erst nach dem Kristallkern, Floß-Insel erst nach dem Sieg über Meeri', () => {
+  const none = explore({ winFights: false });
+  assert.equal(none.reached.arena_wasser.size, 0, 'Wasser-Arena darf am Anfang nicht offen sein');
+  const all = explore({ winFights: true });
+  assert.ok(all.flags.set.kern_abgegeben, 'Der Auftrag mit dem Kristallkern muss lösbar sein');
+  assert.ok(all.flags.abilities.floss, 'Meeri muss das Floß geben');
+  assert.ok(all.flags.abilities.leuchtkristall, 'Der Kristallkern bringt den Leuchtkristall');
+  const island = MAPS.salzbucht.interact['25,17'];
+  assert.ok(island.item);
+  assert.ok(all.have[island.item], 'Die Insel muss mit dem Floß erreichbar sein');
+});
+
+test('Der Auftrag braucht einen Gegenstand, den es auf einer Karte gibt', () => {
+  const placed = new Set(Object.values(MAPS).flatMap((m) => Object.values(m.interact ?? {}).map((e) => e.item).filter(Boolean)));
+  for (const m of Object.values(MAPS)) for (const n of m.npcs ?? []) if (n.quest) assert.ok(placed.has(n.quest.needs), `${n.quest.needs} liegt nirgends`);
 });

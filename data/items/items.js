@@ -2,6 +2,7 @@
 //
 // kind 'heal':  stellt KP wieder her (heal = Menge)
 // kind 'ball':  Fangstein; catchBonus verbessert die Fangchance (1 = normal)
+// kind 'key':   Auftrags-Gegenstand, nicht benutzbar, nicht käuflich
 // price:        Preis im Laden (in Münzen)
 
 export const ITEMS = {
@@ -10,6 +11,7 @@ export const ITEMS = {
   lebenssaft: { name: 'Lebenssaft', kind: 'heal', heal: 200, price: 700, desc: 'Gibt 200 KP zurück.' },
   fangstein: { name: 'Fangstein', kind: 'ball', catchBonus: 1, price: 200, desc: 'Fängt wilde Monster.' },
   silberstein: { name: 'Silberstein', kind: 'ball', catchBonus: 1.5, price: 600, desc: 'Fängt besser als der Fangstein.' },
+  kristallkern: { name: 'Kristallkern', kind: 'key', desc: 'Leuchtet warm. Der Hafenmeister sucht ihn.' },
   goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
 };
 

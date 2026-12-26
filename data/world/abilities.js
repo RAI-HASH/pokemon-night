@@ -4,6 +4,7 @@
 
 export const ABILITIES = {
   sichel: { name: 'Sichel', blocks: 'bush', desc: 'Schneidet dichte Büsche ab.', hint: ['Ein dichter Busch versperrt den Weg.', 'Mit einer Sichel käme man durch.'] },
+  leuchtkristall: { name: 'Leuchtkristall', blocks: null, desc: 'Erhellt dunkle Höhlen.', hint: '' },
   floss: { name: 'Floß', blocks: 'rapids', desc: 'Trägt dich über Wasserwege.', hint: ['Das Wasser ist zu tief zum Laufen.', 'Ein Floß würde helfen.'] },
   kraftring: { name: 'Kraftring', blocks: 'boulder', desc: 'Schiebt schwere Felsbrocken beiseite.', hint: ['Ein schwerer Felsbrocken.', 'Mit genug Kraft ließe er sich schieben.'] },
   kletterhaken: { name: 'Kletterhaken', blocks: 'cliff', desc: 'Damit kommst du Felswände hoch.', hint: ['Eine steile Felswand.', 'Mit einem Kletterhaken ginge es hinauf.'] },

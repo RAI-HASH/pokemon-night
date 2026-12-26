@@ -148,6 +148,7 @@ export class Game {
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
+    if (entry.questNpc) this._talkQuest(entry.questNpc.quest);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
@@ -159,12 +160,31 @@ export class Game {
     }
   }
 
+  /** Auftrags-Figur: fragt nach einem Gegenstand; hat man ihn, nimmt sie ihn und setzt einen Merker (flags.set). */
+  _talkQuest(q) {
+    if (this.flags.set[q.sets]) { this.dialog.open(q.after); return; }
+    if ((this.items[q.needs] ?? 0) > 0) {
+      this.items[q.needs]--;
+      this.flags.set[q.sets] = true;
+      this.dialog.open(q.done);
+      jingle();
+      this.save();
+      return;
+    }
+    this.dialog.open(q.ask);
+  }
+
   /** Fundstück am Boden aufheben: landet im Beutel und verschwindet von der Karte. */
   _pickUp(e) {
     if (this.flags.taken[e.id]) return;
     this.flags.taken[e.id] = true;
     this.items[e.item] = (this.items[e.item] ?? 0) + (e.n ?? 1);
-    this.dialog.open(`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`);
+    const lines = [`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`];
+    if (e.ability && !this.flags.abilities[e.ability]) {
+      this.flags.abilities[e.ability] = true;
+      lines.push(`Du erhältst: ${ABILITIES[e.ability].name}! ${ABILITIES[e.ability].desc}`);
+    }
+    this.dialog.open(lines);
     jingle();
     this.save();
   }

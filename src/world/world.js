@@ -99,9 +99,9 @@ export class World {
         return;
       }
       const npc = this.npcAt(p.x + dx, p.y + dy);
-      if (npc?.text || npc?.trainer) {
+      if (npc?.text || npc?.trainer || npc?.quest) {
         npc.dir = OPPOSITE[p.dir];            // die Figur dreht sich zu dir
-        this.onInteract(npc.trainer ? { trainerNpc: npc } : npc.text);
+        this.onInteract(npc.trainer ? { trainerNpc: npc } : npc.quest ? { questNpc: npc } : npc.text);
         return;
       }
       const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];

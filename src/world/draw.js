@@ -185,9 +185,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       }
       break;
 
-    case 'tallgrass': {                                              // hohes Gras: Büschel aus drei Halmen, versetzt wie Ziegel, nahtlos
-      r(0, 0, 16, 16, (tx + ty) % 2 ? '#2a7a2e' : '#2e822f');
-      r(0, 7, 16, 1, 'rgba(8,40,18,0.35)'); r(0, 15, 16, 1, 'rgba(8,40,18,0.35)');
+    case 'tallgrass': {                                              // hohes Gras: Büschel versetzt wie Ziegel, Wind wiegt die Spitzen als Welle über das Feld
+      r(0, 0, 16, 16, '#2c7c2e');                                    // eine Farbe über alle Felder: keine Quadrate
+      r(0, 7, 16, 1, 'rgba(8,40,18,0.22)');
       const STAMP = [                                               // L hell, M mittel, D dunkel, . leer
         '....L....',
         '.L..L..L.',
@@ -199,28 +199,39 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         '...DDD...',
       ];
       const COL = { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };
-      const stamp = (sx, sy, k) => {
+      // Windwelle: wandert langsam in Weltkoordinaten von links nach rechts, dadurch hängen benachbarte Büschel zusammen
+      const wind = (gx, gy) => Math.sin(time * 2.1 - gx * 0.045 - gy * 0.02) + 0.45 * Math.sin(time * 3.7 - gx * 0.09);
+      const stamp = (sx, sy) => {
+        const w = wind(tx * 16 + sx + 4, ty * 16 + sy);
+        const lean = w > 0.75 ? 1 : w < -0.9 ? -1 : 0;               // -1, 0, +1 Pixel
         const px = (x, y) => (x >= 0 && y >= 0 && x < 9 && y < 8) ? STAMP[y][x] : '.';
+        const shift = (y) => (y < 3 ? lean : 0);
         for (let y = -1; y <= 8; y++) for (let x = -1; x <= 9; x++) {   // Umriss: leere Nachbarn von Farbpixeln
           if (px(x, y) !== '.') continue;
-          if (px(x - 1, y) !== '.' || px(x + 1, y) !== '.' || px(x, y - 1) !== '.' || px(x, y + 1) !== '.') r(sx + x, sy + y, 1, 1, '#154016');
+          if (px(x - 1, y) !== '.' || px(x + 1, y) !== '.' || px(x, y - 1) !== '.' || px(x, y + 1) !== '.') r(sx + x + shift(y), sy + y, 1, 1, '#17461a');
         }
         for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) {
           const c = STAMP[y][x];
-          if (c === '.') continue;
-          const lean = y < 2 && k ? sway : 0;                        // Spitzen wiegen sich
-          r(sx + x + lean, sy + y, 1, 1, COL[c]);
+          if (c !== '.') r(sx + x + shift(y), sy + y, 1, 1, COL[c]);
         }
       };
-      const sway = Math.sin(time * 3 + tx * 1.7 + ty * 0.9) > 0.2 ? 1 : 0;
       ctx.save();
       ctx.beginPath();
       ctx.rect(ox, oy, T, T);
       ctx.clip();
-      stamp(-0.5, -0.5, 1); stamp(7.5, -0.5, 1);                    // obere Reihe
-      stamp(-4.5, 7.5, 0); stamp(3.5, 7.5, 0); stamp(11.5, 7.5, 0); // untere Reihe, um halbe Breite versetzt
+      stamp(-0.5, -0.5); stamp(7.5, -0.5);                          // obere Reihe
+      stamp(-4.5, 7.5); stamp(3.5, 7.5); stamp(11.5, 7.5);          // untere Reihe, um halbe Breite versetzt
       ctx.restore();
-      edges((n) => n !== 'tallgrass', 1, '#154016');
+      // weicher Rand zum normalen Gras: Pixel-Raster statt dunkler Linie
+      for (const [side, dx, dy] of SIDES) {
+        if (nb(dx, dy) === 'tallgrass') continue;
+        for (let d = 0; d < 3; d++) for (let i = 0; i < 16; i++) {
+          if ((hash(tx * 16 + i + (dy ? 0 : d * 7), ty * 16 + d + (dx ? i : 0)) % 3) > 0 && (i + d) % 2 === 0 && d < 3 - ((hash(i + d, tx + ty * 5) % 2))) {
+            const [x, y] = side === 't' ? [i, d] : side === 'b' ? [i, 15 - d] : side === 'l' ? [d, i] : [15 - d, i];
+            r(x, y, 1, 1, '#6cc04a');
+          }
+        }
+      }
       break;
     }
 

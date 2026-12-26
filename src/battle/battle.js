@@ -316,7 +316,7 @@ export class Battle {
   }
 
   bagList() {
-    return Object.keys(ITEMS).filter((id) => (this.items[id] ?? 0) > 0);
+    return Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'key' && (this.items[id] ?? 0) > 0);
   }
 
   update(dt, input) {

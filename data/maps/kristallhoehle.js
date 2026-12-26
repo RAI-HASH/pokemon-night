@@ -10,9 +10,9 @@ export default {
 
   rows: [
     '^^^^^^^^^^^^^^^^',
-    '^:::^^:::::::::^',
-    '^::*::::^^^^:::^',
-    '^:::::::::^^:::^',
+    '^:::^^::::::^:T^',
+    '^::*::::^^^^^::^',
+    '^:::::::::^^:u^^',
     '^^^:::::::::::^^',
     '^::::^^::::::::^',
     '^::::^^:::^^:::^',
@@ -31,6 +31,7 @@ export default {
 
   interact: {
     '8,10': { fusion: true },
+    '14,1': { item: 'kristallkern', ability: 'leuchtkristall', id: 'kristallkern', leave: ':' },     // hinter dem Busch: braucht die Sichel
   },
   npcs: [],
 

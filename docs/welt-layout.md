@@ -185,4 +185,10 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 - Karten: Kristallstadt (28×20, mit Pflegehaus und Laden), Route 2 (Busch-Riegel, Nische mit Fundstück, Westende gesperrt bis Abschnitt B), alle Karten in `data/maps/index.js`.
 - Test: `tests/welt.test.js` (Erreichbarkeit, Wächter, Sperren, Rückwege).
 
-**Als Nächstes: Abschnitt B** (Route 2 weiterführen, Salzbucht, Hafen-Quest mit Rückweg in die Kristallhöhle, Arena 2).
+**Abschnitt B ist gebaut.**
+- Route 2 ist nach Westen offen und führt nach **Salzbucht** (`data/maps/salzbucht.js`, Innenräume in `innen-salzbucht.js`).
+- Hafen-Quest: Figur mit `quest: { needs, sets, ask, done, after }` (Auftrag: Gegenstand abgeben, Merker setzen). Der Kristallkern liegt in der Kristallhöhle hinter einem Busch (Rückweg nach S1) und gibt auch den Leuchtkristall. Danach fällt der Arena-Wächter (`until: { flag: 'kern_abgegeben' }`).
+- Arena 2 (Wasser): Meeri, Wellen-Siegel, **Floß**. Auf der Insel in der Bucht liegt ein Fundstück (Wasserweg-Feld `W`).
+- Test: `tests/welt.test.js` spielt Auftrag, Fundstücke, Wächter und Floß-Insel durch.
+
+**Als Nächstes: Abschnitt C** (Floßroute, **Voltburg** als Hub, Route nach Felsheim, Bergwerk, Dynamo, Arena 3 und 4).

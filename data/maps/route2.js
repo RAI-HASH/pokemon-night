@@ -1,5 +1,5 @@
 // Route 2: von Kristallstadt nach Westen. Büsche versperren den Weg (Sichel nötig, bekommt man von Kira).
-// Hinter dem Busch oben liegt ein Fundstück. Das Westende ist noch gesperrt (Salzbucht kommt in Abschnitt B).
+// Hinter dem Busch oben liegt ein Fundstück. Das Westende führt nach Salzbucht.
 // Alle Zeilen sind 28 Zeichen lang.
 
 export default {
@@ -15,8 +15,8 @@ export default {
     '#..GGGGG.....#.....#GGGG...#',
     '#............###u###GGGG...#',
     '#....f.......#.........S...#',
-    '#S......f....u.............#',
-    '#,,,,,,,,,,,,u,,,,,,,,,,,,,,',
+    '#.......f....u.............#',
+    ',,,,,,,,,,,,,u,,,,,,,,,,,,,,',
     '#............u.............#',
     '#.GGGGG...GGG#GG........f..#',
     '#.GGGGG...GGG#GG......f....#',
@@ -27,11 +27,11 @@ export default {
 
   warps: {
     '27,7': { map: 'kristallstadt', x: 1, y: 11, dir: 'right' },
+    '0,7': { map: 'salzbucht', x: 28, y: 11, dir: 'left' },
   },
 
   interact: {
     '23,5': ['Route 2', 'Osten: Kristallstadt. Westen: Salzbucht.', 'Büsche schneidet man mit einer Sichel ab.'],
-    '1,6': ['Hier wird noch gebaut!', 'Der Weg nach Salzbucht ist noch nicht fertig.'],
     '17,2': { item: 'kraftelixier', n: 1, id: 'route2_elixier', leave: '.' },
   },
 
