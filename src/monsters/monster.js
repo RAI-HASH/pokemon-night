@@ -6,7 +6,7 @@
 // Ausnahme Fusion: Ein verschmolzenes Monster hat keine Art in monsters.js. Es trägt seine
 // Art-Daten selbst mit sich ("custom": Name, Typ, Werte, Attacken, Aussehen, Fusions-Stufe).
 
-import { MONSTERS } from '../../data/monsters/monsters.js';
+import { MONSTERS } from './registry.js';
 import { MOVES } from '../../data/moves/moves.js';
 
 export const MAX_LEVEL = 100;

@@ -7,7 +7,7 @@
 //    fast sicher ein anderes Aussehen: Teile von beiden Eltern, gemischte Farben, gedrehter Farbton.
 //  - Die Eltern verschwinden aus dem Team, das Kind kommt an die Stelle des ersten.
 
-import { LOOKS } from '../../../data/monsters/looks.js';
+import { LOOKS } from '../../monsters/registry.js';
 import { MOVES } from '../../../data/moves/moves.js';
 import { mix, shiftHue } from '../../monsters/color.js';
 import {
@@ -67,8 +67,10 @@ export function mixLooks(lookA, lookB, seed, level) {
   source.body = source.head === A ? B : A;
 
   const avgBody = mix(A.body, B.body, 0.5);
-  const hue = Math.round(rand() * 70 - 35);             // jedes Kind bekommt eine eigene Farbnote
-  const tint = (c) => (c === undefined || c === '#ffffff' ? c : shiftHue(mix(c, avgBody, 0.28), hue));
+  const hue = Math.round((rand() * 70 - 35) * 100) / 100;             // jedes Kind bekommt eine eigene Farbnote
+  const shade = (rand() - 0.5) * 0.12;                  // leichte Helligkeits-Note: auch bei blassen Farben bleibt jedes Kind einzigartig
+  const lighten = (c) => mix(c, shade > 0 ? '#ffffff' : '#000000', Math.abs(shade));
+  const tint = (c) => (c === undefined || c === '#ffffff' ? c : lighten(shiftHue(mix(c, avgBody, 0.28), hue)));
 
   const parts = [];
   for (const role of ROLES) {

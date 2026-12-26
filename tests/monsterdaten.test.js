@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MONSTERS } from '../data/monsters/monsters.js';
-import { LOOKS } from '../data/monsters/looks.js';
+import { MONSTERS } from '../src/monsters/registry.js';
+import { LOOKS } from '../src/monsters/registry.js';
 import { TYPES, EFFECT } from '../data/types/types.js';
 import { MOVES } from '../data/moves/moves.js';
 import startdorf from '../data/maps/startdorf.js';
@@ -58,10 +58,13 @@ test('Alle Begegnungs-Tabellen verweisen auf echte Monster', () => {
   }
 });
 
-test('Jede Art taucht irgendwo in freier Wildbahn auf', () => {
+test('Jede platzierte Art taucht irgendwo in freier Wildbahn auf', () => {
   const found = new Set();
   for (const m of [startdorf, fluesterwald, kristallhoehle, kristallstadt]) {
     for (const e of m.encounters ?? []) found.add(e.species);
   }
-  for (const id of Object.keys(MONSTERS)) assert.ok(found.has(id), `${id} ist nirgends zu finden`);
+  for (const [id, sp] of Object.entries(MONSTERS)) {
+    if (sp.unplaced) continue;                     // erzeugte Arten, die noch keine Karte haben
+    assert.ok(found.has(id), `${id} ist nirgends zu finden`);
+  }
 });

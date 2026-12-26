@@ -9,7 +9,7 @@ import {
   createMonster, movesOf, ensureMoves, newMovesBetween, gainXp, xpForLevel, ensurePP,
 } from '../src/monsters/monster.js';
 import { MOVES } from '../data/moves/moves.js';
-import { MONSTERS } from '../data/monsters/monsters.js';
+import { MONSTERS } from '../src/monsters/registry.js';
 
 test('Neues Monster kennt die letzten 4 Attacken seiner Lernliste für sein Level', () => {
   assert.deepEqual(createMonster('glimmo', 5).moves, ['rempler', 'funken']);

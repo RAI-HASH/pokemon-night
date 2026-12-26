@@ -36,3 +36,21 @@ export function shiftHue(hex, deg) {
   };
   return toHex([f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => v * 255));
 }
+
+/** Farbe aus Farbton (0 bis 360), Sättigung und Helligkeit (je 0 bis 100) als Hex-Text. */
+export function hsl(h, s, l) {
+  h = (((h % 360) + 360) % 360) / 360;
+  s = Math.max(0, Math.min(100, s)) / 100;
+  l = Math.max(0, Math.min(100, l)) / 100;
+  if (s === 0) return toHex([l * 255, l * 255, l * 255]);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const f = (t) => {
+    t = (t + 1) % 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return toHex([f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => v * 255));
+}

@@ -95,11 +95,17 @@ test('Erzwungener Wechsel: nach einem K.o. muss ein anderes Monster gewählt wer
 test('Sind alle Monster besiegt, ist der Kampf verloren', () => {
   const party = [createMonster('glimmo', 5)];
   party[0].hp = 1;
-  const { state, skipText, press } = setup({ party, enemy: createMonster('fluffo', 50) });
-  press('a');
-  press('a');
-  skipText();
-  assert.equal(state.result, 'lose');
+  const realRandom = Math.random;
+  Math.random = () => 0;                          // ungenaue Attacken treffen immer, sonst wäre der Test vom Zufall abhängig
+  try {
+    const { state, skipText, press } = setup({ party, enemy: createMonster('fluffo', 50) });
+    press('a');
+    press('a');
+    skipText();
+    assert.equal(state.result, 'lose');
+  } finally {
+    Math.random = realRandom;
+  }
 });
 
 test('Attacken verbrauchen PP; bei 0 PP geht sie nicht mehr', () => {
