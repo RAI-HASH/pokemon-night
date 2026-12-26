@@ -3,7 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createMonster, gainXp, maxHp, xpForLevel, xpProgress, healAll, MAX_LEVEL } from '../src/monsters/monster.js';
+import { createMonster as erschaffe, gainXp, maxHp, xpForLevel, xpProgress, healAll, MAX_LEVEL } from '../src/monsters/monster.js';
+
+// Feste Anlagen (0) für Test-Monster: Kampf-Vergleiche sollen nicht vom Zufall abhängen
+const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 0, atk: 0, def: 0, spd: 0 }, ...mehr });
 import { typeFactor, calcDamage, catchChance, xpReward, fleeSucceeds, pickEncounter } from '../src/battle/battle-logic.js';
 import { MOVES } from '../data/moves/moves.js';
 

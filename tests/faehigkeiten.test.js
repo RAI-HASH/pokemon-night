@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Battle } from '../src/battle/battle.js';
-import { createMonster, maxHp } from '../src/monsters/monster.js';
+import { createMonster as erschaffe, maxHp } from '../src/monsters/monster.js';
+
+// Gleiche Anlagen für alle Test-Monster, damit Vergleiche nur die Fähigkeit messen (Anlagen sind sonst zufällig)
+const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 8, atk: 8, def: 8, spd: 8 }, ...mehr });
 import { MONSTERS } from '../src/monsters/registry.js';
 import { abilityOf, abilityIdOf } from '../src/monsters/ability.js';
 import { calcDamage, effSpeed, isImmune, contactStatus, rollStatus, statusBlock, abilityFactor } from '../src/battle/battle-logic.js';

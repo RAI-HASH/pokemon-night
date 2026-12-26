@@ -9,7 +9,10 @@ import { calcDamage, pickEncounter } from '../src/battle/battle-logic.js';
 import { sceneFor } from '../src/battle/battle-scene.js';
 import { Battle } from '../src/battle/battle.js';
 import { drawAtmosphere } from '../src/world/atmosphere.js';
-import { createMonster } from '../src/monsters/monster.js';
+import { createMonster as erschaffe } from '../src/monsters/monster.js';
+
+// Feste Anlagen (0) für Test-Monster: Kampf-Vergleiche sollen nicht vom Zufall abhängen
+const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 0, atk: 0, def: 0, spd: 0 }, ...mehr });
 import { MOVES } from '../data/moves/moves.js';
 import { ITEMS } from '../data/items/items.js';
 import { MAPS } from '../data/maps/index.js';
@@ -61,7 +64,8 @@ test('Kampf-Wetter: Regen stärkt Wasser und schwächt Feuer, Nebel stärkt Geis
   assert.ok(wet > dry);
   const fire = createMonster('glimmo', 30);
   assert.ok(calcDamage(fire, d, MOVES.funken, never, 'regen').damage < calcDamage(fire, d, MOVES.funken, never, 'klar').damage);
-  assert.ok(calcDamage(createMonster('schemi', 30), d, MOVES.schreck, never, 'nebel').damage > calcDamage(createMonster('schemi', 30), d, MOVES.schreck, never, 'klar').damage);
+  const geist = createMonster('schemi', 30);                 // ein und dasselbe Monster (Anlagen sind zufällig)
+  assert.ok(calcDamage(geist, d, MOVES.schreck, never, 'nebel').damage > calcDamage(geist, d, MOVES.schreck, never, 'klar').damage);
 });
 
 test('Sandsturm und Aschefall: Kampf-Wirkung, Text und Zeichnung', () => {

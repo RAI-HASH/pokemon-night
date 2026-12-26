@@ -350,9 +350,10 @@ export function renderBattle(b, ctx, W, H, T) {
   const pw = W - side * 2;
   const phh = panelH - Math.round(T * 0.35);
   panel(ctx, px, py, pw, phh, { r: Math.round(T * 0.32) });
-  if (b.phase === 'text') drawText(ctx, b, px, py, pw, phh, T);
-  if (b.phase === 'text' && b.statsUp && b.shown >= b.text.length) drawStatsUp(ctx, b, W, py, T);
-  else if (b.phase === 'moves') drawMoves(ctx, b, px, py, pw, phh, T);
+  if (b.phase === 'text') {
+    drawText(ctx, b, px, py, pw, phh, T);
+    if (b.statsUp && b.shown >= b.text.length) drawStatsUp(ctx, b, W, py, T);     // Level-Aufstieg: Fenster mit den Werten
+  } else if (b.phase === 'moves') drawMoves(ctx, b, px, py, pw, phh, T);
   else if (b.phase === 'forget') {
     const size = Math.round(T * 0.5);
     ctx.font = `bold ${size}px ${FONT}`;

@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Battle } from '../src/battle/battle.js';
-import { createMonster, maxHp, movesOf } from '../src/monsters/monster.js';
+import { createMonster as erschaffe, maxHp, movesOf } from '../src/monsters/monster.js';
+
+// Feste Anlagen (0) für Test-Monster: Kampf-Vergleiche sollen nicht vom Zufall abhängen
+const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 0, atk: 0, def: 0, spd: 0 }, ...mehr });
 import { MONSTERS } from '../src/monsters/registry.js';
 import { pickEnemyMove, statusBlock } from '../src/battle/battle-logic.js';
 import { MOVES, STATUS_MOVES } from '../data/moves/moves.js';

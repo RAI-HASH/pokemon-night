@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Battle } from '../src/battle/battle.js';
-import { createMonster, maxHp, healAll, nameOf } from '../src/monsters/monster.js';
+import { createMonster as erschaffe, maxHp, healAll, nameOf } from '../src/monsters/monster.js';
+
+// Feste Anlagen (0) für Test-Monster: Kampf-Vergleiche sollen nicht vom Zufall abhängen
+const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 0, atk: 0, def: 0, spd: 0 }, ...mehr });
 import { calcDamage, rollStatus, applyStatus, statusDamage, actCheck, effSpeed, statusChance } from '../src/battle/battle-logic.js';
 import { MOVES } from '../data/moves/moves.js';
 import { ITEMS } from '../data/items/items.js';
@@ -50,7 +53,7 @@ test('Gift 1/8, Verbrennung 1/16, Verbrennung schwächt, Lähmung macht langsam'
   assert.equal(statusDamage(m), Math.floor(max / 16));
   const foe = createMonster('tropfi', 30);
   const plain = createMonster('glimmo', 30);
-  const burnt = createMonster('glimmo', 30);
+  const burnt = createMonster('glimmo', 30, { anlagen: plain.anlagen });   // gleiche Anlagen: nur der Brand zählt
   applyStatus(burnt, 'brand');
   assert.ok(calcDamage(burnt, foe, MOVES.rempler, hi).damage < calcDamage(plain, foe, MOVES.rempler, hi).damage);
   const fast = createMonster('glimmo', 30);
