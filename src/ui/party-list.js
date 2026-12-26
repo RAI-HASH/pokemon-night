@@ -38,9 +38,9 @@ export function drawPartyList(ctx, W, H, T, { party, index = -1, title = 'TEAM',
     const tx = x + pad + font * 0.9 + s + pad * 0.6;
     text(ctx, nameOf(m), tx, ry + rowH * 0.02, { size: font * 0.95, color: fainted ? '#9a9aae' : C.ink });
     const t = TYPES[typeOf(m)];
-    pill(ctx, x + boxW - pad * 0.8, ry + rowH * 0.02, t.name, { size: font * 0.52, bg: t.color, align: 'right' });
+    const tw = pill(ctx, x + boxW - pad * 0.8, ry + rowH * 0.02, t.name, { size: font * 0.52, bg: t.color, align: 'right' });
+    if (m.status && !fainted) pill(ctx, x + boxW - pad * 0.8 - tw - font * 0.25, ry + rowH * 0.02, STATUS[m.status].short, { size: font * 0.52, bg: STATUS[m.status].color, align: 'right' });   // Zustand links neben dem Typ
     pill(ctx, tx, ry + font * 1.25, `Lv ${m.level}`, { size: font * 0.5, bg: C.night2 });
-    if (m.status && !fainted) pill(ctx, tx + font * 2.2, ry + font * 1.25, STATUS[m.status].short, { size: font * 0.5, bg: STATUS[m.status].color });
 
     const frac = m.hp / maxHp(m);
     const barX = tx + font * 2.6;

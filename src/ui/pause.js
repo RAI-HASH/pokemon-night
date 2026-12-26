@@ -6,6 +6,7 @@ import { drawPartyList } from './party-list.js';
 import { C, text, pill, heading, cursor, selectBar } from './theme.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import { DexView } from './dex-menu.js';
+import { isUsable, useItemOn } from '../systems/items/use-item.js';
 
 
 export class PauseMenu {
@@ -24,6 +25,9 @@ export class PauseMenu {
     this.onFly = onFly;
     this.flyIndex = 0;
     this.skillIndex = 0;
+    this.bagIndex = 0;        // Auswahl im Beutel
+    this.targetIndex = 0;     // Auswahl des Monsters beim Benutzen
+    this.bagItem = null;      // Gegenstand, der gerade benutzt wird
     this.onSave = onSave;
     this.getPlaytime = getPlaytime;
     this.getParty = getParty;
@@ -32,7 +36,7 @@ export class PauseMenu {
     this.getBadges = getBadges;
     this.badgeTotal = badgeTotal;
     this.active = false;
-    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'skills' | 'fly' | 'dex'
+    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'target' | 'skills' | 'fly' | 'dex'
     this.index = 0;
     this.message = '';
     this.time = 0;
@@ -80,6 +84,8 @@ export class PauseMenu {
       if (n && d === 'up') this.skillIndex = (this.skillIndex + n - 1) % n;
       if (n && d === 'down') this.skillIndex = (this.skillIndex + 1) % n;
     }
+    if (this.view === 'bag') { this._updateBag(input, d); return; }
+    if (this.view === 'target') { this._updateTarget(input, d); return; }
     if (this.view !== 'menu') {
       if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'menu';
       return;
@@ -98,7 +104,7 @@ export class PauseMenu {
       if (choice === 'Weiter') this.close();
       if (choice === 'Team') this.view = 'team';
       if (choice === 'Monsterdex') { this.view = 'dex'; this.dex.open(); }
-      if (choice === 'Beutel') this.view = 'bag';
+      if (choice === 'Beutel') { this.view = 'bag'; this.bagIndex = 0; this.message = ''; }
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
       if (choice === 'Speichern') {
@@ -120,6 +126,11 @@ export class PauseMenu {
         footer: `${this.getMoney()} ${MONEY_NAME}      B = zurück`,
         time: this.time,
       });
+    } else if (this.view === 'target') {
+      drawPartyList(ctx, W, H, T, {
+        party: this.getParty(), index: this.targetIndex, title: `${ITEMS[this.bagItem].name} BENUTZEN`,
+        footer: this.message || 'A = benutzen   B = zurück', time: this.time,
+      });
     } else if (this.view === 'bag') this._renderBag(ctx, W, H, T);
     else if (this.view === 'skills') this._renderSkills(ctx, W, H, T);
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
@@ -140,17 +151,52 @@ export class PauseMenu {
     drawListBox(ctx, W, H, T, { title: 'FÄHIGKEITEN', rows, index: owned.length ? this.skillIndex : -1, footer: 'Hoch/Runter = blättern   B = zurück' });
   }
 
+  ownedItems() {
+    const items = this.getItems();
+    return Object.keys(ITEMS).filter((id) => (items[id] ?? 0) > 0);
+  }
+
+  _updateBag(input, d) {
+    const owned = this.ownedItems();
+    this.bagIndex = Math.min(this.bagIndex, Math.max(0, owned.length - 1));
+    if (owned.length && d === 'up') this.bagIndex = (this.bagIndex + owned.length - 1) % owned.length;
+    if (owned.length && d === 'down') this.bagIndex = (this.bagIndex + 1) % owned.length;
+    if (input.consume('b') || input.consume('start')) { this.view = 'menu'; this.message = ''; return; }
+    if (input.consume('a') && owned.length) {
+      const id = owned[this.bagIndex];
+      if (isUsable(id)) { this.bagItem = id; this.targetIndex = 0; this.message = ''; this.view = 'target'; }
+      else this.message = 'Das kann man hier nicht benutzen.';
+    }
+  }
+
+  _updateTarget(input, d) {
+    const party = this.getParty();
+    if (party.length && d === 'up') this.targetIndex = (this.targetIndex + party.length - 1) % party.length;
+    if (party.length && d === 'down') this.targetIndex = (this.targetIndex + 1) % party.length;
+    if (input.consume('b') || input.consume('start')) { this.view = 'bag'; this.message = ''; return; }
+    if (input.consume('a') && party.length) {
+      const r = useItemOn(this.bagItem, party[this.targetIndex]);
+      this.message = r.message;
+      if (r.ok) {
+        const items = this.getItems();
+        items[this.bagItem]--;
+        if (!(items[this.bagItem] > 0)) this.view = 'bag';       // aufgebraucht: zurück in den Beutel
+      }
+    }
+  }
+
   _renderBag(ctx, W, H, T) {
     const items = this.getItems();
-    const owned = Object.keys(ITEMS).filter((id) => (items[id] ?? 0) > 0);
+    const owned = this.ownedItems();
     const rows = owned.length
       ? owned.map((id) => ({ label: ITEMS[id].name, right: `×${items[id]}` }))
       : [{ label: 'Nichts im Beutel.', disabled: true }];
+    const cur = owned[Math.min(this.bagIndex, owned.length - 1)];
     drawListBox(ctx, W, H, T, {
       title: 'BEUTEL',
       rows,
-      index: -1,
-      footer: `${this.getMoney()} ${MONEY_NAME}      B = zurück`,
+      index: owned.length ? Math.min(this.bagIndex, owned.length - 1) : -1,
+      footer: this.message || (cur ? `${ITEMS[cur].desc}${isUsable(cur) ? '  A = benutzen' : ''}` : `${this.getMoney()} ${MONEY_NAME}      B = zurück`),
     });
   }
 
