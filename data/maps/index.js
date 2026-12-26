@@ -47,6 +47,8 @@ import steinhaendler from './steinhaendler.js';
 import schlafkammer from './schlafkammer.js';
 import { withUmwelt } from './umwelt.js';
 import { belebe } from '../../src/world/leben.js';
+import { ORTE } from './orte.js';
+import { baueOrte } from '../../src/world/ortbau.js';
 
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
@@ -61,6 +63,9 @@ export const MAPS = Object.fromEntries(
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
+// Neue Dörfer und Städte (data/maps/orte.js, Bauplan: src/world/ortbau.js)
+export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
+
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
 

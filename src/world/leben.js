@@ -21,7 +21,7 @@ function sperrfelder(map) {
 
 /** Gibt die Karte mit zusätzlichen Einwohnern zurück (oder unverändert, wenn sie keine bekommt). */
 export function belebe(map) {
-  const k = KARTEN[map.id];
+  const k = map.leben ?? KARTEN[map.id];
   if (!k) return map;
   const thema = THEMEN[k.thema];
   const plaetze = verteile(freiePlaetze(map, sperrfelder(map)), k.anzahl, 4);
