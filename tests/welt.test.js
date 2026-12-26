@@ -80,6 +80,12 @@ function explore({ winFights, without = null }) {
         if (e.ability && e.ability !== without) flags.abilities[e.ability] = true;
         changed = true;
       }
+      for (const [key, e] of Object.entries(m.interact ?? {})) {   // Geheimeingang (hohler Baum): führt wie eine Tür in die Basis
+        if (!e.secret) continue;
+        const [x, y] = key.split(',').map(Number);
+        const k = `${e.secret.x},${e.secret.y}`;
+        if (near(x, y) && !seeds[e.secret.map].has(k)) { seeds[e.secret.map].add(k); changed = true; }
+      }
       for (const [key, e] of Object.entries(m.interact ?? {})) {   // Safari-Theke: Gebühr zahlen setzt den Merker für das Tor
         const [x, y] = key.split(',').map(Number);
         if (e.safari && near(x, y) && !flags.set.safari_pass) { flags.set.safari_pass = true; changed = true; }

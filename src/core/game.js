@@ -197,6 +197,8 @@ export class Game {
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
     if (entry.safari) this._safariTalk();
+    if (entry.secret) this.dialog.open(['Der Baum ist hohl!', 'Du schlüpfst durch einen Spalt ...'], () => this._warp(entry.secret));
+    if (entry.heal) this.dialog.open(['Ein altes, aber treues Heilgerät.'], () => { healAll(this.party); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open('Deine Monster sind wieder fit!'); this.save(); });
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);

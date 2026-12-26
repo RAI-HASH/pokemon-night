@@ -116,6 +116,11 @@ export class World {
         this.onInteract(entry);
         return;
       }
+      const hid = this.map.hidden?.[`${p.x + dx},${p.y + dy}`];                // verstecktes Fundstück vor dir
+      if (hid && !this.taken?.[hid.id]) {
+        this.onInteract(hid);
+        return;
+      }
       if (this.tileAt(p.x + dx, p.y + dy)?.berry) {                      // Beerenbusch
         this.onInteract({ berry: { x: p.x + dx, y: p.y + dy } });
         return;
@@ -243,6 +248,21 @@ export class World {
     for (const [key, plate] of Object.entries(this.map.plates ?? {})) {      // Bodenschalter
       const [px, py] = key.split(',').map(Number);
       if (px >= x0 && px <= x1 && py >= y0 && py <= y1) drawPlate(ctx, px * T - camX, py * T - camY, T, this.check({ flag: plate.flag }), this.time);
+    }
+
+    for (const [key, h] of Object.entries(this.map.hidden ?? {})) {            // Glitzern: ein verstecktes Fundstück in der Nähe
+      if (this.taken?.[h.id]) continue;
+      const [hx, hy] = key.split(',').map(Number);
+      const d = Math.hypot(hx - rx, hy - ry);
+      if (d > 3.5) continue;
+      const a = (1 - d / 3.5) * (0.5 + 0.5 * Math.sin(this.time * 4 + hx * 3 + hy));
+      const cx = (hx + 0.5) * T - camX;
+      const cy = (hy + 0.5) * T - camY;
+      const r = T * 0.22 * (0.6 + a);
+      ctx.fillStyle = `rgba(255,248,190,${0.35 + a * 0.6})`;
+      ctx.fillRect(cx - r, cy - 1, r * 2, 2);                                   // vierzackiger Stern
+      ctx.fillRect(cx - 1, cy - r, 2, r * 2);
+      ctx.fillRect(cx - r * 0.45, cy - r * 0.45, 1.5, 1.5);
     }
 
     // Figuren (hinter dem Spieler, wenn sie weiter oben stehen)

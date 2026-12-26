@@ -30,9 +30,12 @@ export default {
   },
 
   interact: {
+    '8,4': { secret: { map: 'geheimbasis', x: 4, y: 6, dir: 'up' } },                       // hohler Baum: Eingang zur Geheimbasis
     '2,12': { item: 'heiltrank', n: 3, id: 'wald_trank', leave: '"' },     // hinter dem Busch: erst mit Sichel erreichbar
   },
-  npcs: [],
+  npcs: [
+    { x: 6, y: 6, dir: 'right', look: 'granny', text: ['Hihi, in diesem Wald steht ein hohler Baum.', 'Er steht in der Reihe, die den Wald in zwei Hälften teilt. Such den zweiten von unten!'] },
+  ],
 
   encounters: [
     { species: 'laubi', min: 3, max: 5, weight: 28 },

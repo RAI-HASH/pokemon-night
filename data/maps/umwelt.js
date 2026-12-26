@@ -1,4 +1,7 @@
-// Tageszeit, Wetter und Beeren der Außenkarten. Wird in index.js auf die Karten angewendet.
+// Tageszeit, Wetter, Beeren und versteckte Fundstücke der Karten. Wird in index.js auf die Karten angewendet.
+
+import { hash01 } from '../../src/systems/zeit/zeit.js';
+import { TILE_INFO } from './tiles.js';
 
 // Klima: bestimmt, wie oft es regnet, nebelt oder schneit (Tabellen: src/systems/zeit/zeit.js). Ohne Eintrag: 'mild'.
 export const CLIMATE_OF = {
@@ -35,6 +38,58 @@ export const BERRY_BUSHES = {
   aeternum: [[27, 3]],
 };
 
+// Versteckte Fundstücke: unsichtbar im Boden, ein Glitzern verrät sie in der Nähe. Mit A davor stehen = aufheben.
+// Die Stelle wird aus dem Kartennamen berechnet (immer dieselbe, auf freiem Boden abseits von Türen, Figuren und Büschen).
+export const HIDDEN_ITEMS = {
+  startdorf: [['heiltrank', 1]],
+  fluesterwald: [['gegengift', 1], ['fangstein', 2]],
+  kristallhoehle: [['kraftelixier', 1]],
+  kristallstadt: [['heiltrank', 2]],
+  route2: [['fangstein', 3], ['lockerpuder', 1]],
+  salzbucht: [['kraftelixier', 1]],
+  voltburg: [['hyperheiler', 1]],
+  floszroute: [['silberstein', 1]],
+  route3: [['kraftelixier', 2], ['brandsalbe', 1]],
+  felsheim: [['silberstein', 2]],
+  bergwerk: [['hyperheiler', 1]],
+  route4: [['kraftelixier', 2], ['weckglocke', 1]],
+  windkamm: [['silberstein', 2]],
+  route5: [['lebenssaft', 1], ['hyperheiler', 1]],
+  nebelmoor: [['lebenssaft', 1]],
+  route6: [['lebenssaft', 1], ['silberstein', 2]],
+  aschendorf: [['hyperheiler', 2]],
+  perlinsel: [['goldstein', 1], ['lebenssaft', 1]],
+  frostpfad: [['kraftelixier', 3]],
+  frostzinne: [['goldstein', 1]],
+  aeternum: [['lebenssaft', 2], ['goldstein', 1]],
+  nachtgipfel: [['goldstein', 2]],
+};
+// Freier Boden: begehbar, ohne Fähigkeit, ohne Rutsch-, Wind- oder Schadensfeld, kein Weg (Wege sind zu offensichtlich)
+const isGround = (c) => {
+  const t = TILE_INFO[c];
+  return !!t && !t.solid && !t.requires && !t.slide && !t.push && !t.hazard && !t.wind && t.name !== 'path' && c !== ',';
+};
+
+function spotsFor(m, n) {
+  const key = (x, y) => `${x},${y}`;
+  const busy = new Set([...Object.keys(m.warps ?? {}), ...Object.keys(m.interact ?? {}), ...(m.npcs ?? []).map((o) => key(o.x, o.y))]);
+  if (m.spawn) busy.add(key(m.spawn.x, m.spawn.y));
+  for (const e of (m.events ?? []).filter((v) => v.area.w * v.area.h <= 80)) for (let y = e.area.y; y < e.area.y + e.area.h; y++) for (let x = e.area.x; x < e.area.x + e.area.w; x++) busy.add(key(x, y));
+  const free = (x, y) => isGround(m.rows[y]?.[x]);
+  const cand = [];
+  for (let y = 1; y < m.rows.length - 1; y++) for (let x = 1; x < m.rows[0].length - 1; x++) {
+    if (!free(x, y) || busy.has(key(x, y))) continue;
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (busy.has(key(x + dx, y + dy))) near = true;
+    const open = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dy]) => free(x + dx, y + dy) || ',,'.includes(m.rows[y + dy]?.[x + dx])).length;
+    if (!near && open >= 3) cand.push([x, y]);
+  }
+  cand.sort((a, b) => hash01(m.id, a[0] * 97 + a[1]) - hash01(m.id, b[0] * 97 + b[1]));
+  const out = [];
+  for (const c of cand) if (out.every((o) => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) > 6)) out.push(c);
+  return out.slice(0, n);
+}
+
 /** Wendet Klima, Nacht-Monster und Beerenbüsche auf eine Karte an (gibt eine neue Karte zurück). */
 export function withUmwelt(m) {
   const bushes = BERRY_BUSHES[m.id] ?? [];
@@ -42,9 +97,12 @@ export function withUmwelt(m) {
     ? m.rows.map((row, y) => bushes.reduce((r, [bx, by]) => (by === y ? r.slice(0, bx) + '2' + r.slice(bx + 1) : r), row))
     : m.rows;
   const night = NIGHT_ENCOUNTERS[m.id];
+  const found = HIDDEN_ITEMS[m.id] ? spotsFor({ ...m, rows }, HIDDEN_ITEMS[m.id].length) : [];
+  const hidden = Object.fromEntries(found.map(([x, y], i) => [`${x},${y}`, { item: HIDDEN_ITEMS[m.id][i][0], n: HIDDEN_ITEMS[m.id][i][1], id: `fund_${m.id}_${i}` }]));
   return {
     ...m,
     rows,
+    ...(found.length ? { hidden } : {}),
     ...(CLIMATE_OF[m.id] ? { climate: CLIMATE_OF[m.id] } : {}),
     ...(night && m.encounters ? { encounters: [...m.encounters, ...night.map((e) => ({ ...e, when: 'nacht' }))] } : {}),
   };
