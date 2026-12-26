@@ -15,7 +15,7 @@ import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
 import { STRUGGLE, MOVES } from '../../data/moves/moves.js';
 import {
-  nameOf, speciesOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
+  nameOf, speciesOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES, MAX_LEVEL,
 } from '../monsters/monster.js';
 import {
   calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove, statusBlock, contactStatus,
@@ -227,6 +227,19 @@ export class Battle {
     if (gained.levelsGained) {
       yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
       for (const id of newMovesBetween(p, levelBefore, p.level)) yield* this.learnMove(p, id);
+    }
+    // Der Rest des Teams (nur lebende Monster) bekommt die halbe Erfahrung. Auf der Bank wird nur gelernt, wenn noch ein Platz frei ist.
+    const half = Math.max(1, Math.floor(xp / 2));
+    for (const q of this.party) {
+      if (q === p || !isAlive(q) || q.level >= MAX_LEVEL) continue;
+      const before = q.level;
+      let g;
+      yield { text: `${nameOf(q)} erhält ${half} Erfahrung!`, apply: () => { g = gainXp(q, half); } };
+      if (!g.levelsGained) continue;
+      yield { text: `${nameOf(q)} erreicht Level ${q.level}!` };
+      for (const id of newMovesBetween(q, before, q.level)) {
+        if (q.moves.length < MAX_MOVES) yield* this.learnMove(q, id);
+      }
     }
 
     if (this.trainer?.queue.length) {                    // der Trainer hat noch mehr Monster

@@ -43,12 +43,12 @@ test('newMovesBetween findet nur neue Attacken im Level-Bereich', () => {
   assert.deepEqual(newMovesBetween(m, 12, 13), []);
 });
 
-function fightUntilWin(m, enemyLevel = 5, answers = []) {
+function fightUntilWin(m, enemyLevel = 5, answers = [], extra = []) {
   const enemy = createMonster('fluffo', enemyLevel);
   enemy.hp = 1;
   const state = { result: null };
   const battle = new Battle({
-    party: [m], items: {}, enemy, addCaught: () => 'party', addMoney: () => {}, onEnd: (r) => { state.result = r; },
+    party: [m, ...extra], items: {}, enemy, addCaught: () => 'party', addMoney: () => {}, onEnd: (r) => { state.result = r; },
   });
   let pressed = null;
   let dir = null;
@@ -118,4 +118,27 @@ test('Attacken mit Trefferchance können danebengehen', () => {
   }
   assert.equal(enemy.hp, hp);
   assert.equal(movesOf(m).length, 1);
+});
+
+test('Das restliche Team bekommt die halbe Erfahrung (nur lebende Monster)', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('tropfi', 6);
+  const ohnmaechtig = createMonster('laubi', 6);
+  ohnmaechtig.hp = 0;
+  const xp0 = bank.xp, xpK = ohnmaechtig.xp, xpA = m.xp;
+  fightUntilWin(m, 5, [], [bank, ohnmaechtig]);
+  const gewinn = m.xp - xpA;
+  assert.ok(gewinn > 1);
+  assert.equal(bank.xp - xp0, Math.floor(gewinn / 2));
+  assert.equal(ohnmaechtig.xp, xpK);
+});
+
+test('Bank-Monster steigt auf und lernt bei freiem Platz eine Attacke', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('glimmo', 6);
+  bank.xp = xpForLevel(7) - 1;
+  fightUntilWin(m, 5, [], [bank]);
+  assert.ok(bank.level >= 7);
+  assert.ok(bank.moves.includes('kratzer'));
+  assert.equal(bank.pp.length, bank.moves.length);
 });
