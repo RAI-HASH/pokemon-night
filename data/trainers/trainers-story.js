@@ -34,7 +34,7 @@ export const TRAINERS_STORY = {
     ],
     after: ['Rhea|Noch bin ich nicht fertig mit dir!'],
   }),
-  rhea_2: rhea(2, 15, [['pieps', 14]], {
+  rhea_2: rhea(2, 13, [['pieps', 12]], {
     reward: 700,
     intro: [
       'Rhea|Du hast Kira geschlagen? Ich auch. Mit Mühe.',
@@ -48,7 +48,7 @@ export const TRAINERS_STORY = {
     ],
     after: ['Rhea|Salzbucht wartet. Los, los!'],
   }),
-  rhea_3: rhea(3, 28, [['ampero', 26], ['kuhloss', 26]], {
+  rhea_3: rhea(3, 26, [['ampero', 25], ['kuhloss', 25]], {
     reward: 1500,
     intro: [
       'Rhea|Corvin, dieser Schleier, hat mich im Bergwerk nicht mal angesehen.',

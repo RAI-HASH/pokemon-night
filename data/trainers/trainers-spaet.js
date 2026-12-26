@@ -176,7 +176,7 @@ export const TRAINERS_SPAET = {
   },
   perla: {
     name: 'Arenaleiterin Perla',
-    team: [{ species: 'hortino', level: 50 }, { species: 'fluffo', level: 51 }, { species: 'kuhloss', level: 52 }, { species: 'ruedan', level: 53 }, { species: 'saegehai', level: 54 }],
+    team: [{ species: 'hortino', level: 53 }, { species: 'fluffo', level: 53 }, { species: 'kuhloss', level: 54 }, { species: 'ruedan', level: 54 }, { species: 'saegehai', level: 55 }],
     reward: 6200,
     intro: ['Willkommen in der Perlen-Arena! Ich bin Perla.', 'Normal? Ja. Gewöhnlich? Nie!'],
     win: ['Eine Perle von einem Kampf!'],
@@ -227,7 +227,7 @@ export const TRAINERS_SPAET = {
   },
   frida: {
     name: 'Arenaleiterin Frida',
-    team: [{ species: 'frostel', level: 56 }, { species: 'raureif', level: 57 }, { species: 'gletscherrind', level: 58 }, { species: 'eishai', level: 60 }],
+    team: [{ species: 'frostel', level: 58 }, { species: 'raureif', level: 59 }, { species: 'gletscherrind', level: 59 }, { species: 'eishai', level: 60 }],
     reward: 7000,
     intro: ['Willkommen in der Frost-Arena! Ich bin Frida.', 'Mein Eis friert alles ein, selbst Mut!'],
     win: ['Das Eis ist gebrochen!'],
@@ -314,7 +314,7 @@ export const TRAINERS_SPAET = {
   },
   sarik: {
     name: 'Elite Sarik',
-    team: [{ species: 'brandjaeger', level: 64 }, { species: 'glutalpha', level: 65 }, { species: 'zunderfux', level: 64 }, { species: 'glimmo', level: 65 }],
+    team: [{ species: 'flammolch', level: 64 }, { species: 'brandjaeger', level: 64 }, { species: 'glutalpha', level: 65 }, { species: 'magmador', level: 66 }],
     reward: 9000,
     intro: ['Willkommen in der Monster-Liga! Ich bin Sarik, Meister des Feuers!'],
     win: ['Meine Glut ist erloschen.'],
@@ -322,7 +322,7 @@ export const TRAINERS_SPAET = {
   },
   wella: {
     name: 'Elite Wella',
-    team: [{ species: 'eishai', level: 65 }, { species: 'saegehai', level: 65 }, { species: 'quallo', level: 65 }, { species: 'gletscherrind', level: 66 }],
+    team: [{ species: 'eishai', level: 65 }, { species: 'saegehai', level: 65 }, { species: 'tidenwal', level: 66 }, { species: 'gletscherrind', level: 66 }],
     reward: 9500,
     intro: ['Ich bin Wella. Wasser und Eis sind meine Waffen!'],
     win: ['Mein Strom ist gebrochen.'],

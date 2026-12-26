@@ -36,7 +36,7 @@ export function abilityFactor(attacker, defender, move) {
 
 /** Erfahrung fürs Besiegen. */
 export function xpReward(enemy) {
-  return Math.max(1, Math.floor((speciesOf(enemy).xpYield * enemy.level) / 7));
+  return Math.max(1, Math.floor((speciesOf(enemy).xpYield * enemy.level) / 5));
 }
 
 /** Wahrscheinlichkeit (0 bis 1), dass ein Fangstein klappt: je weniger KP, desto besser. */
@@ -46,9 +46,9 @@ export function catchChance(enemy, bonus = 1) {
   return Math.min(0.95, Math.max(0.05, (1 - 0.7 * ratio) * rate * 1.5 * bonus));
 }
 
-/** Geld fürs Besiegen eines wilden Monsters. */
+/** Geld fürs Besiegen eines wilden Monsters (wilde Kämpfe sind beliebig oft machbar, darum weniger als bei Trainern). */
 export function moneyReward(enemy) {
-  return enemy.level * 20;
+  return enemy.level * 10;
 }
 
 /** Flucht klappt immer, wenn man schneller ist, sonst mit 50 %. */

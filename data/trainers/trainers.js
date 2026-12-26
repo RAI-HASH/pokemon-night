@@ -143,7 +143,7 @@ const BASIS = {
   },
   granit: {
     name: 'Arenaleiter Granit',
-    team: [{ species: 'kiesel', level: 26 }, { species: 'klippkrab', level: 27 }, { species: 'zapfstein', level: 28 }, { species: 'brockus', level: 29 }],
+    team: [{ species: 'kiesel', level: 27 }, { species: 'klippkrab', level: 28 }, { species: 'zangor', level: 28 }, { species: 'brockus', level: 29 }],
     reward: 2400,
     intro: ['Willkommen in der Gestein-Arena! Ich bin Granit.', 'Wer mich besiegen will, braucht einen langen Atem!'],
     win: ['Wie ein Fels bin ich gebrochen.'],
@@ -202,7 +202,7 @@ const BASIS = {
   },
   boee: {
     name: 'Arenaleiterin Böe',
-    team: [{ species: 'sturzaar', level: 32 }, { species: 'wolkina', level: 32 }, { species: 'kolibrix', level: 33 }, { species: 'mondmotte', level: 34 }],
+    team: [{ species: 'sturzaar', level: 32 }, { species: 'wolkina', level: 33 }, { species: 'kolibrix', level: 33 }, { species: 'sturzaar', level: 34 }],
     reward: 3000,
     intro: ['Willkommen in der Flug-Arena! Ich bin Böe.', 'Der Wind trägt mich. Halte dich fest!'],
     win: ['Ein Windstoß, der mich umgeworfen hat!'],
