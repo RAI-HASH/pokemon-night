@@ -9,6 +9,7 @@ import { DEX_TIERE } from './dex-tiere.js';
 import { DEX_EISNACHT } from './dex-eisnacht.js';
 import { DEX_STARTER } from './dex-starter.js';
 import { DEX_STEIN } from './dex-stein.js';
+import { DEX_REIFE } from './dex-reife.js';
 
 const DEX_BASIS = {
   // ---------- die ersten vier ----------
@@ -135,4 +136,4 @@ const DEX_BASIS = {
 };
 
 // Tier-Körperformen (neu gezeichnete Starter und neun neue Arten): data/monsters/dex-tiere.js
-export const DEX = { ...DEX_BASIS, ...DEX_TIERE, ...DEX_EISNACHT, ...DEX_STARTER, ...DEX_STEIN };
+export const DEX = { ...DEX_BASIS, ...DEX_TIERE, ...DEX_EISNACHT, ...DEX_STARTER, ...DEX_STEIN, ...DEX_REIFE };

@@ -647,6 +647,7 @@ export class Game {
       enemy,
       onSeen: (m) => markSeen(this.flags, m),
       ...this._battleEnv(),
+      safari: !!this.flags.safari && this.world.map.id === SAFARI_MAP,
       addCaught: (m) => this._addCaught(m),
       addMoney: (n) => { this.money += n; },
       onEnd: (result) => this._endBattle(result),

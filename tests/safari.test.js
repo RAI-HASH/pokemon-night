@@ -98,3 +98,72 @@ test('Seltene Monster: nur hier zu finden, und alle drei sind fangbar', () => {
   for (const id of only) assert.ok(seen.has(id), id);
   for (const e of MAPS.safari.encounters) assert.ok(MONSTERS[e.species], e.species);
 });
+
+// ---------- Safari-Kampfmodus ----------
+
+import { Battle } from '../src/battle/battle.js';
+import { createMonster } from '../src/monsters/monster.js';
+
+function safariBattle({ rng, balls = 5, enemy = createMonster('haselmon', 30) }) {
+  const party = [createMonster('glimmo', 10)];
+  const items = { safaristein: balls };
+  const st = { result: null, caught: 0 };
+  const b = new Battle({ party, items, enemy, safari: true, rng, addCaught: () => { st.caught++; return 'party'; }, addMoney: () => {}, onEnd: (r) => { st.result = r; } });
+  const input = { consume: (k) => k === 'a', consumeDirPress: () => null, dir: () => null };
+  const skip = () => { for (let i = 0; i < 80 && b.phase === 'text' && !st.result; i++) b.update(1, input); };
+  skip();
+  return { b, st, items, skip };
+}
+const run = (t, script) => { t.b._run(script); t.skip(); };
+
+test('Safari-Kampf: Menü ist Stein/Köder/Werfen/Flucht, kein Angriff des Monsters', () => {
+  const t = safariBattle({ rng: () => 0.99 });
+  assert.equal(t.b.safari, true);
+  assert.equal(t.b.phase, 'menu');
+  const hp = t.b.active.hp;
+  run(t, t.b.safariBait());
+  assert.equal(t.b.active.hp, hp, 'dein Monster wird nie getroffen');
+  assert.equal(t.st.result, null);
+});
+
+test('Stein: bei Glück gefangen, Stein verbraucht; bei Pech bleibt das Monster', () => {
+  const win = safariBattle({ rng: () => 0 });
+  run(win, win.b.safariBall());
+  assert.equal(win.st.result, 'caught');
+  assert.equal(win.items.safaristein, 4);
+  const lose = safariBattle({ rng: () => 0.999 });
+  run(lose, lose.b.safariBall());
+  assert.equal(lose.st.result, null);
+  assert.equal(lose.items.safaristein, 4);
+});
+
+test('Köder macht Fangen schwerer, Werfen leichter; beides ändert die Fluchtneigung', () => {
+  const t = safariBattle({ rng: () => 0.999 });
+  const m0 = t.b.safariMod;
+  run(t, t.b.safariBait());
+  assert.ok(t.b.safariMod < m0 && t.b.safariRisk < 0);
+  const u = safariBattle({ rng: () => 0.999 });
+  run(u, u.b.safariRock());
+  assert.ok(u.b.safariMod > m0 && u.b.safariRisk > 0);
+});
+
+test('Das Monster kann weglaufen, du kannst gehen, ohne Steine endet die Begegnung', () => {
+  const runaway = safariBattle({ rng: () => 0 });
+  run(runaway, runaway.b.safariRock());
+  assert.equal(runaway.st.result, 'flee');
+  const go = safariBattle({ rng: () => 0.5 });
+  run(go, go.b.safariRun());
+  assert.equal(go.st.result, 'flee');
+  const empty = safariBattle({ rng: () => 0.999, balls: 0 });
+  run(empty, empty.b.safariBall());
+  assert.equal(empty.st.result, 'flee');
+  const last = safariBattle({ rng: () => 0.999, balls: 1 });
+  run(last, last.b.safariBall());
+  assert.equal(last.st.result, 'flee', 'nach dem letzten Stein ist Schluss');
+});
+
+test('Ohne Safari bleibt der Kampf-Modus unverändert', () => {
+  const party = [createMonster('glimmo', 10)];
+  const b = new Battle({ party, items: {}, enemy: createMonster('fluffo', 3), addCaught: () => 'party', addMoney: () => {}, onEnd: () => {} });
+  assert.equal(b.safari, false);
+});

@@ -17,6 +17,13 @@ const MENU = [
   { label: 'Flucht', icon: 'run', color: '#3fae6a' },
 ];
 
+const MENU_SAFARI = [
+  { label: 'Stein', icon: 'ball', color: '#d9473f' },
+  { label: 'Köder', icon: 'bag', color: '#e0a030' },
+  { label: 'Wurf', icon: 'sword', color: '#3f8fe0' },
+  { label: 'Flucht', icon: 'run', color: '#3fae6a' },
+];
+
 const ease = (t) => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
 const back = (t) => { const k = Math.max(0, Math.min(1, t)) - 1; return 1 + 2.7 * k ** 3 + 1.7 * k ** 2; };   // schwingt kurz über
 
@@ -191,7 +198,7 @@ function drawMenu(ctx, b, x, y, w, h, T) {
   const gap = T * 0.22;
   const cw = (w - qW - pad * 1.3 - gap) / 2;
   const ch = (h - pad * 1.6 - gap) / 2;
-  MENU.forEach((m, i) => {
+  (b.safari ? MENU_SAFARI : MENU).forEach((m, i) => {
     const bx = gx + (cw + gap) * (i % 2);
     const by = y + pad * 0.8 + (ch + gap) * Math.floor(i / 2);
     const sel = b.phase === 'menu' && i === b.menuIndex;

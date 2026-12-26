@@ -40,7 +40,7 @@ test('Zunderfux entwickelt sich erst ab Level 24 (und danach ab 40 weiter)', () 
 });
 
 test('Monster ohne Entwicklung und Fusionen entwickeln sich nie', () => {
-  assert.equal(evolutionFor(createMonster('fluffo', 99)), null);
+  assert.equal(evolutionFor(createMonster('finsterhirsch', 99)), null);
   const fused = createMonster('zunderfux', 50);
   fused.custom = { name: 'X' };
   assert.equal(evolutionFor(fused), null);
@@ -102,6 +102,6 @@ test('Szene: Leuchten, Entwicklung, Text, weiter; Dex trägt die neue Art ein', 
 
 test('Szene startet nicht, wenn nichts zu tun ist', () => {
   const scene = new EvolutionScene();
-  assert.equal(scene.start([createMonster('fluffo', 50)]), false);
+  assert.equal(scene.start([createMonster('finsterhirsch', 50)]), false);
   assert.equal(scene.active, false);
 });

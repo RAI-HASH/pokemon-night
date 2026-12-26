@@ -15,7 +15,7 @@ import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
 import { STRUGGLE, MOVES } from '../../data/moves/moves.js';
 import {
-  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
+  nameOf, speciesOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
 } from '../monsters/monster.js';
 import {
   calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove, statusBlock, contactStatus,
@@ -40,7 +40,10 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, weather = 'klar', rng = () => Math.random() }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, weather = 'klar', safari = false, rng = () => Math.random() }) {
+    this.safari = safari;            // Safari-Zone: nicht kämpfen, sondern mit Stein, Köder und Werfen fangen
+    this.safariMod = 1.6;            // Fang-Faktor (Köder senkt ihn, Wurf hebt ihn)
+    this.safariRisk = 0;             // Fluchtneigung (Köder beruhigt, Wurf macht nervös)
     this.weather = weather;          // Wetter im Freien: 'klar' | 'regen' | 'nebel' | 'schnee' (verstärkt/schwächt Attacken-Typen)
     this.onSeen = onSeen;            // Monsterdex: jedes Monster, das du siehst, wird eingetragen
     this.rng = rng;                  // Zufall (in Tests fest einstellbar)
@@ -90,7 +93,7 @@ export class Battle {
       yield { text: `Ein wildes ${nameOf(this.enemy)} erscheint!` };
     }
     if (WEATHER_TEXT[this.weather]) yield { text: WEATHER_TEXT[this.weather] };
-    yield { text: `Los, ${nameOf(this.active)}!` };
+    if (!this.safari) yield { text: `Los, ${nameOf(this.active)}!` };
   }
 
   /** Du greifst an. choice = { move, index } (index -1 = Notwehr, kostet keine PP). */
@@ -326,7 +329,7 @@ export class Battle {
 
   *catching(ballId) {
     const e = this.enemy;
-    const success = this.rng() < catchChance(e, ITEMS[ballId].catchBonus) * (e.status === 'schlaf' || e.status === 'laehmung' ? 1.5 : 1);
+    const success = this.rng() < Math.min(0.95, catchChance(e, ITEMS[ballId].catchBonus) * (this.safari ? this.safariMod : 1) * (e.status === 'schlaf' || e.status === 'laehmung' ? 1.5 : 1));
     yield { text: `Du wirfst einen ${ITEMS[ballId].name}!`, apply: () => { this.items[ballId]--; this.fx.ball = 0; } };
     yield { text: 'Wackel ... wackel ...' };
     if (success) {
@@ -340,7 +343,55 @@ export class Battle {
       return;
     }
     yield { text: 'Mist! Es hat sich befreit!', apply: () => { this.fx.ball = null; } };
-    yield* this.enemyTurn();
+    yield* (this.safari ? this.safariEnemy() : this.enemyTurn());
+  }
+
+  // ---------------- Safari: kein Kampf, nur Fangen ----------------
+
+  /** Du wirfst einen Safari-Stein. Ohne Steine endet die Begegnung. */
+  *safariBall() {
+    const id = 'safaristein';
+    if (!(this.items[id] > 0)) {
+      yield { text: 'Du hast keine Safari-Steine mehr!' };
+      this.result = 'flee';
+      return;
+    }
+    yield* this.catching(id);
+  }
+
+  *safariBait() {
+    yield { text: `Du wirfst Köder! ${nameOf(this.enemy)} frisst gierig.` };
+    this.safariMod = Math.max(0.5, this.safariMod * 0.7);
+    this.safariRisk = Math.max(-3, this.safariRisk - 1);
+    yield* this.safariEnemy();
+  }
+
+  *safariRock() {
+    yield { text: `Du wirfst einen Brocken! ${nameOf(this.enemy)} wird nervös.` };
+    this.safariMod = Math.min(3, this.safariMod * 1.5);
+    this.safariRisk = Math.min(4, this.safariRisk + 1);
+    yield* this.safariEnemy();
+  }
+
+  *safariRun() {
+    yield { text: 'Du gehst lieber weiter.' };
+    this.result = 'flee';
+  }
+
+  /** Das wilde Monster beobachtet dich und läuft vielleicht weg. */
+  *safariEnemy() {
+    const sp = speciesOf(this.enemy);
+    const chance = Math.min(0.8, Math.max(0.03, 0.1 + this.safariRisk * 0.1 + sp.base.spd / 500));
+    if (this.rng() < chance) {
+      yield { text: `${this.whoName('enemy')} ist weggelaufen!`, apply: () => { this.enemyHidden = true; } };
+      this.result = 'flee';
+      return;
+    }
+    yield { text: this.safariRisk > 0 ? `${this.whoName('enemy')} sieht dich misstrauisch an.` : this.safariRisk < 0 ? `${this.whoName('enemy')} frisst friedlich.` : `${this.whoName('enemy')} beobachtet dich.` };
+    if (!(this.items.safaristein > 0)) {
+      yield { text: 'Du hast keine Safari-Steine mehr!' };
+      this.result = 'flee';
+    }
   }
 
   *fleeing() {
@@ -456,6 +507,10 @@ export class Battle {
     this.menuIndex = i;
     if (!input.consume('a')) return;
 
+    if (this.safari) {                                 // Safari-Menü: Stein, Köder, Wurf, Flucht
+      this._run([this.safariBall, this.safariBait, this.safariRock, this.safariRun][i].call(this));
+      return;
+    }
     if (i === 0) {                                     // Kampf
       if (!hasPP(this.active)) {
         this._run(this.turn({ move: STRUGGLE, index: -1 }));   // alle PP leer: Notwehr
