@@ -40,9 +40,14 @@ export default {
   ],
 
   encounters: [
-    { species: 'fluffo', min: 5, max: 8, weight: 40 },
-    { species: 'laubi', min: 5, max: 8, weight: 25 },
-    { species: 'glimmo', min: 5, max: 7, weight: 20 },
-    { species: 'tropfi', min: 5, max: 7, weight: 15 },
+    { species: 'fluffo', min: 5, max: 8, weight: 18 },
+    { species: 'laubi', min: 5, max: 8, weight: 12 },
+    { species: 'glimmo', min: 5, max: 7, weight: 10 },
+    { species: 'tropfi', min: 5, max: 7, weight: 8 },
+    { species: 'zappel', min: 5, max: 8, weight: 14 },
+    { species: 'ampero', min: 6, max: 8, weight: 10 },
+    { species: 'wolkina', min: 5, max: 8, weight: 14 },
+    { species: 'pieps', min: 5, max: 7, weight: 8 },
+    { species: 'kiesel', min: 6, max: 8, weight: 6 },
   ],
 };

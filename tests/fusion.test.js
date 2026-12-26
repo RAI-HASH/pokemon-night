@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { createMonster, fusionLevel, nameOf, movesOf, maxHp, ensurePP } from '../src/monsters/monster.js';
 import { fuse, fuseInParty, canFuse, fusedName, MAX_FUSION } from '../src/systems/fusion/fusion.js';
 
-const IDS = ['glimmo', 'tropfi', 'laubi', 'fluffo'];
+import { MONSTERS } from '../data/monsters/monsters.js';
+const IDS = Object.keys(MONSTERS);                      // alle Arten, auch die neuen
 const mon = (id, lv = 10) => createMonster(id, lv);
 
 test('Zwei normale Monster ergeben ein Monster der Stufe 1', () => {

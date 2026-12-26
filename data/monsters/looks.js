@@ -16,7 +16,9 @@
 // show: 'both' (Standard) | 'front' | 'back'  (nur von vorn / nur von hinten sichtbar)
 // Das Licht kommt von oben links, die Schattierung macht der Code automatisch.
 
-export const LOOKS = {
+import { LOOKS_NEU } from './looks-neu.js';
+
+const LOOKS_START = {
   // ---------- Glimmo: Feuer-Kobold mit Flammenschwanz ----------
   glimmo: {
     colors: { body: '#f08038', belly: '#ffe0a8', accent: '#ffd23c', accent2: '#e84a28', eye: '#2a1a1a' },
@@ -147,3 +149,6 @@ export const LOOKS = {
     ],
   },
 };
+
+// Alle Looks zusammen: Start-Monster + neue Monster.
+export const LOOKS = { ...LOOKS_START, ...LOOKS_NEU };

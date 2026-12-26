@@ -33,8 +33,12 @@ export default {
   npcs: [],
 
   encounters: [
-    { species: 'laubi', min: 3, max: 5, weight: 45 },
-    { species: 'fluffo', min: 3, max: 5, weight: 40 },
-    { species: 'tropfi', min: 3, max: 4, weight: 15 },
+    { species: 'laubi', min: 3, max: 5, weight: 28 },
+    { species: 'fluffo', min: 3, max: 5, weight: 26 },
+    { species: 'tropfi', min: 3, max: 4, weight: 8 },
+    { species: 'pieps', min: 3, max: 5, weight: 14 },
+    { species: 'moosling', min: 3, max: 5, weight: 14 },
+    { species: 'schemi', min: 4, max: 5, weight: 6 },
+    { species: 'quallo', min: 3, max: 4, weight: 4 },
   ],
 };

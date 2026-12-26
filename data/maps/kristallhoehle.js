@@ -35,8 +35,13 @@ export default {
   npcs: [],
 
   encounters: [
-    { species: 'fluffo', min: 4, max: 6, weight: 40 },
-    { species: 'glimmo', min: 4, max: 6, weight: 30 },
-    { species: 'tropfi', min: 4, max: 6, weight: 30 },
+    { species: 'fluffo', min: 4, max: 6, weight: 18 },
+    { species: 'glimmo', min: 4, max: 6, weight: 14 },
+    { species: 'tropfi', min: 4, max: 6, weight: 10 },
+    { species: 'kiesel', min: 4, max: 7, weight: 24 },
+    { species: 'zappel', min: 4, max: 6, weight: 14 },
+    { species: 'nebuli', min: 5, max: 7, weight: 10 },
+    { species: 'brockus', min: 7, max: 8, weight: 4 },
+    { species: 'schemi', min: 5, max: 6, weight: 6 },
   ],
 };

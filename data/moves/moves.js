@@ -27,6 +27,29 @@ export const MOVES = {
   rankenhieb: { name: 'Rankenhieb', type: 'pflanze', power: 60, pp: 20 },
   blattsturm: { name: 'Blattsturm', type: 'pflanze', power: 90, pp: 10, acc: 90 },
   sonnenstrahl: { name: 'Sonnenstrahl', type: 'pflanze', power: 110, pp: 5, acc: 85 },
+  // Elektro
+  stromstoss: { name: 'Stromstoß', type: 'elektro', power: 45, pp: 25 },
+  blitzschlag: { name: 'Blitzschlag', type: 'elektro', power: 65, pp: 20 },
+  donnerkeil: { name: 'Donnerkeil', type: 'elektro', power: 90, pp: 15, acc: 95 },
+  gewitter: { name: 'Gewitter', type: 'elektro', power: 110, pp: 5, acc: 80 },
+
+  // Gestein
+  steinwurf: { name: 'Steinwurf', type: 'gestein', power: 45, pp: 25 },
+  felsbrocken: { name: 'Felsbrocken', type: 'gestein', power: 65, pp: 20, acc: 95 },
+  geroellhagel: { name: 'Geröllhagel', type: 'gestein', power: 90, pp: 10, acc: 90 },
+  bergsturz: { name: 'Bergsturz', type: 'gestein', power: 110, pp: 5, acc: 80 },
+
+  // Flug
+  fluegelschlag: { name: 'Flügelschlag', type: 'flug', power: 45, pp: 25 },
+  windstoss: { name: 'Windstoß', type: 'flug', power: 60, pp: 20 },
+  sturzflug: { name: 'Sturzflug', type: 'flug', power: 90, pp: 15, acc: 95 },
+  orkan: { name: 'Orkan', type: 'flug', power: 110, pp: 5, acc: 80 },
+
+  // Geist
+  schreck: { name: 'Schreck', type: 'geist', power: 45, pp: 25 },
+  spukball: { name: 'Spukball', type: 'geist', power: 65, pp: 20 },
+  schattenhieb: { name: 'Schattenhieb', type: 'geist', power: 90, pp: 15, acc: 95 },
+  fluchwelle: { name: 'Fluchwelle', type: 'geist', power: 110, pp: 5, acc: 80 },
 };
 
 // Wenn alle Attacken leer sind, kämpft das Monster mit dieser Notwehr-Attacke.
