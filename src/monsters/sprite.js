@@ -48,6 +48,24 @@ function ellipse(cx, cy, rx, ry) {
   return { cx, cy, rx, ry, inside: (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 };
 }
 
+/**
+ * Rundet die Ecken eines Vielecks ab ("Ecken abschneiden", mehrfach wiederholt): aus Zacken werden
+ * weiche Kurven, die Spitzen bleiben als abgerundete Spitzen erkennbar. cut = wie tief jede Ecke fällt.
+ */
+function roundCorners(pts, rounds = 3, cut = 0.25) {
+  let out = pts;
+  for (let r = 0; r < rounds; r++) {
+    const next = [];
+    for (let i = 0; i < out.length; i++) {
+      const [x1, y1] = out[i];
+      const [x2, y2] = out[(i + 1) % out.length];
+      next.push([x1 + (x2 - x1) * cut, y1 + (y2 - y1) * cut], [x1 + (x2 - x1) * (1 - cut), y1 + (y2 - y1) * (1 - cut)]);
+    }
+    out = next;
+  }
+  return out;
+}
+
 function polygon(pts) {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
@@ -154,18 +172,17 @@ function drawEyes(g, part, colors) {
       g.disc(x + 1, y + 0.9, 0.4, 0.4, '#dfe8ff');
       g.line(x - 2.7, y - 1.5, x + 2.6, y - 1.5, 0.5, OUT);     // halb geschlossenes Lid
     } else if (part.kind === 'sharp') {
-      g.disc(x, y, 2.8, 2.4, OUT);
-      g.disc(x, y, 2.6, 2.2, eye);
-      g.disc(x, y + 0.6, 2.2, 1.4, deep);
-      g.disc(x - 1, y - 0.8, 0.8, 0.8, '#ffffff');
-      const dy = left ? [-3.3, -2.0] : [-2.0, -3.3];               // Augenbraue schräg nach innen
-      g.line(x - 3, y + dy[0], x + 3, y + dy[1], 0.8, OUT);
-    } else {                                                        // big: große glänzende Augen
-      g.disc(x, y, 2.7, 3.5, OUT);
-      g.disc(x, y, 2.5, 3.3, eye);
-      g.disc(x, y + 1.1, 2.1, 1.9, deep);
-      g.disc(x - 0.9, y - 1.4, 1.0, 1.15, '#ffffff');              // großer Glanzpunkt
-      g.disc(x + 1.0, y + 1.3, 0.5, 0.5, '#dfe8ff');               // kleiner Glanzpunkt
+      g.disc(x, y, 2.3, 1.7, OUT);
+      g.disc(x, y, 2.1, 1.5, eye);
+      g.disc(x, y + 0.4, 1.8, 0.9, deep);
+      g.disc(x - 0.8, y - 0.5, 0.55, 0.55, '#ffffff');
+      const dy = left ? [-2.7, -1.5] : [-1.5, -2.7];               // Augenbraue schräg nach innen
+      g.line(x - 2.7, y + dy[0], x + 2.7, y + dy[1], 0.8, OUT);
+    } else {                                                        // big: ruhige, schmale Augen mit einem Glanzpunkt
+      g.disc(x, y, 1.9, 2.5, OUT);
+      g.disc(x, y, 1.7, 2.3, eye);
+      g.disc(x, y + 0.9, 1.4, 1.2, deep);
+      g.disc(x - 0.55, y - 0.9, 0.62, 0.72, '#ffffff');
     }
   }
 }
@@ -207,7 +224,12 @@ export function buildGrid(look, back) {
     if (p.t === 'e') {
       const [cx, cy, rx, ry] = p.c;
       g.paint(ellipse(cx * K, cy * K, rx * K, ry * K), resolve(look, p.col), opts);
-    } else if (p.t === 'p') g.paint(polygon(scale(p.pts)), resolve(look, p.col), opts);
+    } else if (p.t === 'p') {
+      const pts = scale(p.pts);
+      const shape = polygon(pts);                                    // Größe und Licht aus den Eckpunkten ...
+      const soft = p.sharp ? polygon(pts) : polygon(roundCorners(pts));
+      g.paint({ ...soft, cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry }, resolve(look, p.col), opts);   // ... Umriss aus der Rundung
+    }
     else if (p.t === 'dots') for (const [x, y, r] of p.pts) g.disc(x, y, r, r, resolve(look, p.col));
     else if (!back && p.t === 'eyes') drawEyes(g, p, look.colors);
     else if (!back && p.t === 'mouth') drawMouth(g, p);

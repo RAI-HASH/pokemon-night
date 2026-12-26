@@ -1,4 +1,6 @@
-# Monster-System (Generator)
+# Monster-System
+
+> **Wichtig:** Der Generator unten ist nur noch ein Werkzeug für Entwürfe und Varianten. Die Monster im Spiel werden **einzeln entworfen** (`data/monsters/arten-natur.js`, `looks-natur.js`, `dex.js`), siehe `docs/art-direktion.md`. Die Linien in `lines.js` sind leer.
 
 Ziel: **hunderte Monster**, ohne jedes von Hand zu malen. Jedes Monster ist einzigartig, gleiche Beschreibung ergibt immer das gleiche Monster.
 
@@ -34,7 +36,8 @@ Neue Arten haben `unplaced: true`, bis sie in einer Karte als wilde Monster eing
 
 ## Stand
 
-- 14 handgemachte + 27 erzeugte Arten (12 Linien), drei davon nach den Konzeptbildern (Stein / Schnell / Unstet)
+- 26 einzeln entworfene Arten (14 + 12 Natur-Monster) mit Pokédex-Eintrag und Grund fürs Design
+- Die erzeugten Klon-Linien wurden entfernt (gleicher Körper, andere Farben war nicht gewollt)
 - Die Konzeptbilder selbst liegen **nicht** im öffentlichen Repo (nur diese Beschreibung)
 
 ## Offen
