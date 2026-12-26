@@ -191,4 +191,10 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 - Arena 2 (Wasser): Meeri, Wellen-Siegel, **Floß**. Auf der Insel in der Bucht liegt ein Fundstück (Wasserweg-Feld `W`).
 - Test: `tests/welt.test.js` spielt Auftrag, Fundstücke, Wächter und Floß-Insel durch.
 
-**Als Nächstes: Abschnitt C** (Floßroute, **Voltburg** als Hub, Route nach Felsheim, Bergwerk, Dynamo, Arena 3 und 4).
+**Abschnitt C ist gebaut.**
+- Salzbucht-Steg (Warp mit `requires: floss`) → `floszroute.js` (nur Wasserweg) → **Voltburg** (`voltburg.js`, Innenräume in `innen-voltburg.js`) → Route 3 → **Felsheim** (`felsheim.js`, `innen-felsheim.js`) → **Bergwerk** (`bergwerk.js`, Eingang nur mit Leuchtkristall).
+- Kette: Kristallkern (S1, Busch) → Leuchtkristall → Bergwerk → Dynamo-Teil → Kraftwerk läuft (`kraftwerk_laeuft`) → Elektro-Arena und Ost-Brücke offen.
+- Arena 3 Elektro (Funka, Funken-Siegel, **Kraftring**), Arena 4 Gestein (Granit, Fels-Siegel, **Kletterhaken**; noch keine Wand im Spiel, die ihn braucht).
+- Test: `tests/welt.test.js` (Abschnitt C: Schlüsselkette, Wächter, Fundstücke nach `id`).
+
+**Als Nächstes: Abschnitt D** (Nebelmoor und Brücke nach Osten, Kletterwand mit dem Kletterhaken, Arena 5 und 6, weitere Fähigkeiten).

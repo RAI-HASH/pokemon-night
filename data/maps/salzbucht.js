@@ -1,6 +1,6 @@
 // Salzbucht: Hafenstadt mit Pflegehaus, Laden und der Wasser-Arena (violettes Dach).
 // Am Steg steht der Hafenmeister: Die Fähre ist kaputt, ihm fehlt ein Kristallkern (liegt in der Kristallhöhle bei Startdorf).
-// Erst wenn er den Kern hat, öffnet die Arena (Wächter davor). Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar.
+// Erst wenn er den Kern hat, öffnet die Arena (Wächter davor). Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar. Vom Steg ganz im Süden legt das Floß nach Voltburg ab (Floßroute).
 // Alle Zeilen sind 30 Zeichen lang.
 
 export default {
@@ -27,11 +27,11 @@ export default {
     '#--------------,-------------#',
     '#~~~~~~~~~~~~~~,~~~~~~~~W~~~~#',
     '#~~~~~~~~~~~~~~,~~~~~~~....~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~..T.~~#',
+    '#~~~~~~~~~~~~~~,,~~~~~~..T.~~#',
     '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
   ],
 
   warps: {
@@ -39,6 +39,11 @@ export default {
     '15,4': { map: 'arena_wasser', x: 4, y: 7, dir: 'up' },
     '25,4': { map: 'laden_sb', x: 4, y: 6, dir: 'up' },
     '29,11': { map: 'route2', x: 1, y: 7, dir: 'right' },
+    '15,21': {
+      map: 'floszroute', x: 11, y: 20, dir: 'up',
+      requires: { ability: 'floss' },
+      lockedText: ['Hier legt das Floß ab.', 'Die Wasserwege sind ohne Floß zu gefährlich.', 'Meeri aus der Arena kann dir helfen.'],
+    },
   },
 
   interact: {
@@ -49,7 +54,7 @@ export default {
 
   npcs: [
     {
-      x: 15, y: 17, dir: 'up', look: 'clerk',
+      x: 16, y: 17, dir: 'left', look: 'clerk',
       quest: {
         needs: 'kristallkern', sets: 'kern_abgegeben',
         ask: ['Die Fähre ist kaputt!', 'Mir fehlt ein Kristallkern für den Antrieb.', 'Der soll tief in der Kristallhöhle liegen, im Wald bei Startdorf.', 'Hinter einem Busch, sagt man. Nimm eine Sichel mit!'],

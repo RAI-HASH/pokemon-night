@@ -7,8 +7,9 @@ const cache = new Map();
 export function sceneFor(mapId) {
   if (mapId === 'fluesterwald') return 'wald';
   if (mapId === 'kristallhoehle') return 'hoehle';
-  if (mapId === 'arena' || mapId === 'arena_wasser') return 'arena';
-  if (mapId === 'kristallstadt') return 'abend';
+  if (mapId.startsWith('arena')) return 'arena';
+  if (mapId === 'bergwerk') return 'hoehle';
+  if (mapId === 'kristallstadt' || mapId === 'voltburg' || mapId === 'felsheim') return 'abend';
   return 'wiese';
 }
 

@@ -56,10 +56,10 @@ function explore({ winFights }) {
       }
       const near = (x, y) => DIRS.some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`));
       for (const [key, e] of Object.entries(m.interact ?? {})) {   // Fundstücke aufheben (nur wenn man davor stehen kann)
-        if (!e.item || have[e.item]) continue;
+        if (!e.item || have[e.id ?? e.item]) continue;
         const [x, y] = key.split(',').map(Number);
         if (!near(x, y)) continue;
-        have[e.item] = true;
+        have[e.id ?? e.item] = true;
         if (e.ability) flags.abilities[e.ability] = true;
         changed = true;
       }
@@ -158,10 +158,33 @@ test('Salzbucht: Arena erst nach dem Kristallkern, Floß-Insel erst nach dem Sie
   assert.ok(all.flags.abilities.leuchtkristall, 'Der Kristallkern bringt den Leuchtkristall');
   const island = MAPS.salzbucht.interact['25,17'];
   assert.ok(island.item);
-  assert.ok(all.have[island.item], 'Die Insel muss mit dem Floß erreichbar sein');
+  assert.ok(all.have[island.id ?? island.item], 'Die Insel muss mit dem Floß erreichbar sein');
 });
 
 test('Der Auftrag braucht einen Gegenstand, den es auf einer Karte gibt', () => {
   const placed = new Set(Object.values(MAPS).flatMap((m) => Object.values(m.interact ?? {}).map((e) => e.item).filter(Boolean)));
   for (const m of Object.values(MAPS)) for (const n of m.npcs ?? []) if (n.quest) assert.ok(placed.has(n.quest.needs), `${n.quest.needs} liegt nirgends`);
+});
+
+test('Abschnitt C: Voltburg, Kraftwerk, Felsheim und Bergwerk hängen an den richtigen Schlüsseln', () => {
+  const all = explore({ winFights: true });
+  assert.ok(all.flags.abilities.floss && all.reached.voltburg.size > 0, 'Mit dem Floß muss Voltburg erreichbar sein');
+  assert.ok(all.reached.route3.size > 0 && all.reached.felsheim.size > 0, 'Route 3 und Felsheim müssen von Voltburg aus erreichbar sein');
+  assert.ok(all.reached.bergwerk.size > 0, 'Das Bergwerk muss mit dem Leuchtkristall offen sein');
+  assert.ok(all.have.dynamoteil, 'Das Dynamo-Teil muss im Bergwerk zu holen sein');
+  assert.ok(all.flags.set.kraftwerk_laeuft, 'Der Auftrag im Kraftwerk muss lösbar sein');
+  for (const id of ['arena_elektro', 'arena_gestein']) assert.ok(all.reached[id].size > 0, `${id} muss erreichbar sein`);
+  assert.ok(all.flags.abilities.kraftring && all.flags.abilities.kletterhaken, 'Funka gibt den Kraftring, Granit den Kletterhaken');
+  assert.ok(all.have.voltburg_nord, 'Hinter dem Felsbrocken in Voltburg muss das Fundstück erreichbar sein');
+  assert.ok(all.have.route3_nische, 'Die Nische hinter dem Busch auf Route 3 muss erreichbar sein');
+});
+
+test('Ohne Auftrag bleiben Elektro-Arena, Brücke und Bergwerk zu', () => {
+  const none = explore({ winFights: false });
+  assert.equal(none.reached.voltburg.size, 0, 'Voltburg nur mit Floß');
+  assert.equal(none.reached.bergwerk.size, 0);
+  // Wächter-Figuren vor der Arena und der Brücke haben einen Merker, der erst durch das Dynamo-Teil gesetzt wird
+  const guards = MAPS.voltburg.npcs.filter((n) => n.until?.flag === 'kraftwerk_laeuft');
+  assert.equal(guards.length, 2, 'Arena und Brücke brauchen je einen Wächter');
+  assert.ok(MAPS.felsheim.warps['25,4'].requires.ability === 'leuchtkristall' && MAPS.felsheim.warps['25,4'].lockedText.length > 0);
 });
