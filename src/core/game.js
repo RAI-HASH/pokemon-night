@@ -17,6 +17,7 @@ import { beep, jingle } from './audio.js';
 import { sceneFor } from '../battle/battle-scene.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
+import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
@@ -76,6 +77,7 @@ export class Game {
     this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
     this.flags.visited ??= {};      // besuchte Städte (Karten mit "fly"): { voltburg: true }
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
+    syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
 
     this.world = new World(map, player);
@@ -100,6 +102,7 @@ export class Game {
       getMoney: () => this.money,
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
+      getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
       getFlyTargets: () => (this.flags.abilities.fluegelpass
         ? Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name }))
         : []),
@@ -225,6 +228,7 @@ export class Game {
       party: this.party,
       items: this.items,
       enemy: first,
+      onSeen: (m) => markSeen(this.flags, m),
       scene: sceneFor(this.world.map.id),
       trainer: { name: t.name, queue, reward: t.reward },
       addCaught: () => 'party',
@@ -452,6 +456,7 @@ export class Game {
       party: this.party,
       items: this.items,
       enemy,
+      onSeen: (m) => markSeen(this.flags, m),
       scene: sceneFor(this.world.map.id),
       addCaught: (m) => this._addCaught(m),
       addMoney: (n) => { this.money += n; },
@@ -460,6 +465,7 @@ export class Game {
   }
 
   _addCaught(monster) {
+    markCaught(this.flags, monster);
     if (this.party.length < MAX_PARTY) {
       this.party.push(monster);
       return 'party';

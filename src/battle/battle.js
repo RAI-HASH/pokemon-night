@@ -38,7 +38,8 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, rng = () => Math.random() }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, rng = () => Math.random() }) {
+    this.onSeen = onSeen;            // Monsterdex: jedes Monster, das du siehst, wird eingetragen
     this.rng = rng;                  // Zufall (in Tests fest einstellbar)
     this.party = party;
     this.scene = scene;              // Hintergrund: 'wiese' | 'abend' | 'wald' | 'hoehle' | 'arena'
@@ -51,6 +52,7 @@ export class Battle {
     this.onEnd = onEnd;
     party.forEach(ensurePP);
 
+    this.onSeen(enemy);
     this.active = party.find(isAlive);
     this.barP = this.active.hp;      // angezeigte KP (laufen den echten Werten hinterher)
     this.barE = enemy.hp;
@@ -188,7 +190,7 @@ export class Battle {
       const next = this.trainer.queue.shift();
       yield {
         text: `${this.trainer.name} schickt ${nameOf(next)} los!`,
-        apply: () => { this.enemy = next; this.barE = next.hp; },
+        apply: () => { this.enemy = next; this.barE = next.hp; this.onSeen(next); },
       };
       return;
     }

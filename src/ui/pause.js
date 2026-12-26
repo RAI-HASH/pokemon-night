@@ -5,6 +5,7 @@ import { drawFrame, drawListBox } from './list-box.js';
 import { drawPartyList } from './party-list.js';
 import { C, text, pill, heading, cursor, selectBar } from './theme.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
+import { DexView } from './dex-menu.js';
 
 
 export class PauseMenu {
@@ -16,7 +17,8 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {} }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}) }) {
+    this.dex = new DexView({ getFlags });
     this.getAbilities = getAbilities;
     this.getFlyTargets = getFlyTargets;     // [{ id, name }] besuchte Städte (nur mit Flügelpass)
     this.onFly = onFly;
@@ -30,7 +32,7 @@ export class PauseMenu {
     this.getBadges = getBadges;
     this.badgeTotal = badgeTotal;
     this.active = false;
-    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'skills' | 'fly'
+    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'skills' | 'fly' | 'dex'
     this.index = 0;
     this.message = '';
     this.time = 0;
@@ -38,7 +40,7 @@ export class PauseMenu {
 
   /** Menüpunkte: "Reisen" gibt es erst mit dem Flügelpass. */
   labels() {
-    const l = ['Weiter', 'Team', 'Beutel', 'Fähigkeiten'];
+    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern');
     return l;
@@ -68,6 +70,11 @@ export class PauseMenu {
       return;
     }
 
+    if (this.view === 'dex') {
+      if (this.dex.update(input, d)) this.view = 'menu';
+      return;
+    }
+
     if (this.view === 'skills') {                                   // Liste scrollen (es gibt viele Fähigkeiten)
       const n = this.getAbilities().length;
       if (n && d === 'up') this.skillIndex = (this.skillIndex + n - 1) % n;
@@ -90,6 +97,7 @@ export class PauseMenu {
       const choice = labels[this.index];
       if (choice === 'Weiter') this.close();
       if (choice === 'Team') this.view = 'team';
+      if (choice === 'Monsterdex') { this.view = 'dex'; this.dex.open(); }
       if (choice === 'Beutel') this.view = 'bag';
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
@@ -115,6 +123,7 @@ export class PauseMenu {
     } else if (this.view === 'bag') this._renderBag(ctx, W, H, T);
     else if (this.view === 'skills') this._renderSkills(ctx, W, H, T);
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
+    else if (this.view === 'dex') this.dex.render(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
   }
 
