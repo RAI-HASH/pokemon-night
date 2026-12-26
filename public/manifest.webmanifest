@@ -1,0 +1,9 @@
+{
+  "name": "Pokémon Night",
+  "short_name": "Pokémon Night",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0b14",
+  "theme_color": "#0b0b14",
+  "lang": "de"
+}

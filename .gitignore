@@ -1,0 +1,13 @@
+# Persönliche Claude-Einstellungen (nicht ins Repo)
+.claude/settings.local.json
+
+# Betriebssystem-Müll
+.DS_Store
+Thumbs.db
+
+# Programme/Abhängigkeiten, falls wir später welche nutzen
+node_modules/
+
+# Logs und Wegwerfdateien
+*.log
+dist/

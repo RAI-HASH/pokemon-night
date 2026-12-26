@@ -1,0 +1,188 @@
+/* ===== Grundlagen ===== */
+:root {
+  --bg: #0b0b14;
+  --panel-top: #23233b;
+  --panel-bottom: #12121f;
+  --btn: #2c2c4a;
+  --btn-active: #5b5b9a;
+  --a-color: #d94a4a;
+  --b-color: #e0a63a;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+  overscroll-behavior: none;   /* kein "Runterziehen zum Neuladen" */
+  touch-action: none;          /* kein Scrollen/Zoomen durch Wischen */
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+}
+
+/* ===== Hochformat (Standard): Spiel oben, Steuerung unten ===== */
+#screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+#controls {
+  flex: 0 0 auto;
+  position: relative;
+  height: clamp(210px, 34vh, 320px);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: linear-gradient(var(--panel-top), var(--panel-bottom));
+  border-top: 3px solid #0006;
+}
+
+/* ===== Steuerkreuz (unten links) ===== */
+#dpad {
+  --pad: min(44vw, 170px);
+  position: absolute;
+  left: calc(4vw + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: var(--pad);
+  height: var(--pad);
+  touch-action: none;
+}
+
+/* Das Kreuz selbst: zwei Balken übereinander */
+#dpad::before,
+#dpad::after {
+  content: "";
+  position: absolute;
+  background: var(--btn);
+  border-radius: 12px;
+  box-shadow: inset 0 -4px 0 #0005;
+}
+#dpad::before { left: 33%; top: 0;   width: 34%; height: 100%; }
+#dpad::after  { left: 0;   top: 33%; width: 100%; height: 34%; }
+
+#dpad .arrow {
+  position: absolute;
+  width: 0; height: 0;
+  z-index: 1;
+  border: 9px solid transparent;
+  opacity: .55;
+}
+#dpad .up    { left: calc(50% - 9px); top: 8%;     border-bottom-color: #fff; border-top-width: 0; }
+#dpad .down  { left: calc(50% - 9px); bottom: 8%;  border-top-color: #fff;    border-bottom-width: 0; }
+#dpad .left  { top: calc(50% - 9px);  left: 8%;    border-right-color: #fff;  border-left-width: 0; }
+#dpad .right { top: calc(50% - 9px);  right: 8%;   border-left-color: #fff;   border-right-width: 0; }
+
+/* Gedrückte Richtung leuchtet */
+#dpad[data-dir="up"]    .up,
+#dpad[data-dir="down"]  .down,
+#dpad[data-dir="left"]  .left,
+#dpad[data-dir="right"] .right { opacity: 1; }
+
+/* ===== A- und B-Knopf (unten rechts) ===== */
+#ab {
+  position: absolute;
+  right: calc(4vw + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: min(46vw, 180px);
+  height: min(34vw, 130px);
+}
+
+#ab button {
+  position: absolute;
+  width: min(22vw, 84px);
+  height: min(22vw, 84px);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  font: 800 28px system-ui, sans-serif;
+  box-shadow: inset 0 -6px 0 #0006, 0 3px 6px #0008;
+  touch-action: none;
+}
+#btn-a { right: 0; top: 0;    background: var(--a-color); }
+#btn-b { left: 0;  bottom: 0; background: var(--b-color); }
+
+/* ===== Start-Knopf (Mitte) ===== */
+#btn-start {
+  position: absolute;
+  left: 50%;
+  top: 12px;                       /* oben in der Mitte, damit er B nicht überlappt */
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn);
+  color: #cfcfe8;
+  font: 700 13px system-ui, sans-serif;
+  letter-spacing: .12em;
+  box-shadow: inset 0 -3px 0 #0006;
+  touch-action: none;
+}
+
+/* Gedrückt-Optik für alle Knöpfe */
+#ab button.active,
+#btn-start.active { filter: brightness(1.35); transform: translateY(2px); }
+#btn-start.active { transform: translateX(-50%) translateY(2px); }
+
+/* ===== Querformat: Spiel füllt alles, Steuerung liegt halbtransparent drüber ===== */
+@media (orientation: landscape) {
+  #app { padding-top: 0; }
+
+  #screen { position: absolute; inset: 0; }
+
+  #controls {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    pointer-events: none;      /* nur die Knöpfe selbst fangen Berührungen */
+  }
+  #controls > * { pointer-events: auto; }
+
+  #dpad {
+    --pad: min(38vh, 160px);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: calc(16px + env(safe-area-inset-left));
+    opacity: .75;
+  }
+  #ab {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    right: calc(16px + env(safe-area-inset-right));
+    width: min(42vh, 170px);
+    height: min(30vh, 120px);
+    opacity: .8;
+  }
+  #ab button { width: min(20vh, 76px); height: min(20vh, 76px); }
+
+  #btn-start {
+    left: auto;
+    right: calc(16px + env(safe-area-inset-right));
+    top: calc(12px + env(safe-area-inset-top));
+    bottom: auto;
+    transform: none;
+    opacity: .8;
+  }
+  #btn-start.active { transform: translateY(2px); }
+}

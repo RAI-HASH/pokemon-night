@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Handy: volle Breite, kein Zoomen, bis in die Ecken (Notch) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- iPhone: als App auf den Home-Bildschirm legen, ohne Safari-Leiste -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pokémon Night">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b0b14">
+  <title>Pokémon Night</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Hier läuft das Spiel (Canvas = Zeichenfläche) -->
+    <div id="screen">
+      <canvas id="game"></canvas>
+    </div>
+
+    <!-- Touch-Steuerung -->
+    <div id="controls">
+      <div id="dpad" aria-label="Steuerkreuz">
+        <i class="arrow up"></i>
+        <i class="arrow down"></i>
+        <i class="arrow left"></i>
+        <i class="arrow right"></i>
+      </div>
+
+      <button id="btn-start" type="button">START</button>
+
+      <div id="ab">
+        <button id="btn-b" type="button">B</button>
+        <button id="btn-a" type="button">A</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="../src/main.js"></script>
+</body>
+</html>
