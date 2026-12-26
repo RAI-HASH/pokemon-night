@@ -22,6 +22,7 @@ import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
 import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
+import { talkToGiver, questLog } from '../systems/quests/quests.js';
 import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
 import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
@@ -111,6 +112,7 @@ export class Game {
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
       getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
+      getQuests: () => questLog({ flags: this.flags, party: this.party, box: this.box, items: this.items }),
       onEvolve: (mon, to) => this.evolution.startForced(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() }),
       getFlyTargets: () => (this.flags.abilities.fluegelpass
         ? Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name }))
@@ -204,6 +206,7 @@ export class Game {
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.questNpc) this._talkQuest(entry.questNpc.quest);
+    if (entry.questGroup) this._talkQuestGroup(entry.questGroup);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
@@ -214,6 +217,17 @@ export class Game {
       }));
     }
   }
+
+  /** Nebenquest-Figur (data/story/quests.js): nimmt Aufgaben an, prüft sie und zahlt die Belohnung aus. */
+  _talkQuestGroup(npc) {
+    syncDex(this.flags, [...this.party, ...this.box]);
+    const r = talkToGiver({ quests: npc.questIds }, this);
+    this.dialog.open(r.lines);
+    if (r.finished) jingle();
+    this.save();
+  }
+
+  itemName(id) { return ITEMS[id]?.name ?? id; }
 
   /** Auftrags-Figur: fragt nach einem Gegenstand; hat man ihn, nimmt sie ihn und setzt einen Merker (flags.set). */
   _talkQuest(q) {

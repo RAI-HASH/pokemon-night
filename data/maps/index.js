@@ -39,12 +39,15 @@ import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
 import { STORY_NPCS, STORY_EVENTS } from '../story/story.js';
+import { questNpcs } from '../../src/systems/quests/quests.js';
 import { ARENEN } from './arenen.js';
 import { safari, safaritor } from './safari.js';
 import geheimbasis from './geheimbasis.js';
 import steinhaendler from './steinhaendler.js';
 import schlafkammer from './schlafkammer.js';
 import { withUmwelt } from './umwelt.js';
+
+const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
@@ -53,7 +56,7 @@ export const MAPS = Object.fromEntries(
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
-    .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
+    .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);

@@ -18,7 +18,9 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), onEvolve = () => {} }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {} }) {
+    this.getQuests = getQuests;      // Auftragsbuch: [{ quest, done, progress }]
+    this.questIndex = 0;
     this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
     this.dex = new DexView({ getFlags });
     this.getAbilities = getAbilities;
@@ -45,7 +47,7 @@ export class PauseMenu {
 
   /** Menüpunkte: "Reisen" gibt es erst mit dem Flügelpass. */
   labels() {
-    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten'];
+    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern');
     return l;
@@ -85,6 +87,11 @@ export class PauseMenu {
       if (n && d === 'up') this.skillIndex = (this.skillIndex + n - 1) % n;
       if (n && d === 'down') this.skillIndex = (this.skillIndex + 1) % n;
     }
+    if (this.view === 'quests') {
+      const n = this.getQuests().length;
+      if (n && d === 'up') this.questIndex = (this.questIndex + n - 1) % n;
+      if (n && d === 'down') this.questIndex = (this.questIndex + 1) % n;
+    }
     if (this.view === 'bag') { this._updateBag(input, d); return; }
     if (this.view === 'target') { this._updateTarget(input, d); return; }
     if (this.view !== 'menu') {
@@ -107,6 +114,7 @@ export class PauseMenu {
       if (choice === 'Monsterdex') { this.view = 'dex'; this.dex.open(); }
       if (choice === 'Beutel') { this.view = 'bag'; this.bagIndex = 0; this.message = ''; }
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
+      if (choice === 'Aufträge') { this.view = 'quests'; this.questIndex = 0; }
       if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
@@ -134,6 +142,7 @@ export class PauseMenu {
       });
     } else if (this.view === 'bag') this._renderBag(ctx, W, H, T);
     else if (this.view === 'skills') this._renderSkills(ctx, W, H, T);
+    else if (this.view === 'quests') this._renderQuests(ctx, W, H, T);
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
     else if (this.view === 'dex') this.dex.render(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
@@ -142,6 +151,21 @@ export class PauseMenu {
   _renderFly(ctx, W, H, T) {
     const rows = this.getFlyTargets().map((t) => ({ label: t.name }));
     drawListBox(ctx, W, H, T, { title: 'REISEN', rows, index: this.flyIndex, footer: 'A = fliegen   B = zurück' });
+  }
+
+  _renderQuests(ctx, W, H, T) {
+    const log = this.getQuests();
+    this.questIndex = Math.min(this.questIndex, Math.max(0, log.length - 1));
+    const rows = log.length
+      ? log.map((r) => ({ label: r.quest.title, right: r.done ? '✔' : r.progress.text }))
+      : [{ label: 'Noch keine Aufträge.', disabled: true }, { label: 'Sprich mit Leuten in den Städten!', disabled: true }];
+    const cur = log[this.questIndex];
+    drawListBox(ctx, W, H, T, {
+      title: 'AUFTRÄGE',
+      rows,
+      index: log.length ? this.questIndex : -1,
+      footer: cur ? `${cur.quest.hint}${cur.done ? '  ✔' : ''}` : 'B = zurück',
+    });
   }
 
   _renderSkills(ctx, W, H, T) {

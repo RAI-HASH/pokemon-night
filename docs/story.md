@@ -51,6 +51,20 @@ besiegt. Der Zirkel war dafür zu schwach. Also lässt er **dich** die Schlüsse
 
 Geschenke von Story-Gegnern ohne Orden (`gift` im Trainer) gibt es nur beim ersten Sieg.
 
+## Nebenquests
+
+Elf Figuren geben 21 Aufgaben, siehe `data/story/quests.js`. Im Pausemenü gibt es dazu das Auftragsbuch.
+
+| Figur | Ort | Aufgaben |
+|---|---|---|
+| Hanne | Startdorf | 3 Heilbeeren, 2 Klarbeeren, 2 Saftbeeren |
+| Gerd | Startdorf | ein Fusions-Monster zeigen |
+| Elke | Kristallstadt | Monsterdex: 10, 25, 40, alle Arten |
+| Mats / Jule / Rune / Pit | Salzbucht / Voltburg / Felsheim / Windkamm | je eine seltene Art fangen (Sägehai, Donnerwyrm, Zangor, Mondmotte), Belohnung ist ein Stein |
+| Tilo / Sigrun | Aschendorf / Perlinsel | Irrlichtwächter, Eishai fangen |
+| Anja | Aschendorf | Level 30, 50, 70, 90 |
+| Kai | Aeternum (nach der Liga) | 1, 3, 10 Kampfturm-Serien |
+
 ## Technik (für Weiterbauen)
 
 - **Szenen:** `STORY_EVENTS` in `data/story/story.js`. Betritt man das Gebiet (`area`), läuft der Text einmal. Mit `battle` folgt ein Kampf.
