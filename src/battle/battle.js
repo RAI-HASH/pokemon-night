@@ -7,9 +7,9 @@
 // Ein Schritt { choose: 'party' } hält das Drehbuch an, bis du ein Monster gewählt hast.
 // Ein Schritt { choose: 'forget' } fragt, welche Attacke für eine neue vergessen wird.
 
-import { drawMonster } from '../monsters/sprite.js';
+import { renderBattle, createFx, updateFx } from './battle-view.js';
 import { wrap } from '../ui/dialog.js';
-import { drawFrame, drawListBox } from '../ui/list-box.js';
+import { drawListBox } from '../ui/list-box.js';
 import { drawPartyList } from '../ui/party-list.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
@@ -36,8 +36,10 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, addCaught, addMoney, onEnd }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd }) {
     this.party = party;
+    this.scene = scene;              // Hintergrund: 'wiese' | 'abend' | 'wald' | 'hoehle' | 'arena'
+    this.fx = createFx();            // Animations-Zustand (Auftritt, Treffer, Fangstein)
     this.items = items;
     this.enemy = enemy;
     this.trainer = trainer;
@@ -233,7 +235,7 @@ export class Battle {
   *catching(ballId) {
     const e = this.enemy;
     const success = Math.random() < catchChance(e, ITEMS[ballId].catchBonus);
-    yield { text: `Du wirfst einen ${ITEMS[ballId].name}!`, apply: () => { this.items[ballId]--; } };
+    yield { text: `Du wirfst einen ${ITEMS[ballId].name}!`, apply: () => { this.items[ballId]--; this.fx.ball = 0; } };
     yield { text: 'Wackel ... wackel ...' };
     if (success) {
       let where;
@@ -245,7 +247,7 @@ export class Battle {
       this.result = 'caught';
       return;
     }
-    yield { text: 'Mist! Es hat sich befreit!' };
+    yield { text: 'Mist! Es hat sich befreit!', apply: () => { this.fx.ball = null; } };
     yield* this.enemyTurn();
   }
 
@@ -319,6 +321,7 @@ export class Battle {
 
   update(dt, input) {
     this.time += dt;
+    updateFx(this, dt);
     this.hintTime = Math.max(0, this.hintTime - dt);
     this.barP = approach(this.barP, this.active.hp, maxHp(this.active) * 1.2 * dt);
     this.barE = approach(this.barE, this.enemy.hp, maxHp(this.enemy) * 1.2 * dt);
@@ -429,48 +432,7 @@ export class Battle {
   // ---------------- Zeichnen ----------------
 
   render(ctx, W, H, T) {
-    const panelH = Math.round(T * 3.6);
-    const areaH = H - panelH;
-    const cx = W / 2;
-
-    // Himmel, Boden, Plattformen
-    ctx.fillStyle = '#a8dcf0';
-    ctx.fillRect(0, 0, W, areaH);
-    ctx.fillStyle = '#8fd16a';
-    ctx.fillRect(0, areaH * 0.45, W, H - areaH * 0.45);
-    ctx.fillStyle = '#7cbf58';
-    ctx.fillRect(0, areaH * 0.72, W, H - areaH * 0.72);
-    const ellipse = (x, y, rx, ry, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const ex = cx + T * 2.6;
-    const ey = areaH * 0.42;
-    const px = cx - T * 2.6;
-    const py = areaH * 0.78;
-    ellipse(ex, ey, T * 2.4, T * 0.6, '#6aa84a');
-    ellipse(px, py, T * 3, T * 0.75, '#6aa84a');
-
-    // Monster
-    const es = Math.min(T * 3.8, areaH * 0.42);    // im Querformat ist weniger Höhe da -> kleiner
-    const ps = Math.min(T * 4.4, areaH * 0.5);
-    if (!this.enemyHidden && (this.enemy.hp > 0 || this.barE > 0.5)) {
-      drawMonster(ctx, lookOf(this.enemy), ex - es / 2, ey - es * 0.85, es, { t: this.time });
-    }
-    if (this.active.hp > 0 || this.barP > 0.5) {
-      drawMonster(ctx, lookOf(this.active), px - ps / 2, py - ps * 0.85, ps, { back: true, t: this.time + 1 });
-    }
-
-    // Info-Kästen
-    const boxW = T * 5.2;
-    const left = Math.max(T * 0.4, cx - T * 5.4);
-    const right = Math.min(W - T * 0.4, cx + T * 5.4);
-    infoBox(ctx, T, left, T * 0.4, boxW, T * 1.7, this.enemy, this.barE, false);
-    infoBox(ctx, T, right - boxW, areaH - T * 2.6, boxW, T * 2.3, this.active, this.barP, true);
-
-    this._renderPanel(ctx, W, H, T, panelH);
+    renderBattle(this, ctx, W, H, T);
 
     if (this.phase === 'bag') this._renderBag(ctx, W, H, T);
     if (this.phase === 'forget') this._renderForget(ctx, W, H, T);
@@ -510,96 +472,6 @@ export class Battle {
       footer: this.hintTime > 0 ? this.hint : `${ITEMS[id].desc}  (B = zurück)`,
     });
   }
-
-  _renderPanel(ctx, W, H, T, panelH) {
-    const side = W > H ? Math.round(Math.min(T * 3.6, W * 0.17)) : Math.round(T * 0.3);   // Querformat: Platz für die Knöpfe
-    const x = side;
-    const y = H - panelH + Math.round(T * 0.1);
-    const w = W - side * 2;
-    const h = panelH - Math.round(T * 0.3);
-    const pad = Math.round(T * 0.4);
-    const font = Math.round(T * 0.5);
-
-    drawFrame(ctx, x, y, w, h, T);
-    ctx.font = `bold ${font}px "Courier New", monospace`;
-    ctx.fillStyle = '#1b1b2e';
-
-    if (this.phase === 'text') {
-      const lines = wrap(ctx, this.text, w - pad * 2);
-      let left = Math.floor(this.shown);
-      lines.forEach((line, i) => {
-        if (left <= 0) return;
-        ctx.fillText(line.slice(0, left), x + pad, y + pad + i * font * 1.4);
-        left -= line.length + 1;
-      });
-      if (this.shown >= this.text.length && Math.floor(this.time * 2) % 2 === 0) {
-        ctx.fillStyle = '#d94a4a';
-        const s = Math.round(T * 0.25);
-        ctx.beginPath();
-        ctx.moveTo(x + w - pad - s, y + h - pad - s);
-        ctx.lineTo(x + w - pad, y + h - pad - s);
-        ctx.lineTo(x + w - pad - s / 2, y + h - pad);
-        ctx.fill();
-      }
-    } else if (this.phase === 'moves') {
-      this._renderMoves(ctx, x, y, w, pad, font);
-    } else if (this.phase === 'forget') {
-      const lines = wrap(ctx, `Welche Attacke soll ${nameOf(this.active)} vergessen?`, w - pad * 2);
-      lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + i * font * 1.4));
-    } else {
-      // Menü: links die Frage, rechts die vier Felder
-      const textW = w * 0.4;
-      const lines = wrap(ctx, `Was soll ${nameOf(this.active)} tun?`, textW - pad);
-      lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + i * font * 1.4));
-      const gx = x + textW;
-      const cell = (w - textW - pad) / 2;
-      MENU.forEach((label, i) => {
-        const lx = gx + cell * (i % 2);
-        const ly = y + pad + Math.floor(i / 2) * font * 1.9;
-        if (this.phase === 'menu' && i === this.menuIndex) {
-          ctx.fillStyle = '#d94a4a';
-          ctx.fillText('▶', lx, ly);
-        }
-        ctx.fillStyle = '#1b1b2e';
-        ctx.fillText(label, lx + font * 1.1, ly);
-      });
-      if (this.hintTime > 0 && this.phase === 'menu') {
-        ctx.font = `bold ${Math.round(font * 0.75)}px "Courier New", monospace`;
-        ctx.fillStyle = '#d94a4a';
-        ctx.fillText(this.hint, x + pad, y + h - pad - font * 0.8);
-      }
-    }
-  }
-
-  _renderMoves(ctx, x, y, w, pad, font) {
-    const moves = movesOf(this.active);
-    const cell = (w - pad * 2) / 2;
-    moves.forEach((mv, i) => {
-      const lx = x + pad + cell * (i % 2);
-      const ly = y + pad * 0.8 + Math.floor(i / 2) * font * 2.0;
-      const empty = this.active.pp[i] <= 0;
-      if (i === this.moveIndex) {
-        ctx.fillStyle = '#d94a4a';
-        ctx.fillText('▶', lx, ly);
-      }
-      ctx.fillStyle = empty ? '#9a9aae' : '#1b1b2e';
-      ctx.fillText(mv.name, lx + font * 1.1, ly);
-      ctx.font = `bold ${Math.round(font * 0.7)}px "Courier New", monospace`;
-      ctx.fillStyle = TYPES[mv.type].color;
-      ctx.fillText(TYPES[mv.type].name, lx + font * 1.1, ly + font * 1.05);
-      ctx.fillStyle = empty ? '#d94a4a' : '#55556e';
-      ctx.fillText(`PP ${this.active.pp[i]}/${mv.pp}`, lx + font * 1.1 + font * 3.6, ly + font * 1.05);
-      ctx.font = `bold ${font}px "Courier New", monospace`;
-    });
-    if (this.hintTime > 0) {
-      ctx.font = `bold ${Math.round(font * 0.75)}px "Courier New", monospace`;
-      ctx.fillStyle = '#d94a4a';
-      ctx.textAlign = 'right';
-      ctx.fillText(this.hint, x + w - pad, y + pad * 0.8);
-      ctx.textAlign = 'left';
-      ctx.font = `bold ${font}px "Courier New", monospace`;
-    }
-  }
 }
 
 // ---------------- Hilfsfunktionen ----------------
@@ -607,45 +479,4 @@ export class Battle {
 function approach(value, target, step) {
   if (value < target) return Math.min(target, value + step);
   return Math.max(target, value - step);
-}
-
-function bar(ctx, x, y, w, h, frac, color) {
-  ctx.fillStyle = '#44445a';
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
-}
-
-function infoBox(ctx, T, x, y, w, h, mon, shownHp, own) {
-  const pad = T * 0.3;
-  const font = Math.round(T * 0.45);
-  drawFrame(ctx, x, y, w, h, T * 0.85);
-
-  ctx.font = `bold ${font}px "Courier New", monospace`;
-  ctx.fillStyle = '#1b1b2e';
-  ctx.fillText(nameOf(mon), x + pad, y + pad * 0.8);
-  ctx.textAlign = 'right';
-  ctx.fillText(`Lv${mon.level}`, x + w - pad, y + pad * 0.8);
-  ctx.textAlign = 'left';
-
-  const max = maxHp(mon);
-  const frac = shownHp / max;
-  const barY = y + pad * 0.8 + font * 1.3;
-  const kpW = font * 1.6;
-  ctx.font = `bold ${Math.round(font * 0.75)}px "Courier New", monospace`;
-  ctx.fillText('KP', x + pad, barY - 1);
-  bar(ctx, x + pad + kpW, barY, w - pad * 2 - kpW, Math.round(T * 0.22), frac,
-    frac > 0.5 ? '#3fbf4f' : frac > 0.2 ? '#e8c030' : '#d94a4a');
-
-  if (own) {
-    ctx.fillStyle = '#1b1b2e';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${Math.ceil(shownHp)} / ${max}`, x + w - pad, barY + T * 0.35);
-    ctx.textAlign = 'left';
-    ctx.fillText('EP', x + pad, y + h - pad - T * 0.2);
-    bar(ctx, x + pad + kpW, y + h - pad - T * 0.17, w - pad * 2 - kpW, Math.round(T * 0.16), xpProgress(mon), '#4a90e2');
-  } else {
-    ctx.fillStyle = TYPES[typeOf(mon)].color;
-    ctx.fillText(TYPES[typeOf(mon)].name, x + pad, barY + T * 0.35);
-  }
 }

@@ -14,6 +14,7 @@ import { FusionMenu } from '../ui/fusion-menu.js';
 import { BoxMenu } from '../ui/box-menu.js';
 import { MAX_PARTY } from '../systems/box/box.js';
 import { beep, jingle } from './audio.js';
+import { sceneFor } from '../battle/battle-scene.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
@@ -169,6 +170,7 @@ export class Game {
       party: this.party,
       items: this.items,
       enemy: first,
+      scene: sceneFor(this.world.map.id),
       trainer: { name: t.name, queue, reward: t.reward },
       addCaught: () => 'party',
       addMoney: (n) => { this.money += n; },
@@ -346,6 +348,7 @@ export class Game {
       party: this.party,
       items: this.items,
       enemy,
+      scene: sceneFor(this.world.map.id),
       addCaught: (m) => this._addCaught(m),
       addMoney: (n) => { this.money += n; },
       onEnd: (result) => this._endBattle(result),

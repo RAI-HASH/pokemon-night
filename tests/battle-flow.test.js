@@ -76,20 +76,26 @@ test('Erzwungener Wechsel: nach einem K.o. muss ein anderes Monster gewählt wer
   const party = [createMonster('glimmo', 5), createMonster('laubi', 5)];
   party[0].hp = 1;
   const enemy = createMonster('fluffo', 50);    // viel stärker und schneller
-  const { battle, state, skipText, press } = setup({ party, enemy });
-  press('a');                                   // Kampf
-  press('a');                                   // erste Attacke
-  skipText();
-  assert.equal(battle.phase, 'party');
-  assert.equal(battle.forced, true);
-  press('b');                                   // Abbrechen geht nicht
-  assert.equal(battle.phase, 'party');
-  battle.partyIndex = 1;
-  press('a');
-  skipText();
-  assert.equal(battle.active.species, 'laubi');
-  assert.equal(battle.phase, 'menu');
-  assert.equal(state.result, null);
+  const realRandom = Math.random;
+  Math.random = () => 0;                        // ungenaue Attacken treffen immer, sonst hängt der Test vom Zufall ab
+  try {
+    const { battle, state, skipText, press } = setup({ party, enemy });
+    press('a');                                 // Kampf
+    press('a');                                 // erste Attacke
+    skipText();
+    assert.equal(battle.phase, 'party');
+    assert.equal(battle.forced, true);
+    press('b');                                 // Abbrechen geht nicht
+    assert.equal(battle.phase, 'party');
+    battle.partyIndex = 1;
+    press('a');
+    skipText();
+    assert.equal(battle.active.species, 'laubi');
+    assert.equal(battle.phase, 'menu');
+    assert.equal(state.result, null);
+  } finally {
+    Math.random = realRandom;
+  }
 });
 
 test('Sind alle Monster besiegt, ist der Kampf verloren', () => {

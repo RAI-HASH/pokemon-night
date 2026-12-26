@@ -1,13 +1,10 @@
 // Gemeinsame Fenster-Bausteine: Rahmen und eine scrollbare Auswahlliste.
-// Wird vom Beutel im Kampf, vom Laden und vom Pause-Menü benutzt.
+// Wird vom Beutel im Kampf, vom Laden und vom Pause-Menü benutzt. Das Aussehen kommt aus ui/theme.js.
+
+import { panel, FONT } from './theme.js';
 
 export function drawFrame(ctx, x, y, w, h, T) {
-  ctx.fillStyle = '#f8f4e8';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#2b2b4a';
-  ctx.lineWidth = Math.max(2, Math.round(T * 0.12));
-  ctx.strokeRect(x, y, w, h);
-  ctx.textBaseline = 'top';
+  panel(ctx, x, y, w, h, { r: Math.max(8, Math.round(T * 0.3)) });
 }
 
 /**
@@ -31,7 +28,7 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
   const y = Math.round((H - h) / 2);
 
   drawFrame(ctx, x, y, w, h, T);
-  ctx.font = `bold ${font}px "Courier New", monospace`;
+  ctx.font = `bold ${font}px ${FONT}`;
   ctx.fillStyle = '#1b1b2e';
   ctx.fillText(title, x + pad, y + pad);
 
@@ -58,7 +55,7 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
     ctx.fillText(first + visible < rows.length ? '▼' : ' ', x + w - pad - font, y + h - footH - pad - font * 0.4);
   }
   if (footer) {
-    ctx.font = `bold ${Math.round(font * 0.8)}px "Courier New", monospace`;
+    ctx.font = `bold ${Math.round(font * 0.8)}px ${FONT}`;
     ctx.fillStyle = '#55556e';
     ctx.fillText(footer, x + pad, y + h - pad - font * 0.9);
   }

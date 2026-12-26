@@ -31,7 +31,17 @@ Das Spiel ist **für Erwachsene**. Die Monster sollen gefährlich, stark oder be
 3. Werte und Entwicklung in `data/monsters/arten-kreatur.js`, Pokédex mit Grund in `data/monsters/dex.js`.
 4. `npm test` und im Browser ansehen.
 
+## Kampf-Ansicht
+
+- `src/battle/battle-scene.js`: Hintergründe (Wiese, Abend, Wald, Höhle, Arena), einmal gemalt und zwischengespeichert, plus Standflächen und schwebende Lichtpunkte. `sceneFor(mapId)` wählt die Bühne.
+- `src/battle/battle-view.js`: Monster mit Animationen, Anzeigen, Menü, Attacken-Karten, Fangstein.
+- `src/ui/theme.js`: gemeinsame Bausteine (Pergament-Rahmen, dunkle Plakette, Pille, Balken). Alle anderen Menüs sollen nach und nach darauf umgestellt werden (`drawFrame` nutzt es schon).
+
 ## Noch offen
+
+- Alle anderen Menüs (Pause, Laden, Team, Box, Fusion, Titel) im neuen Design
+- Attacken-Animationen: jede Attacke mit eigener Animation
+- Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen, als eigener Block nach dem Kampf-Redesign)
 
 - Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
 - Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen
