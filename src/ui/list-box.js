@@ -1,7 +1,7 @@
 // Gemeinsame Fenster-Bausteine: Rahmen und eine scrollbare Auswahlliste.
 // Wird vom Beutel im Kampf, vom Laden und vom Pause-Menü benutzt. Das Aussehen kommt aus ui/theme.js.
 
-import { panel, FONT } from './theme.js';
+import { panel, C, text, cursor, selectBar, heading } from './theme.js';
 
 export function drawFrame(ctx, x, y, w, h, T) {
   panel(ctx, x, y, w, h, { r: Math.max(8, Math.round(T * 0.3)) });
@@ -28,35 +28,33 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
   const y = Math.round((H - h) / 2);
 
   drawFrame(ctx, x, y, w, h, T);
-  ctx.font = `bold ${font}px ${FONT}`;
-  ctx.fillStyle = '#1b1b2e';
-  ctx.fillText(title, x + pad, y + pad);
+  heading(ctx, title, x + pad, y + pad * 0.8, w - pad * 2, font);
 
   const first = Math.min(Math.max(0, index - visible + 1), Math.max(0, rows.length - visible));
   for (let i = 0; i < visible; i++) {
     const row = rows[first + i];
     const ry = y + pad + headH + i * rowH;
-    if (first + i === index) {
-      ctx.fillStyle = '#d94a4a';
-      ctx.fillText('▶', x + pad, ry);
+    const sel = first + i === index;
+    if (sel) {
+      selectBar(ctx, x + pad * 0.5, ry - rowH * 0.1, w - pad, rowH * 0.95);
+      cursor(ctx, x + pad * 0.8, ry + rowH * 0.37, font * 0.6);
     }
-    ctx.fillStyle = row.disabled ? '#9a9aae' : '#1b1b2e';
-    ctx.textAlign = 'left';
-    ctx.fillText(row.label, x + pad + font * 1.2, ry);
-    if (row.right) {
-      ctx.textAlign = 'right';
-      ctx.fillText(row.right, x + w - pad, ry);
-      ctx.textAlign = 'left';
-    }
+    const color = row.disabled ? '#9a9aae' : C.ink;
+    text(ctx, row.label, x + pad + font * 1.2, ry, { size: font, color });
+    if (row.right) text(ctx, row.right, x + w - pad * 1.1, ry, { size: font, color: sel ? C.ink : C.inkSoft, align: 'right' });
   }
   if (rows.length > visible) {                       // Hinweis: es gibt mehr Zeilen
-    ctx.fillStyle = '#55556e';
-    ctx.fillText(first > 0 ? '▲' : ' ', x + w - pad - font, y + pad);
-    ctx.fillText(first + visible < rows.length ? '▼' : ' ', x + w - pad - font, y + h - footH - pad - font * 0.4);
+    const ah = font * 0.5;
+    ctx.fillStyle = C.inkSoft;
+    if (first > 0) { ctx.beginPath(); ctx.moveTo(x + w - pad - ah, y + pad * 0.9 + ah); ctx.lineTo(x + w - pad, y + pad * 0.9 + ah); ctx.lineTo(x + w - pad - ah / 2, y + pad * 0.9); ctx.fill(); }
+    if (first + visible < rows.length) {
+      const by = y + h - footH - pad * 0.6;
+      ctx.beginPath(); ctx.moveTo(x + w - pad - ah, by - ah); ctx.lineTo(x + w - pad, by - ah); ctx.lineTo(x + w - pad - ah / 2, by); ctx.fill();
+    }
   }
   if (footer) {
-    ctx.font = `bold ${Math.round(font * 0.8)}px ${FONT}`;
-    ctx.fillStyle = '#55556e';
-    ctx.fillText(footer, x + pad, y + h - pad - font * 0.9);
+    ctx.fillStyle = 'rgba(43,47,74,0.25)';
+    ctx.fillRect(x + pad, y + h - footH - pad * 0.1, w - pad * 2, 1.5);
+    text(ctx, footer, x + pad, y + h - pad - font * 0.95, { size: Math.round(font * 0.78), color: C.inkSoft });
   }
 }

@@ -15,7 +15,7 @@ import { TYPES } from '../../data/types/types.js';
 const COLS = 6;
 const ROWS = 5;
 const PER_BOX = COLS * ROWS;
-const FONT = '"Courier New", monospace';
+import { FONT } from './theme.js';
 
 // Farben (eigene Palette: warmer Sand, Schiefer-Blau, Wiesengrün)
 const C = {

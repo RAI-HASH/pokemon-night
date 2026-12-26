@@ -3,6 +3,7 @@
 
 import { drawFrame, drawListBox } from './list-box.js';
 import { drawPartyList } from './party-list.js';
+import { C, text, pill, heading, cursor, selectBar } from './theme.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 
 
@@ -147,37 +148,35 @@ export class PauseMenu {
   _renderMenu(ctx, W, H, T) {
     const boxW = Math.min(W - T, T * 7);
     const labels = this.labels();
-    const boxH = T * (7.2 + (labels.length - 5) * 0.96);
+    const fontSize = Math.round(T * 0.5);
+    const rowH = Math.round(fontSize * 1.6);
+    const pad = Math.round(T * 0.4);
+    const headH = Math.round(fontSize * 1.8);
+    const footH = Math.round(T * 1.5);
+    const boxH = pad * 2 + headH + labels.length * rowH + footH;
     const x = Math.round((W - boxW) / 2);
     const y = Math.round((H - boxH) / 2);
-    const fontSize = Math.round(T * 0.6);
-    const lineH = Math.round(fontSize * 1.6);
-    const pad = Math.round(T * 0.5);
 
     drawFrame(ctx, x, y, boxW, boxH, T);
-    ctx.font = `bold ${fontSize}px "Courier New", monospace`;
-    ctx.fillStyle = '#1b1b2e';
-    ctx.fillText('PAUSE', x + pad, y + pad * 0.7);
+    heading(ctx, 'PAUSE', x + pad, y + pad * 0.8, boxW - pad * 2, fontSize);
 
     labels.forEach((label, i) => {
-      const ly = y + pad * 0.7 + lineH * (i + 1.2);
+      const ly = y + pad + headH + i * rowH;
       if (i === this.index) {
-        ctx.fillStyle = '#d94a4a';
-        ctx.fillText('▶', x + pad, ly);
+        selectBar(ctx, x + pad * 0.6, ly - rowH * 0.12, boxW - pad * 1.2, rowH * 0.95);
+        cursor(ctx, x + pad * 0.9, ly + rowH * 0.36, fontSize * 0.6);
       }
-      ctx.fillStyle = '#1b1b2e';
-      ctx.fillText(label, x + pad + fontSize * 1.3, ly);
+      text(ctx, label, x + pad + fontSize * 1.2, ly, { size: fontSize, color: C.ink });
     });
 
-    // Spielzeit, Geld und Rückmeldung
-    const small = Math.round(T * 0.4);
-    ctx.font = `bold ${small}px "Courier New", monospace`;
-    ctx.fillStyle = '#55556e';
-    ctx.fillText(`Zeit ${formatTime(this.getPlaytime())}  ${this.getMoney()} ${MONEY_NAME}  Orden ${this.getBadges()}/${this.badgeTotal}`, x + pad, y + boxH - pad * 1.6);
-    if (this.message) {
-      ctx.fillStyle = '#2f7d32';
-      ctx.fillText(this.message, x + pad, y + boxH - pad * 0.9);
-    }
+    // Spielzeit, Geld, Orden als Plaketten, darunter die Rückmeldung
+    const small = Math.round(T * 0.36);
+    const py = y + boxH - pad - small * 1.5 * 2 - small * 0.4;
+    let px = x + pad;
+    px += pill(ctx, px, py, `⏱ ${formatTime(this.getPlaytime())}`, { size: small, bg: C.night2 }) + small * 0.5;
+    px += pill(ctx, px, py, `${this.getMoney()} ${MONEY_NAME}`, { size: small, bg: C.goldDark }) + small * 0.5;
+    pill(ctx, px, py, `Orden ${this.getBadges()}/${this.badgeTotal}`, { size: small, bg: C.blue });
+    if (this.message) text(ctx, this.message, x + pad, y + boxH - pad - small * 1.3, { size: small, color: '#2f7d32' });
   }
 }
 

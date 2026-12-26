@@ -1,6 +1,7 @@
 // Fusions-Menü am Altar: erstes Monster wählen, zweites wählen, Vorschau, bestätigen.
 // A = auswählen / bestätigen, B = einen Schritt zurück.
 
+import { FONT } from './theme.js';
 import { drawFrame, drawListBox } from './list-box.js';
 import { drawMonster } from '../monsters/sprite.js';
 import { nameOf, typeOf, fusionLevel, lookOf } from '../monsters/monster.js';
@@ -113,7 +114,7 @@ export class FusionMenu {
     drawFrame(ctx, x, y, boxW, boxH, T);
     ctx.textBaseline = 'top';
     ctx.textAlign = 'center';
-    ctx.font = `bold ${font}px "Courier New", monospace`;
+    ctx.font = `bold ${font}px ${FONT}`;
     ctx.fillStyle = '#1b1b2e';
     const cx = x + boxW / 2;
     ctx.fillText(done ? 'VERSCHMOLZEN!' : 'FUSION', cx, y + pad);
@@ -129,9 +130,9 @@ export class FusionMenu {
       drawMonster(ctx, lookOf(a), x + boxW * 0.25 - s / 2, ry, s, { t: this.time });
       drawMonster(ctx, lookOf(b), x + boxW * 0.75 - s / 2, ry, s, { t: this.time + 1 });
       ctx.fillStyle = '#d94a4a';
-      ctx.font = `bold ${Math.round(T * 0.9)}px "Courier New", monospace`;
+      ctx.font = `bold ${Math.round(T * 0.9)}px ${FONT}`;
       ctx.fillText('+', cx, ry + s * 0.3);
-      ctx.font = `bold ${Math.round(font * 0.8)}px "Courier New", monospace`;
+      ctx.font = `bold ${Math.round(font * 0.8)}px ${FONT}`;
       ctx.fillStyle = '#1b1b2e';
       ctx.fillText(nameOf(a), x + boxW * 0.25, ry + s);
       ctx.fillText(nameOf(b), x + boxW * 0.75, ry + s);
@@ -149,11 +150,11 @@ export class FusionMenu {
     drawMonster(ctx, lookOf(kid), cx - ks / 2, ky, ks, { t: this.time });
 
     const ty = ky + ks + font * 0.3;
-    ctx.font = `bold ${font}px "Courier New", monospace`;
+    ctx.font = `bold ${font}px ${FONT}`;
     ctx.fillStyle = '#1b1b2e';
     const stufe = fusionLevel(kid);
     ctx.fillText(`${nameOf(kid)}  ★${stufe}${stufe >= MAX_FUSION ? ' Endstufe' : ''}`, cx, ty);
-    ctx.font = `bold ${Math.round(font * 0.8)}px "Courier New", monospace`;
+    ctx.font = `bold ${Math.round(font * 0.8)}px ${FONT}`;
     ctx.fillStyle = TYPES[typeOf(kid)].color;
     ctx.fillText(TYPES[typeOf(kid)].name, cx, ty + font * 1.2);
     ctx.fillStyle = '#55556e';

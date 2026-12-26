@@ -521,7 +521,7 @@ export class Game {
     }
     this.world.render(ctx, canvas.width, canvas.height, T);
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
-      ctx.font = `bold ${Math.round(T * 0.9)}px "Courier New", monospace`;
+      ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#1d1a2e';

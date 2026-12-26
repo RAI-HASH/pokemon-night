@@ -1,3 +1,5 @@
+import { panel, C, FONT, rr } from './theme.js';
+
 // Textbox am unteren Bildrand. Der Text tippt sich Buchstabe für Buchstabe ein.
 // A (oder B): erst alles anzeigen, dann zur nächsten Seite / schließen.
 
@@ -45,27 +47,23 @@ export class Dialog {
   render(ctx, W, H, T) {
     if (!this.active) return;
     const margin = Math.round(T * 0.35);
-    const pad = Math.round(T * 0.4);
+    const pad = Math.round(T * 0.42);
     // Im Querformat liegen die Knöpfe über dem Bild -> Box links/rechts davon halten
     const side = W > H ? Math.round(Math.min(T * 3.6, W * 0.17)) : margin;
     const boxW = W - side * 2;
     const boxH = Math.round(T * 3);
     const x = side;
     const y = H - boxH - margin;
-    const fontSize = Math.round(T * 0.55);
-    const lineH = Math.round(fontSize * 1.4);
+    const fontSize = Math.round(T * 0.48);
+    const lineH = Math.round(fontSize * 1.38);
 
-    // Box
-    ctx.fillStyle = '#f8f4e8';
-    ctx.fillRect(x, y, boxW, boxH);
-    ctx.strokeStyle = '#2b2b4a';
-    ctx.lineWidth = Math.max(2, Math.round(T * 0.12));
-    ctx.strokeRect(x, y, boxW, boxH);
+    // Box (gleicher Pergament-Rahmen wie alle Menüs)
+    panel(ctx, x, y, boxW, boxH, { r: Math.max(8, Math.round(T * 0.3)) });
 
     // Text, umbrochen auf die Boxbreite
-    ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+    ctx.font = `bold ${fontSize}px ${FONT}`;
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#1b1b2e';
+    ctx.fillStyle = C.ink;
     const lines = wrap(ctx, this.pages[this.page], boxW - pad * 2);
     let left = Math.floor(this.shown);
     lines.forEach((line, i) => {
@@ -77,7 +75,7 @@ export class Dialog {
     // Blinkendes Dreieck: "weiter mit A"
     if (this.shown >= this.pages[this.page].length && Math.floor(this.time * 2) % 2 === 0) {
       const s = Math.round(T * 0.25);
-      ctx.fillStyle = '#d94a4a';
+      ctx.fillStyle = C.red;
       ctx.beginPath();
       ctx.moveTo(x + boxW - pad - s, y + boxH - pad - s);
       ctx.lineTo(x + boxW - pad, y + boxH - pad - s);

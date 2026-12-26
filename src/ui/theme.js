@@ -142,3 +142,45 @@ export function thinBar(ctx, x, y, w, h, frac, color, track = 'rgba(0,0,0,0.5)')
   ctx.fillRect(x, y, Math.max(h, w * f), h);
   ctx.restore();
 }
+
+/** Kleiner Zeiger ▶ (zeigt auf die gewählte Zeile). (x, y) = linke Kante, Mitte der Zeile. */
+export function cursor(ctx, x, midY, s, color = C.red) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = s * 0.2;
+  ctx.shadowOffsetY = s * 0.08;
+  ctx.beginPath();
+  ctx.moveTo(x, midY - s * 0.5);
+  ctx.lineTo(x + s * 0.85, midY);
+  ctx.lineTo(x, midY + s * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Goldener Auswahlbalken hinter der gewählten Zeile. */
+export function selectBar(ctx, x, y, w, h) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#ffeeb4');
+  g.addColorStop(1, '#f6cf62');
+  rr(ctx, x, y, w, h, h * 0.32);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = C.goldDark;
+  ctx.lineWidth = 1.5;
+  rr(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, h * 0.32);
+  ctx.stroke();
+}
+
+/** Überschrift mit dünner Goldlinie darunter. Gibt die Höhe zurück, die sie braucht. */
+export function heading(ctx, str, x, y, w, size) {
+  text(ctx, str, x, y, { size, color: C.ink });
+  const ly = y + size * 1.3;
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, C.goldDark);
+  g.addColorStop(1, 'rgba(185,132,24,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, ly, w, Math.max(2, size * 0.08));
+  return size * 1.6;
+}
