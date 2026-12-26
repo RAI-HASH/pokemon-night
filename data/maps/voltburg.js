@@ -58,7 +58,7 @@ export default {
   npcs: [
     {
       x: 11, y: 5, dir: 'down', look: 'trainerRed', until: { flag: 'kraftwerk_laeuft' },
-      text: ['Die Arena hat keinen Strom!', 'Das Kraftwerk steht still.', 'Frag den Techniker im Kraftwerk.'],
+      text: ['Die Arena hat keinen Strom!', 'Das Kraftwerk steht still.', 'Gestern sah man dort einen Mann in schwarzer Kutte.', 'Frag den Techniker im Kraftwerk.'],
     },
     {
       x: 31, y: 13, dir: 'left', look: 'trainerRed', until: { flag: 'kraftwerk_laeuft' },

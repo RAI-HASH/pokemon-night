@@ -16,7 +16,7 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
  * Gibt den Endstand zurück: erreichte Felder je Karte, Fähigkeiten, besiegte Trainer, gesetzte Merker.
  */
 function explore({ winFights, without = null }) {
-  const flags = { abilities: {}, defeated: {}, badges: [], set: {} };
+  const flags = { abilities: {}, defeated: {}, badges: [], set: {}, starter: 'glimmo' };
   const have = {};                                                  // Gegenstände, die man auf dem Weg einsammeln konnte
   const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
   seeds[START_MAP.id].add(`${START_MAP.spawn.x},${START_MAP.spawn.y}`);
@@ -66,6 +66,16 @@ function explore({ winFights, without = null }) {
       for (const n of m.npcs ?? []) {                              // Aufträge: Gegenstand abgeben, Merker setzen
         if (n.quest && have[n.quest.needs] && !flags.set[n.quest.sets] && near(n.x, n.y)) { flags.set[n.quest.sets] = true; changed = true; }
       }
+      for (const ev of m.events ?? []) {                           // Story-Szenen: Gebiet betreten -> Merker "ev_<id>"
+        if (flags.set[`ev_${ev.id}`] || !meets(flags, ev.requires)) continue;
+        const a = ev.area;
+        let hit = false;
+        for (let y = a.y; y < a.y + a.h && !hit; y++) for (let x = a.x; x < a.x + a.w; x++) if (seen.has(`${x},${y}`)) { hit = true; break; }
+        if (!hit) continue;
+        flags.set[`ev_${ev.id}`] = true;
+        for (const f of [ev.sets ?? []].flat()) flags.set[f] = true;
+        changed = true;
+      }
       if (winFights) {                                             // Trainer neben einem erreichten Feld besiegen
         for (const n of m.npcs ?? []) {
           if (!n.trainer || flags.defeated[n.trainer]) continue;
@@ -73,6 +83,7 @@ function explore({ winFights, without = null }) {
           flags.defeated[n.trainer] = true;
           const t = TRAINERS[n.trainer];
           if (t.badge) flags.badges.push(t.badge);
+          for (const f of [t.sets ?? []].flat()) flags.set[f] = true;
           if (t.ability && t.ability !== without) flags.abilities[t.ability] = true;
           changed = true;
         }
@@ -246,4 +257,16 @@ test('Die Liga lässt sich nur der Reihe nach durchschreiten', () => {
     assert.ok(doors.length >= 1 && doors.every((d) => d.requires.defeated), `liga_${i}: Tür braucht den Sieg`);
   }
   assert.ok(MAPS.liga_5.npcs.some((n) => n.trainer === 'aeon'));
+});
+
+test('Hauptgeschichte: Alle Szenen laufen, alle Story-Kämpfe sind erreichbar, Vael ist besiegbar', () => {
+  const all = explore({ winFights: true });
+  for (const id of ['rhea_1', 'rhea_2', 'rhea_3', 'rhea_4', 'rhea_5', 'zk_brann', 'zk_corvin', 'zk_ilka', 'zk_selke', 'zk_joran', 'zk_tarek', 'vael']) {
+    assert.ok(all.flags.defeated[id], `${id} muss besiegbar sein`);
+  }
+  assert.ok(all.flags.set.ev_vael_aeternum, 'Die Szene in Aeternum muss laufen');
+  assert.ok(all.flags.set.vael_besiegt, 'Vael muss den Merker setzen');
+  assert.ok(all.flags.set.spiel_durchgespielt, 'Das Ende muss erreichbar sein');
+  const noVael = explore({ winFights: false });
+  assert.equal(noVael.reached.liga_1.size, 0, 'Ohne Kämpfe kommt niemand in die Liga');
 });

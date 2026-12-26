@@ -5,6 +5,8 @@
 //   { defeated: 'kira' }     Trainer besiegt
 //   { badge: 'Blatt-Siegel' } Orden vorhanden
 //   { flag: 'abkuerzung1' }  Merker gesetzt (z. B. von einer Einbahn-Tür)
+//   { starter: true }        Start-Monster ist schon gewählt
+//   { not: req }             das Gegenteil
 //   { all: [req, ...] }      alle müssen gelten
 // Ohne req (undefined) ist alles erlaubt.
 
@@ -14,6 +16,8 @@ export function meets(flags, req) {
   if (req.ability) return !!flags.abilities?.[req.ability];
   if (req.defeated) return !!flags.defeated?.[req.defeated];
   if (req.badge) return !!flags.badges?.includes(req.badge);
+  if (req.not) return !meets(flags, req.not);
+  if (req.starter) return !!flags.starter;
   if (req.flag) return !!flags.set?.[req.flag];
   return true;
 }

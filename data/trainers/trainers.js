@@ -7,6 +7,7 @@
 // badge:  nur Arenaleiter: Name des Ordens, den man bekommt (und gift = Geschenk)
 
 import { TRAINERS_SPAET } from './trainers-spaet.js';
+import { TRAINERS_STORY } from './trainers-story.js';
 
 const BASIS = {
   timo: {
@@ -266,6 +267,6 @@ const BASIS = {
 };
 
 /** Alle Trainer: Grundspiel und späte Gebiete. */
-export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET };
+export const TRAINERS = { ...BASIS, ...TRAINERS_SPAET, ...TRAINERS_STORY };
 
 export const BADGE_TOTAL = 10;   // so viele Arenen soll es am Ende geben

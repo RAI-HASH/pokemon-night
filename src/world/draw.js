@@ -626,6 +626,10 @@ export const LOOKS = {
   trainerGreen: { hair: '#7a4a22', skin: '#f6d2b0', top: '#5cc05a', bottom: '#2f6e3a', shoe: '#222233', bun: true },
   trainerRed: { hair: '#8a3a1a', skin: '#e8b890', top: '#d9603a', bottom: '#4a2a2a', shoe: '#222233', hat: '#f0a040' },
   leader: { hair: '#3fa04a', skin: '#f6d2b0', top: '#f4f0e0', bottom: '#2f7a42', shoe: '#44334f', glasses: true, bun: true },
+  zirkel: { hair: '#14141f', skin: '#d8b8a0', top: '#2a2050', bottom: '#14141f', shoe: '#0a0a12', hat: '#3a2a6a' },
+  schleier: { hair: '#c8c8e0', skin: '#dcc0a8', top: '#4a2a8a', bottom: '#1c1236', shoe: '#0a0a12', hat: '#6a3ad0', glasses: true },
+  magister: { hair: '#e8e8f4', skin: '#e0c8b4', top: '#0e0e26', bottom: '#0e0e26', shoe: '#050510', hat: '#7a4ae8', glasses: true },
+  rhea: { hair: '#e0a030', skin: '#f2c9a0', top: '#2fb5a8', bottom: '#3a3a5a', shoe: '#222233', hat: '#f4f4f4' },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
 };
 

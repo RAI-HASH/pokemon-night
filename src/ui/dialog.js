@@ -1,4 +1,4 @@
-import { panel, C, FONT, rr } from './theme.js';
+import { panel, C, FONT, pill } from './theme.js';
 
 // Textbox am unteren Bildrand. Der Text tippt sich Buchstabe für Buchstabe ein.
 // A (oder B): erst alles anzeigen, dann zur nächsten Seite / schließen.
@@ -16,7 +16,10 @@ export class Dialog {
 
   /** Öffnet die Textbox. onClose läuft, sobald die letzte Seite weggeklickt wurde. */
   open(text, onClose = null) {
-    this.pages = Array.isArray(text) ? text : [text];
+    // Schreibweise "Rhea|Hallo!": links über der Box erscheint ein Namensschild, der Text danach wird getippt
+    const raw = Array.isArray(text) ? text : [text];
+    this.speakers = raw.map((t) => /^([^|]{1,24})\|/.exec(t)?.[1] ?? null);
+    this.pages = raw.map((t, i) => (this.speakers[i] ? t.slice(this.speakers[i].length + 1) : t));
     this.page = 0;
     this.shown = 0;
     this.active = true;
@@ -59,6 +62,9 @@ export class Dialog {
 
     // Box (gleicher Pergament-Rahmen wie alle Menüs)
     panel(ctx, x, y, boxW, boxH, { r: Math.max(8, Math.round(T * 0.3)) });
+
+    const who = this.speakers?.[this.page];
+    if (who) pill(ctx, x + pad * 0.6, y - Math.round(fontSize * 0.95), who, { size: Math.round(fontSize * 0.85), bg: C.night2 });
 
     // Text, umbrochen auf die Boxbreite
     ctx.font = `bold ${fontSize}px ${FONT}`;

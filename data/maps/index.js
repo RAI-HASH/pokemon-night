@@ -37,6 +37,7 @@ import liga_3 from './liga_3.js';
 import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
+import { STORY_NPCS, STORY_EVENTS } from '../story/story.js';
 
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
@@ -44,6 +45,6 @@ export const MAPS = Object.fromEntries(
     route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, windkamm_ruine, aeternum, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN]
-    .map((m) => [m.id, m]),
+    .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
 );
-export const START_MAP = startdorf;
+export const START_MAP = MAPS.startdorf;

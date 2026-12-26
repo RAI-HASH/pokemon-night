@@ -46,7 +46,7 @@ export const kraftwerk = {
       x: 4, y: 3, dir: 'down', look: 'clerk',
       quest: {
         needs: 'dynamoteil', sets: 'kraftwerk_laeuft',
-        ask: ['Der Dynamo ist kaputt!', 'Ohne Ersatzteil kein Strom für Voltburg.', 'Im Bergwerk von Felsheim soll noch eins liegen.', 'Aber es ist dort stockdunkel! Nimm Licht mit.'],
+        ask: ['Der Dynamo ist kaputt!', 'Ein Kapuzenträger hat das Teil ausgebaut und ist nach Westen verschwunden.', 'Im Bergwerk von Felsheim soll er sich versteckt haben.', 'Aber es ist dort stockdunkel! Nimm Licht mit.'],
         done: ['Das Dynamo-Teil! Wunderbar!', 'Ich baue es gleich ein ...', 'Es läuft! Voltburg hat wieder Strom!', 'Die Arena und die Brücke sind wieder offen.'],
         after: ['Der Dynamo brummt wieder. Danke dir!', 'Geh ruhig zur Arena!'],
       },

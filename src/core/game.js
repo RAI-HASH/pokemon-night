@@ -57,7 +57,7 @@ export class Game {
 
   start() {
     const saved = loadGame();
-    const map = MAPS[saved?.player?.map] ?? startdorf;
+    const map = MAPS[saved?.player?.map] ?? MAPS.startdorf;
     const player = saved?.player ?? map.spawn;
 
     // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
@@ -81,7 +81,7 @@ export class Game {
     this.world = new World(map, player);
     this._hookWorld();
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
-    if (this.world.isBlocked(player.x, player.y)) { this.world = new World(startdorf, startdorf.spawn); this._hookWorld(); }
+    if (this.world.isBlocked(player.x, player.y)) { this.world = new World(MAPS.startdorf, startdorf.spawn); this._hookWorld(); }
 
     this.playtime = saved?.playtime ?? 0;
     this.dialog = new Dialog();
@@ -218,7 +218,8 @@ export class Game {
 
   _startTrainerBattle(id) {
     const t = TRAINERS[id];
-    const [first, ...queue] = t.team.map((m) => createMonster(m.species, m.level));
+    const list = (t.teamBy && t.teamBy[this.flags.starter]) || t.team;      // Rivale wählt je nach deinem Start-Monster
+    const [first, ...queue] = list.map((m) => createMonster(m.species, m.level));
     this.battle = new Battle({
       party: this.party,
       items: this.items,
@@ -236,6 +237,7 @@ export class Game {
     this._endBattle(result);
     if (result !== 'win') return;
     this.flags.defeated[id] = true;
+    for (const f of [t.sets ?? []].flat()) this.flags.set[f] = true;           // Story-Merker (z. B. 'vael_besiegt')
     const lines = [...(t.win ?? [])];
     if (t.badge && !this.flags.badges.includes(t.badge)) {
       this.flags.badges.push(t.badge);
@@ -251,6 +253,31 @@ export class Game {
     }
     if (lines.length) this.dialog.open(lines);
     this.save();
+  }
+
+  /**
+   * Story-Szenen: Betritt man das Gebiet (area) eines Ereignisses, spielt der Text einmal ab.
+   * Ereignis: { id, area: {x,y,w,h}, requires?, lines: [...], sets?: 'merker', battle?: 'trainerId' }
+   * Der Merker "ev_<id>" wird gesetzt, damit die Szene nur einmal läuft (und andere Figuren darauf reagieren können).
+   */
+  _checkEvents(x, y) {
+    for (const ev of this.world.map.events ?? []) {
+      const key = `ev_${ev.id}`;
+      if (this.flags.set[key]) continue;
+      const a = ev.area;
+      if (x < a.x || y < a.y || x >= a.x + a.w || y >= a.y + a.h) continue;
+      if (ev.battle && this.flags.defeated[ev.battle]) continue;
+      if (!meets(this.flags, ev.requires)) continue;
+      this.flags.set[key] = true;
+      for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
+      this.dialog.open(ev.lines, () => {
+        if (ev.battle && !this.flags.defeated[ev.battle]) this._startTrainerBattle(ev.battle);
+        else this.save();
+      });
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */
@@ -399,6 +426,7 @@ export class Game {
       this._warp(warp);
       return true;
     }
+    if (this._checkEvents(x, y)) return true;
     if (this._checkSight(x, y)) return true;
     const tile = this.world.tileAt(x, y);
     const table = this.world.map.encounters;
@@ -437,7 +465,7 @@ export class Game {
     if (result === 'lose') {
       healAll(this.party);
       const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };      // zuletzt besuchtes Pflegehaus
-      this.world.setMap(MAPS[r.map] ?? startdorf, r);
+      this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
       this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Pflegehaus gesund gepflegt.']);
     }
     this.save();
