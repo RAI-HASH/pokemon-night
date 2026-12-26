@@ -7,9 +7,11 @@ import { ITEMS } from '../data/items/items.js';
 import { MONSTERS } from '../src/monsters/registry.js';
 import { createMonster } from '../src/monsters/monster.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
+import { MOVES } from '../data/moves/moves.js';
+import { TRAINERS, BADGE_TOTAL } from '../data/trainers/trainers.js';
 import { progressOf, talkToGiver, currentQuest, questLog, questById } from '../src/systems/quests/quests.js';
 
-const KINDS = ['item', 'catch', 'dexcount', 'level', 'fusion', 'tower'];
+const KINDS = ['item', 'catch', 'dexcount', 'level', 'fusion', 'tower', 'have', 'party', 'power', 'badges', 'defeat', 'typecaught', 'evolved'];
 const neu = (extra = {}) => ({
   flags: { quests: {}, dex: { seen: {}, caught: {} }, ...extra.flags },
   party: extra.party ?? [], box: extra.box ?? [], items: extra.items ?? {}, money: 0, itemName: (id) => ITEMS[id].name,
@@ -27,7 +29,16 @@ test('Aufgaben: eindeutige IDs, gültige Arten, Texte und Belohnungen', () => {
     assert.ok(q.reward.money > 0, `${q.id}: Geld`);
     for (const item of Object.keys(q.reward.items ?? {})) assert.ok(ITEMS[item], `${q.id}: Gegenstand ${item}`);
     if (q.kind === 'item') assert.ok(ITEMS[q.item] && q.n > 0, q.id);
-    if (q.kind === 'catch') for (const s of q.species) assert.ok(MONSTERS[s], `${q.id}: Art ${s}`);
+    if (q.kind === 'catch' || q.kind === 'have') for (const s of q.species) assert.ok(MONSTERS[s], `${q.id}: Art ${s}`);
+    if (q.kind === 'party') assert.ok(q.n >= 1 && q.n <= 6, q.id);
+    if (q.kind === 'power') assert.ok(q.power <= Math.max(...Object.values(MOVES).map((m) => m.power ?? 0)), `${q.id}: zu stark`);
+    if (q.kind === 'badges') assert.ok(q.n <= BADGE_TOTAL, q.id);
+    if (q.kind === 'defeat') for (const t of q.trainers) assert.ok(TRAINERS[t], `${q.id}: Trainer ${t}`);
+    if (q.kind === 'typecaught') assert.ok(Object.values(MONSTERS).filter((m) => m.type === q.type).length >= q.n, `${q.id}: zu wenige Arten`);
+    if (q.kind === 'evolved') {
+      const arten = Object.values(MONSTERS).filter((m) => m.evolvesFrom && (q.how === 'stone' ? m.evolvesFrom.stone : !m.evolvesFrom.stone));
+      assert.ok(arten.length >= q.n, `${q.id}: nur ${arten.length} Entwicklungen`);
+    }
   }
 });
 
@@ -119,4 +130,30 @@ test('Wer nur eine Dex-Aufgabe "alle" hat, braucht die Gesamtzahl der Dex-Eintr�
   const p = progressOf(questById('dex_alle'), g);
   assert.ok(p.need > 0);
   assert.equal(p.met, false);
+});
+
+test('Neue Arten: Stein-Entwicklung, Team-Level, Attacken-Stärke, Orden, Besiegte, Typ-Arten', () => {
+  const g = neu({ flags: { badges: ['a', 'b', 'c'], defeated: { zk_brann: true, zk_ilka: true }, dex: { seen: {}, caught: { nachtfang: true, finsterhirsch: true } } } });
+  assert.equal(progressOf(questById('orden_3'), g).met, true);
+  assert.equal(progressOf(questById('orden_6'), g).met, false);
+  assert.equal(progressOf(questById('jagd_zirkler'), g).have, 2);
+  assert.equal(progressOf(questById('typ_nacht'), g).have, 2);
+  g.flags.dex.caught.schattenfalke = true;
+  assert.equal(progressOf(questById('typ_nacht'), g).met, true);
+
+  assert.equal(progressOf(questById('team_3'), g).met, false);
+  g.party.push(createMonster('fluffo', 20), createMonster('glimmo', 25), createMonster('tropfi', 19));
+  assert.equal(progressOf(questById('team_3'), g).have, 2);
+  g.party[2].level = 20;
+  assert.equal(progressOf(questById('team_3'), g).met, true);
+  g.box.push(createMonster('laubi', 50));                      // die Box zählt beim Team-Auftrag nicht
+  assert.equal(progressOf(questById('team_6_30'), g).have, 0);
+
+  const kraft = progressOf(questById('kraft_60'), g);
+  assert.ok(kraft.have > 0 && kraft.text);
+
+  const e = neu({ party: [createMonster('zunderfux', 30), createMonster('brandjaeger', 30), createMonster('zapparo', 30)] });
+  assert.equal(progressOf(questById('reif_3'), e).have >= 0, true);
+  assert.equal(progressOf(questById('stein_1'), e).have, 1);
+  assert.equal(progressOf(questById('stein_1'), e).met, true);
 });

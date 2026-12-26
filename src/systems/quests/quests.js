@@ -8,8 +8,17 @@
 //   level    { level }          ein Monster in Team oder Box hat dieses Level
 //   fusion                      ein Fusions-Monster in Team oder Box
 //   tower    { wins }           so viele Kampfturm-Serien gewonnen
+//   have     { species, all? }  eine (oder mit all: jede) dieser Arten ist gerade in Team oder Box
+//   party    { n, level }       mindestens n Monster im Team haben mindestens dieses Level
+//   power    { power }          ein Monster in Team oder Box kennt eine Attacke mit mindestens dieser Stärke
+//   badges   { n }              so viele Orden
+//   defeat   { trainers }       alle diese Trainer besiegt
+//   typecaught { type, n }      n verschiedene Arten dieses Typs gefangen (Monsterdex)
+//   evolved  { n, how }         n Monster in Team/Box sind entwickelt (how: 'stone' = per Stein, 'level' = per Level)
 
 import { dexCounts } from '../dex/dex.js';
+import { MONSTERS } from '../../monsters/registry.js';
+import { movesOf } from '../../monsters/monster.js';
 import { QUESTS, QUEST_GIVERS } from '../../../data/story/quests.js';
 
 export const questById = (id) => QUESTS.find((q) => q.id === id);
@@ -39,6 +48,29 @@ export function progressOf(q, { flags, party = [], box = [], items = {} }) {
     text = have ? 'vorhanden' : 'offen';
   } else if (q.kind === 'tower') {
     have = flags.tower?.wins ?? 0; need = q.wins;
+    text = `${Math.min(have, need)}/${need}`;
+  }
+  else if (q.kind === 'have') {
+    const owned = q.species.filter((id) => mons.some((m) => m.species === id && !m.custom));
+    have = q.all ? owned.length : Math.min(1, owned.length); need = q.all ? q.species.length : 1;
+    text = q.all ? `${have}/${need}` : have ? 'vorhanden' : 'offen';
+  } else if (q.kind === 'party') {
+    have = party.filter((m) => (m.level ?? 0) >= q.level).length; need = q.n;
+    text = `${Math.min(have, need)}/${need} ab Lv ${q.level}`;
+  } else if (q.kind === 'power') {
+    have = Math.max(0, ...mons.flatMap((m) => movesOf(m).map((mv) => mv.power ?? 0))); need = q.power;
+    text = `Stärke ${have}/${need}`;
+  } else if (q.kind === 'badges') {
+    have = flags.badges?.length ?? 0; need = q.n;
+    text = `${Math.min(have, need)}/${need}`;
+  } else if (q.kind === 'defeat') {
+    have = q.trainers.filter((id) => flags.defeated?.[id]).length; need = q.trainers.length;
+    text = `${have}/${need}`;
+  } else if (q.kind === 'typecaught') {
+    have = Object.keys(flags.dex?.caught ?? {}).filter((id) => MONSTERS[id]?.type === q.type).length; need = q.n;
+    text = `${Math.min(have, need)}/${need}`;
+  } else if (q.kind === 'evolved') {
+    have = mons.filter((m) => !m.custom && MONSTERS[m.species]?.evolvesFrom && (q.how === 'stone' ? MONSTERS[m.species].evolvesFrom.stone : !MONSTERS[m.species].evolvesFrom.stone)).length; need = q.n;
     text = `${Math.min(have, need)}/${need}`;
   }
   return { have, need, met: have >= need, text };
