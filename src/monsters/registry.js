@@ -21,6 +21,7 @@ import { PROPORTIONS } from '../../data/monsters/proportions.js';
 import { applyProportions } from './proportions.js';
 import { buildLines } from './generator/species.js';
 import { STATUS_LEARN } from '../../data/monsters/status-attacken.js';
+import { TEST_ENTWICKLUNG } from '../../data/monsters/test-entwicklung.js';
 
 const generated = buildLines(LINES);
 
@@ -36,7 +37,23 @@ function linkEvolutions(all) {
   return out;
 }
 
-export const MONSTERS = linkEvolutions(merged);
+/**
+ * Test-Schalter (data/monsters/test-entwicklung.js): Entwicklungs-Stufen vereinheitlichen. Die eigentliche Stufe
+ * bleibt als evolvesFrom.eigentlich erhalten. Steinentwicklungen (ohne level) bleiben, wie sie sind.
+ */
+export function stufenVereinheitlichen(all, { an, ersteStufe, zweiteStufe }) {
+  if (!an) return all;
+  const out = {};
+  for (const [id, sp] of Object.entries(all)) {
+    const ev = sp.evolvesFrom;
+    if (!ev || ev.level == null) { out[id] = sp; continue; }
+    const zweite = !!all[ev.id]?.evolvesFrom;           // Vorstufe ist selbst schon eine Entwicklung
+    out[id] = { ...sp, evolvesFrom: { ...ev, level: zweite ? zweiteStufe : ersteStufe, eigentlich: ev.level } };
+  }
+  return out;
+}
+
+export const MONSTERS = stufenVereinheitlichen(linkEvolutions(merged), TEST_ENTWICKLUNG);
 for (const [id, [lv, mv]] of Object.entries(STATUS_LEARN)) {            // Status-Attacke in die Lernliste einsortieren
   const sp = MONSTERS[id];
   if (sp) sp.learnset = [...sp.learnset, [lv, mv]].sort((a, b) => a[0] - b[0]);

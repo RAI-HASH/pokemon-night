@@ -52,8 +52,8 @@ test('Dickfell, Notkraft, Frostpanzer ändern den Schaden', () => {
 });
 
 test('Windlauf macht schneller, Lähmung halbiert weiterhin', () => {
-  const a = withAbility(createMonster('fluffo', 20), 'statik');
-  const b = withAbility(createMonster('fluffo', 20), 'windlauf');
+  const a = withAbility(createMonster('fluffo', 20, { anlagen: { hp: 8, atk: 8, def: 8, spd: 8 } }), 'statik');
+  const b = withAbility(createMonster('fluffo', 20, { anlagen: { hp: 8, atk: 8, def: 8, spd: 8 } }), 'windlauf');
   assert.ok(Math.abs(effSpeed(b) / effSpeed(a) - 1.15) < 1e-9);
   b.status = 'laehmung';
   assert.ok(Math.abs(effSpeed(b) / effSpeed(a) - 0.575) < 1e-9);

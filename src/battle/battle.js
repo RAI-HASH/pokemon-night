@@ -224,11 +224,12 @@ export class Battle {
     const p = this.active;
     const xp = Math.round(xpReward(this.enemy) * (this.trainer ? 1.5 : 1));
     let gained;
+    let vorher;
     const levelBefore = p.level;
     yield { text: `${this.trainer ? 'Gegnerisches' : 'Das wilde'} ${nameOf(this.enemy)} wurde besiegt!`, apply: () => clearStatus(this.enemy) };
-    yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { gained = gainXp(p, xp); } };
+    yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { vorher = statsOf(p); gained = gainXp(p, xp); } };
     if (gained.levelsGained) {
-      yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
+      yield { text: `${nameOf(p)} erreicht Level ${p.level}!`, statsUp: { vorher, nachher: statsOf(p) } };
       for (const id of newMovesBetween(p, levelBefore, p.level)) yield* this.learnMove(p, id);
       yield* this.maybeEvolve(p);
     }
@@ -238,9 +239,10 @@ export class Battle {
       if (q === p || !isAlive(q) || q.level >= MAX_LEVEL) continue;
       const before = q.level;
       let g;
-      yield { text: `${nameOf(q)} erhält ${half} Erfahrung!`, apply: () => { g = gainXp(q, half); } };
+      let vq;
+      yield { text: `${nameOf(q)} erhält ${half} Erfahrung!`, apply: () => { vq = statsOf(q); g = gainXp(q, half); } };
       if (!g.levelsGained) continue;
-      yield { text: `${nameOf(q)} erreicht Level ${q.level}!` };
+      yield { text: `${nameOf(q)} erreicht Level ${q.level}!`, statsUp: { vorher: vq, nachher: statsOf(q) } };
       for (const id of newMovesBetween(q, before, q.level)) yield* this.learnMove(q, id);
       yield* this.maybeEvolve(q);
     }
@@ -477,6 +479,8 @@ export class Battle {
       value.apply?.();
       if (value.text) {
         this.text = value.text;
+        this.statsUp = value.statsUp ?? null;      // Level-Aufstieg: Fenster mit dem Zuwachs (erst +Zahlen, dann neue Werte)
+        this.statsSeite = 0;
         this.shown = 0;
         this.phase = 'text';
         return;
@@ -505,6 +509,7 @@ export class Battle {
       const advance = input.consume('a') | input.consume('b');
       if (advance) {
         if (this.shown < this.text.length) this.shown = this.text.length;
+        else if (this.statsUp && this.statsSeite === 0) this.statsSeite = 1;
         else this._nextStep();
       }
       return;

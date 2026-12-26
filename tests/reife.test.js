@@ -22,9 +22,11 @@ test('Acht Level-Entwicklungen: Aussehen, Dex, gleicher Typ, deutlich stärker',
 });
 
 test('Jede entwickelt sich genau ab ihrem Level und nicht früher', () => {
-  for (const [id, sp] of Object.entries(ARTEN_REIFE)) {
+  for (const [id, roh] of Object.entries(ARTEN_REIFE)) {
+    const sp = MONSTERS[id];                                  // mit Test-Schalter: vereinheitlichte Stufe
     const m = createMonster(sp.evolvesFrom.id, sp.evolvesFrom.level - 1);
     assert.equal(evolutionFor(m), null, `${id}: zu früh`);
+    assert.ok(roh.evolvesFrom.level >= sp.evolvesFrom.level || !roh.evolvesFrom.level, `${id}`);
     m.level = sp.evolvesFrom.level;
     assert.equal(evolutionFor(m), id);
     evolve(m, id);

@@ -11,8 +11,24 @@ import { MOVES } from '../../data/moves/moves.js';
 
 export const MAX_LEVEL = 100;
 
-const calcStat = (base, level, isHp) =>
-  Math.floor((base * 2 * level) / 100) + (isHp ? level + 10 : 5);
+// Anlagen: Jedes Monster hat eigene, feste Zusatzwerte (0 bis ANLAGE_MAX) für KP, Angriff, Abwehr und Tempo.
+// Dadurch sind zwei Monster derselben Art auf demselben Level nicht gleich stark. Sie entstehen beim Erschaffen
+// zufällig und bleiben für immer (auch nach Entwicklung). Ohne Anlagen (sehr alter Spielstand) zählen sie als 0.
+export const ANLAGE_MAX = 15;
+export const STAT_KEYS = ['hp', 'atk', 'def', 'spd'];
+export const STAT_NAMES = { hp: 'KP', atk: 'Angriff', def: 'Abwehr', spd: 'Tempo' };
+
+const calcStat = (base, level, isHp, anlage = 0) =>
+  Math.floor(((base + anlage) * 2 * level) / 100) + (isHp ? level + 10 : 5);
+
+/** Würfelt neue Anlagen. */
+export const zufallsAnlagen = (rng = Math.random) => Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(rng() * (ANLAGE_MAX + 1))]));
+
+/** Ältere Monster ohne Anlagen bekommen welche (einmalig, danach im Spielstand). */
+export function ensureAnlagen(m, rng = Math.random) {
+  if (!m.anlagen) m.anlagen = zufallsAnlagen(rng);
+  return m;
+}
 
 /** Gesamte Erfahrung, die man für ein Level braucht. */
 export const xpForLevel = (level) => level ** 3;
@@ -29,7 +45,8 @@ export const lookOf = (m) => m.custom?.look ?? m.species;
 export function statsOf(m) {
   const b = speciesOf(m).base;
   const l = m.level;
-  return { hp: calcStat(b.hp, l, true), atk: calcStat(b.atk, l), def: calcStat(b.def, l), spd: calcStat(b.spd, l) };
+  const a = m.anlagen ?? {};
+  return { hp: calcStat(b.hp, l, true, a.hp), atk: calcStat(b.atk, l, false, a.atk), def: calcStat(b.def, l, false, a.def), spd: calcStat(b.spd, l, false, a.spd) };
 }
 
 export const maxHp = (m) => statsOf(m).hp;
@@ -63,8 +80,8 @@ export function newMovesBetween(m, from, to) {
 }
 export const isAlive = (m) => m.hp > 0;
 
-export function createMonster(species, level) {
-  const m = { species, level, xp: xpForLevel(level), hp: 0, moves: null, pp: [] };
+export function createMonster(species, level, { anlagen = zufallsAnlagen() } = {}) {
+  const m = { species, level, xp: xpForLevel(level), hp: 0, moves: null, pp: [], anlagen };
   ensureMoves(m);
   m.hp = maxHp(m);
   m.pp = movesOf(m).map((mv) => mv.pp);

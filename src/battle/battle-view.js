@@ -2,7 +2,7 @@
 // Die Spielregeln stehen in battle.js und battle-logic.js; hier wird nur gezeichnet.
 
 import { drawMonster } from '../monsters/sprite.js';
-import { nameOf, typeOf, maxHp, movesOf, xpProgress, lookOf } from '../monsters/monster.js';
+import { nameOf, typeOf, maxHp, movesOf, xpProgress, lookOf, STAT_KEYS, STAT_NAMES } from '../monsters/monster.js';
 import { STATUS } from '../../data/moves/status.js';
 import { TYPES } from '../../data/types/types.js';
 import { wrap } from '../ui/dialog.js';
@@ -278,6 +278,24 @@ function drawMoves(ctx, b, x, y, w, h, T) {
 
 // ---------- Alles zusammen ----------
 
+/** Level-Aufstieg: Fenster rechts über dem Text. Seite 0 = Zuwachs (+3), Seite 1 = neue Werte. */
+function drawStatsUp(ctx, b, W, unten, T) {
+  const { vorher, nachher } = b.statsUp;
+  const size = Math.round(T * 0.46);
+  const zeile = size * 1.5;
+  const w = Math.min(W - T * 0.6, T * 4.6);
+  const h = zeile * 4 + T * 0.6;
+  const x = W - w - T * 0.3;
+  const y = unten - h - T * 0.15;
+  panel(ctx, x, y, w, h, { r: Math.round(T * 0.25) });
+  STAT_KEYS.forEach((k, i) => {
+    const ty = y + T * 0.3 + i * zeile;
+    text(ctx, STAT_NAMES[k], x + T * 0.35, ty, { size, color: C.ink });
+    const wert = b.statsSeite === 0 ? `+${nachher[k] - vorher[k]}` : String(nachher[k]);
+    text(ctx, wert, x + w - T * 0.35, ty, { size, color: b.statsSeite === 0 && nachher[k] > vorher[k] ? C.red : C.ink, align: 'right' });
+  });
+}
+
 export function renderBattle(b, ctx, W, H, T) {
   const landscape = W > H;
   const panelH = Math.round(landscape ? T * 3.4 : T * 4.5);
@@ -333,6 +351,7 @@ export function renderBattle(b, ctx, W, H, T) {
   const phh = panelH - Math.round(T * 0.35);
   panel(ctx, px, py, pw, phh, { r: Math.round(T * 0.32) });
   if (b.phase === 'text') drawText(ctx, b, px, py, pw, phh, T);
+  if (b.phase === 'text' && b.statsUp && b.shown >= b.text.length) drawStatsUp(ctx, b, W, py, T);
   else if (b.phase === 'moves') drawMoves(ctx, b, px, py, pw, phh, T);
   else if (b.phase === 'forget') {
     const size = Math.round(T * 0.5);

@@ -8,7 +8,7 @@ import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import { DexView } from './dex-menu.js';
 import { isUsable, useItemOn } from '../systems/items/use-item.js';
 import { swapParty } from '../systems/team/team.js';
-import { drawMonsterReport } from './monster-report.js';
+import { drawMonsterReport, BERICHT_SEITEN } from './monster-report.js';
 import { nameOf } from '../monsters/monster.js';
 import { WorldMapView } from './world-map.js';
 
@@ -164,7 +164,7 @@ export class PauseMenu {
       if (this.view === 'teamact') this._renderTeamAct(ctx, W, H, T);
     } else if (this.view === 'report') {
       const party = this.getParty();
-      if (party[this.teamIndex]) drawMonsterReport(ctx, W, H, T, { mon: party[this.teamIndex], time: this.time });
+      if (party[this.teamIndex]) drawMonsterReport(ctx, W, H, T, { mon: party[this.teamIndex], time: this.time, seite: this.berichtSeite ?? 0 });
     } else if (this.view === 'target') {
       drawPartyList(ctx, W, H, T, {
         party: this.getParty(), index: this.targetIndex, title: `${ITEMS[this.bagItem].name} BENUTZEN`,
@@ -250,7 +250,8 @@ export class PauseMenu {
     } else if (this.view === 'report') {
       if (d === 'left') this.teamIndex = (this.teamIndex + n - 1) % n;     // mit links/rechts durchblättern
       if (d === 'right') this.teamIndex = (this.teamIndex + 1) % n;
-      if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'team';
+      if (input.consume('a') || d === 'up' || d === 'down') this.berichtSeite = ((this.berichtSeite ?? 0) + 1) % BERICHT_SEITEN.length;   // Werte ↔ Attacken
+      else if (input.consume('b') || input.consume('start')) { this.view = 'team'; this.berichtSeite = 0; }
     }
   }
 

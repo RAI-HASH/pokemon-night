@@ -25,7 +25,7 @@ import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js'
 import { talkToGiver, questLog } from '../systems/quests/quests.js';
 import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
 import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
-import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
+import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP, ensureAnlagen, maxHp } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
@@ -90,6 +90,7 @@ export class Game {
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
+    [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
 
     this.world = new World(map, player);
     this._hookWorld();
