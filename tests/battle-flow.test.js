@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Battle } from '../src/battle/battle.js';
-import { createMonster, maxHp, healAll, healBy } from '../src/monsters/monster.js';
+import { createMonster, maxHp, healAll, healBy, movesOf } from '../src/monsters/monster.js';
 
 function fakeInput() {
   const queue = new Set();
@@ -121,7 +121,7 @@ test('Attacken verbrauchen PP; bei 0 PP geht sie nicht mehr', () => {
 
 test('Sind alle PP leer, kämpft das Monster mit Notwehr', () => {
   const party = [createMonster('glimmo', 30)];
-  party[0].pp = [0, 0];
+  party[0].pp = party[0].pp.map(() => 0);
   const { battle, skipText, press } = setup({ party, enemy: createMonster('fluffo', 2) });
   press('a');                                   // Kampf -> geht direkt los
   assert.equal(battle.phase, 'text');
@@ -191,10 +191,11 @@ test('Sieg gibt Erfahrung und Münzen', () => {
 test('Volle Heilung stellt auch die PP wieder her', () => {
   const m = createMonster('glimmo', 10);
   m.hp = 1;
-  m.pp = [0, 0];
+  m.pp = m.pp.map(() => 0);
   healAll([m]);
   assert.equal(m.hp, maxHp(m));
-  assert.deepEqual(m.pp, [35, 25]);
+  assert.deepEqual(m.pp, movesOf(m).map((mv) => mv.pp));
+  assert.ok(m.pp.every((p) => p > 0));
 });
 
 test('healBy heilt nie über die maximalen KP', () => {

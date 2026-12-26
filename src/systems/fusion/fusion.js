@@ -11,7 +11,7 @@ import { LOOKS } from '../../../data/monsters/looks.js';
 import { MOVES } from '../../../data/moves/moves.js';
 import { mix, shiftHue } from '../../monsters/color.js';
 import {
-  speciesOf, fusionLevel, xpForLevel, maxHp, movesOf, lookOf,
+  speciesOf, fusionLevel, xpForLevel, maxHp, movesOf, lookOf, ensureMoves, MAX_MOVES,
 } from '../../monsters/monster.js';
 
 export const MAX_FUSION = 3;
@@ -100,9 +100,17 @@ function mixBase(a, b, level) {
   return out;
 }
 
+/** Die stärksten Attacken beider Eltern (höchstens 4). */
 function mixMoves(ma, mb) {
   const ids = [...new Set([...ma, ...mb])];
-  return ids.sort((x, y) => MOVES[y].power - MOVES[x].power).slice(0, 4);
+  return ids.sort((x, y) => MOVES[y].power - MOVES[x].power).slice(0, MAX_MOVES);
+}
+
+/** Lernliste des Kindes: alles, was ein Elternteil lernt (jeweils beim früheren Level). */
+function mixLearnsets(la = [], lb = []) {
+  const first = new Map();
+  for (const [lv, id] of [...la, ...lb]) first.set(id, Math.min(first.get(id) ?? 999, lv));
+  return [...first.entries()].map(([id, lv]) => [lv, id]).sort((x, y) => x[0] - y[0]);
 }
 
 // ---------- Fusion ----------
@@ -119,13 +127,14 @@ export function fuse(a, b) {
     name: fusedName(sa.name, sb.name),
     type: sa.type,
     base: mixBase(sa.base, sb.base, level),
-    moves: mixMoves(sa.moves, sb.moves),
+    learnset: mixLearnsets(sa.learnset, sb.learnset),
     xpYield: Math.round(((sa.xpYield + sb.xpYield) / 2) * (1 + 0.2 * level)),
     catchRate: Math.min(sa.catchRate, sb.catchRate),
     fusion: { level, parents: [sa.name, sb.name] },
     look: mixLooks(resolveLook(a), resolveLook(b), seed, level),
   };
-  const child = { species: 'fusion', custom, level: monsterLevel, xp: xpForLevel(monsterLevel), hp: 0, pp: [] };
+  const moves = mixMoves(ensureMoves(a).moves, ensureMoves(b).moves);
+  const child = { species: 'fusion', custom, level: monsterLevel, xp: xpForLevel(monsterLevel), hp: 0, moves, pp: [] };
   child.hp = maxHp(child);
   child.pp = movesOf(child).map((m) => m.pp);
   return child;

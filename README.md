@@ -26,7 +26,8 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 7. **Fusions-Altar** (tief in der Kristallhöhle, Tipp von der Oma im Wohnhaus): zwei Monster aus dem Team verschmelzen dauerhaft zu einem neuen Wesen. Fusions-Monster kann man erneut fusionieren, bei Stufe 3 ist Schluss (Endstufe).
 8. **Trainer:** Sie sehen dich, wenn du in ihre Blickrichtung läufst (oder sprich sie mit A an). Gegen Trainer kann man nicht fliehen und ihre Monster nicht fangen. Sieg bringt Münzen.
 9. **Kristallstadt** (Südausgang des Dorfs): zwei Trainer auf der Route, dann die erste **Arena** (violettes Dach). Arenaleiterin Kira gibt das Blatt-Siegel (Orden 1 von 10).
-10. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
+10. **Attacken lernen:** Jedes Monster hat bis zu 4 Attacken und lernt neue beim Level-Aufstieg. Sind schon 4 da, wählst du, welche vergessen wird (oder „Nicht lernen“). Manche Attacken können danebengehen.
+11. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 
 Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 

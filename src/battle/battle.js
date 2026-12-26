@@ -5,6 +5,7 @@
 // angezeigt wird, läuft sein "apply" (z. B. Schaden abziehen). Weil das Drehbuch Schritt für
 // Schritt abläuft, passt es sich von selbst an (z. B. wenn ein Monster mittendrin besiegt wird).
 // Ein Schritt { choose: 'party' } hält das Drehbuch an, bis du ein Monster gewählt hast.
+// Ein Schritt { choose: 'forget' } fragt, welche Attacke für eine neue vergessen wird.
 
 import { drawMonster } from '../monsters/sprite.js';
 import { wrap } from '../ui/dialog.js';
@@ -12,9 +13,9 @@ import { drawFrame, drawListBox } from '../ui/list-box.js';
 import { drawPartyList } from '../ui/party-list.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
-import { STRUGGLE } from '../../data/moves/moves.js';
+import { STRUGGLE, MOVES } from '../../data/moves/moves.js';
 import {
-  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf,
+  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES,
 } from '../monsters/monster.js';
 import {
   calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove,
@@ -53,11 +54,13 @@ export class Battle {
     this.fainted = false;
     this.time = 0;
 
-    this.phase = 'text';             // 'text' | 'menu' | 'moves' | 'bag' | 'party'
+    this.phase = 'text';             // 'text' | 'menu' | 'moves' | 'bag' | 'party' | 'forget'
     this.menuIndex = 0;
     this.moveIndex = 0;
     this.bagIndex = 0;
     this.partyIndex = 0;
+    this.forgetIndex = 0;
+    this.learning = null;            // Attacke, die gerade gelernt werden soll
     this.forced = false;             // Wechsel erzwungen (Monster besiegt): kein Abbrechen
     this.hint = '';
     this.hintTime = 0;
@@ -102,13 +105,18 @@ export class Battle {
 
     const who = side === 'enemy' ? (this.trainer ? `Gegnerisches ${nameOf(atk)}` : `Das wilde ${nameOf(atk)}`) : nameOf(atk);
     const r = calcDamage(atk, def, move);
+    const hit = (move.acc ?? 100) >= 100 || Math.random() * 100 < move.acc;
     yield {
       text: `${who} setzt ${move.name} ein!`,
       apply: () => {
         if (side === 'player' && index >= 0) atk.pp[index]--;
-        def.hp = Math.max(0, def.hp - r.damage);
+        if (hit) def.hp = Math.max(0, def.hp - r.damage);
       },
     };
+    if (!hit) {
+      yield { text: 'Die Attacke geht daneben!' };
+      return;
+    }
     if (r.crit) yield { text: 'Volltreffer!' };
     if (r.factor > 1) yield { text: 'Das war sehr effektiv!' };
     else if (r.factor < 1) yield { text: 'Das war nicht sehr effektiv ...' };
@@ -128,9 +136,13 @@ export class Battle {
     const p = this.active;
     const xp = Math.round(xpReward(this.enemy) * (this.trainer ? 1.5 : 1));
     let gained;
+    const levelBefore = p.level;
     yield { text: `${this.trainer ? 'Gegnerisches' : 'Das wilde'} ${nameOf(this.enemy)} wurde besiegt!` };
     yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { gained = gainXp(p, xp); } };
-    if (gained.levelsGained) yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
+    if (gained.levelsGained) {
+      yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
+      for (const id of newMovesBetween(p, levelBefore, p.level)) yield* this.learnMove(p, id);
+    }
 
     if (this.trainer?.queue.length) {                    // der Trainer hat noch mehr Monster
       const next = this.trainer.queue.shift();
@@ -148,6 +160,26 @@ export class Battle {
       yield { text: `Du findest ${coins} Münzen!`, apply: () => this.addMoney(coins) };
     }
     this.result = 'win';
+  }
+
+  /** Eine neue Attacke lernen. Sind schon 4 da, wählt man, welche vergessen wird (oder keine). */
+  *learnMove(p, id) {
+    const mv = MOVES[id];
+    if (p.moves.length < MAX_MOVES) {
+      yield { text: `${nameOf(p)} lernt ${mv.name}!`, apply: () => { p.moves.push(id); p.pp.push(mv.pp); } };
+      return;
+    }
+    yield { text: `${nameOf(p)} möchte ${mv.name} lernen, kann aber nur ${MAX_MOVES} Attacken behalten.` };
+    const slot = yield { choose: 'forget', moveId: id };
+    if (slot < 0) {
+      yield { text: `${nameOf(p)} hat ${mv.name} nicht gelernt.` };
+      return;
+    }
+    const old = MOVES[p.moves[slot]];
+    yield {
+      text: `${nameOf(p)} vergisst ${old.name} und lernt ${mv.name}!`,
+      apply: () => { p.moves[slot] = id; p.pp[slot] = mv.pp; },
+    };
   }
 
   *playerFainted() {
@@ -254,6 +286,12 @@ export class Battle {
         else this.phase = 'menu';
         return;
       }
+      if (value.choose === 'forget') {
+        this.phase = 'forget';
+        this.learning = value.moveId;
+        this.forgetIndex = 0;
+        return;
+      }
       if (value.choose === 'party') {
         this.phase = 'party';
         this.forced = true;
@@ -300,6 +338,15 @@ export class Battle {
     else if (this.phase === 'moves') this._updateMoves(d, input);
     else if (this.phase === 'bag') this._updateBag(d, input);
     else if (this.phase === 'party') this._updateParty(d, input);
+    else if (this.phase === 'forget') this._updateForget(d, input);
+  }
+
+  _updateForget(d, input) {
+    const n = MAX_MOVES + 1;                              // 4 Attacken + "Nicht lernen"
+    if (d === 'up') this.forgetIndex = (this.forgetIndex + n - 1) % n;
+    if (d === 'down') this.forgetIndex = (this.forgetIndex + 1) % n;
+    if (input.consume('b')) this._nextStep(-1);
+    else if (input.consume('a')) this._nextStep(this.forgetIndex >= MAX_MOVES ? -1 : this.forgetIndex);
   }
 
   _updateMenu(d, input) {
@@ -426,6 +473,7 @@ export class Battle {
     this._renderPanel(ctx, W, H, T, panelH);
 
     if (this.phase === 'bag') this._renderBag(ctx, W, H, T);
+    if (this.phase === 'forget') this._renderForget(ctx, W, H, T);
     if (this.phase === 'party') {
       drawPartyList(ctx, W, H, T, {
         party: this.party,
@@ -435,6 +483,21 @@ export class Battle {
         time: this.time,
       });
     }
+  }
+
+  _renderForget(ctx, W, H, T) {
+    const nw = MOVES[this.learning];
+    const rows = movesOf(this.active).map((mv, i) => ({
+      label: mv.name,
+      right: `${TYPES[mv.type].name} ${mv.power}`,
+    }));
+    rows.push({ label: 'Nicht lernen' });
+    drawListBox(ctx, W, H, T, {
+      title: `NEU: ${nw.name}`,
+      rows,
+      index: this.forgetIndex,
+      footer: `${TYPES[nw.type].name}, Stärke ${nw.power}.  A = ersetzen`,
+    });
   }
 
   _renderBag(ctx, W, H, T) {
@@ -480,6 +543,9 @@ export class Battle {
       }
     } else if (this.phase === 'moves') {
       this._renderMoves(ctx, x, y, w, pad, font);
+    } else if (this.phase === 'forget') {
+      const lines = wrap(ctx, `Welche Attacke soll ${nameOf(this.active)} vergessen?`, w - pad * 2);
+      lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + i * font * 1.4));
     } else {
       // Menü: links die Frage, rechts die vier Felder
       const textW = w * 0.4;

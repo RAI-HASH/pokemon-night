@@ -1,4 +1,5 @@
-// Ein Monster im Spiel ist ein kleines Objekt: { species, level, xp, hp, pp }.
+// Ein Monster im Spiel ist ein kleines Objekt: { species, level, xp, hp, moves, pp }.
+// moves = die aktiven Attacken (IDs, höchstens 4), pp = übrige Einsätze je Attacke.
 // Alles andere (Werte, Attacken, Name) wird aus den Daten in data/monsters/ berechnet.
 // So bleibt der Spielstand klein und Änderungen an den Daten wirken sofort.
 //
@@ -34,11 +35,37 @@ export function statsOf(m) {
 export const maxHp = (m) => statsOf(m).hp;
 export const nameOf = (m) => speciesOf(m).name;
 export const typeOf = (m) => speciesOf(m).type;
-export const movesOf = (m) => speciesOf(m).moves.map((id) => MOVES[id]);
+export const MAX_MOVES = 4;
+
+/** Welche Attacken kann ein Monster dieser Art auf dem Level? (die letzten 4 der Lernliste) */
+export function movesForLevel(learnset, level) {
+  const ids = [];
+  for (const [lv, id] of learnset) if (lv <= level && !ids.includes(id)) ids.push(id);
+  return ids.slice(-MAX_MOVES);
+}
+
+/** Ältere Spielstände haben noch keine eigene Attacken-Liste: hier wird sie nachgetragen. */
+export function ensureMoves(m) {
+  if (!Array.isArray(m.moves)) m.moves = movesForLevel(speciesOf(m).learnset ?? [], m.level);
+  return m;
+}
+
+export const movesOf = (m) => ensureMoves(m).moves.map((id) => MOVES[id]);
+
+/** Attacken, die beim Aufstieg von Level "from" auf "to" neu dazukommen (und noch nicht bekannt sind). */
+export function newMovesBetween(m, from, to) {
+  const known = ensureMoves(m).moves;
+  const out = [];
+  for (const [lv, id] of speciesOf(m).learnset ?? []) {
+    if (lv > from && lv <= to && !known.includes(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
 export const isAlive = (m) => m.hp > 0;
 
 export function createMonster(species, level) {
-  const m = { species, level, xp: xpForLevel(level), hp: 0, pp: [] };
+  const m = { species, level, xp: xpForLevel(level), hp: 0, moves: null, pp: [] };
+  ensureMoves(m);
   m.hp = maxHp(m);
   m.pp = movesOf(m).map((mv) => mv.pp);
   return m;
