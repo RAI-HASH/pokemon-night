@@ -22,6 +22,8 @@ import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
 import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
+import { PickMonster } from '../ui/pick-monster.js';
+import { categoryOfDay, dayNumber, runContest, prizeFor, ensureContest, playedToday } from '../systems/wettbewerb/wettbewerb.js';
 import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
 import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
@@ -101,6 +103,7 @@ export class Game {
     });
     this.evolution = new EvolutionScene();
     this.fusionMenu = new FusionMenu({ getParty: () => this.party });
+    this.pickMonster = new PickMonster({ getParty: () => this.party });
     this.boxMenu = new BoxMenu({ getParty: () => this.party, getBox: () => this.box });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
@@ -197,6 +200,7 @@ export class Game {
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
     if (entry.safari) this._safariTalk();
+    if (entry.contest) this._contestTalk();
     if (entry.secret) this.dialog.open(['Der Baum ist hohl!', 'Du schlüpfst durch einen Spalt ...'], () => this._warp(entry.secret));
     if (entry.heal) this.dialog.open(['Ein altes, aber treues Heilgerät.'], () => { healAll(this.party); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open('Deine Monster sind wieder fit!'); this.save(); });
     if (entry.give) this._giveStarter(entry.give);
@@ -226,6 +230,40 @@ export class Game {
       return;
     }
     this.dialog.open(q.ask);
+  }
+
+  // ---------------- Wettbewerb ----------------
+
+  _contestTalk() {
+    const now = Date.now();
+    const cat = categoryOfDay(dayNumber(now));
+    if (playedToday(this.flags, now)) {
+      this.dialog.open([`Du hast heute schon teilgenommen. Die Kategorie war: ${cat.name}.`, `Morgen gibt es eine neue Kategorie. Deine beste Platzierung: ${ensureContest(this.flags).best}.`]);
+      return;
+    }
+    if (!this.party.length) { this.dialog.open('Du brauchst ein Monster, um anzutreten.'); return; }
+    this.dialog.open([`Heute: ${cat.name}. ${cat.text}`, 'Wähle das Monster, das antreten soll!'],
+      () => this.pickMonster.open(`WETTBEWERB: ${cat.name.toUpperCase()}`, (mon) => this._contestRun(mon, cat)));
+  }
+
+  _contestRun(mon, cat) {
+    const c = ensureContest(this.flags);
+    const { field, rank } = runContest(mon, cat.id);
+    c.day = dayNumber(Date.now());
+    c.best = Math.min(c.best, rank);
+    if (rank === 1) c.wins++;
+    const prize = prizeFor(rank, mon.level);
+    const lines = [`Kategorie ${cat.name}: Die Wertung läuft ...`];
+    for (let i = 0; i < field.length; i += 2) lines.push(field.slice(i, i + 2).map((f, j) => `${i + j + 1}. ${f.you ? '★ ' : ''}${f.name} ${f.score}`).join('   '));
+    lines.push(rank === 1 ? 'Platz 1! Was für ein Auftritt!' : `Du wirst Platz ${rank}.`);
+    if (prize.money) { this.money += prize.money; lines.push(`Preisgeld: ${prize.money} ${MONEY_NAME}.`); }
+    if (prize.item) {
+      const [id, n] = prize.item;
+      this.items[id] = (this.items[id] ?? 0) + n;
+      lines.push(`Du bekommst ${n}× ${ITEMS[id].name}.`);
+    }
+    this.dialog.open(lines);
+    this.save();
   }
 
   // ---------------- Safari-Zone ----------------
@@ -704,6 +742,8 @@ export class Game {
       this.fusionMenu.update(dt, this.input);
     } else if (this.boxMenu.active) {
       this.boxMenu.update(dt, this.input);
+    } else if (this.pickMonster.active) {
+      this.pickMonster.update(dt, this.input);
     } else if (this.shop.active) {
       this.shop.update(this.input);
     } else if (this.pause.active) {
@@ -738,6 +778,7 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#2f7d32' });
     }
+    this.pickMonster.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
     this.fusionMenu.render(ctx, canvas.width, canvas.height, T);
