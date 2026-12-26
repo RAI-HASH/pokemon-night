@@ -22,6 +22,7 @@ export const ITEMS = {
   heilbeere: { name: 'Heilbeere', kind: 'heal', heal: 25, desc: 'Süß und saftig. Gibt 25 KP zurück.' },
   saftbeere: { name: 'Saftbeere', kind: 'heal', heal: 70, desc: 'Selten und kräftig. Gibt 70 KP zurück.' },
   klarbeere: { name: 'Klarbeere', kind: 'cure', cures: 'all', desc: 'Bitter. Heilt jeden Zustand.' },
+  safaristein: { name: 'Safari-Stein', kind: 'ball', catchBonus: 1.8, desc: 'Nur für die Safari-Zone. Fängt gut.' },
   goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
 };
 

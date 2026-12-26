@@ -8,6 +8,7 @@
 import { loadGame, saveGame, requestPersistentStorage } from './save.js';
 import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
+import { pill } from '../ui/theme.js';
 import { PauseMenu } from '../ui/pause.js';
 import { Shop } from '../ui/shop.js';
 import { FusionMenu } from '../ui/fusion-menu.js';
@@ -21,6 +22,7 @@ import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
 import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
+import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
 import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
@@ -139,7 +141,12 @@ export class Game {
     w.fx.abilities = this.flags.abilities;
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     const setMap2 = w.setMap;
-    w.setMap = (map, pos) => { setMap2(map, pos); this._refreshEnv(); };
+    w.setMap = (map, pos) => {
+      const from = w.map?.id;
+      setMap2(map, pos);
+      this._refreshEnv();
+      if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
+    };
     this._refreshEnv();
     w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); };
     w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
@@ -189,6 +196,7 @@ export class Game {
     }
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
+    if (entry.safari) this._safariTalk();
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
@@ -216,6 +224,35 @@ export class Game {
       return;
     }
     this.dialog.open(q.ask);
+  }
+
+  // ---------------- Safari-Zone ----------------
+
+  _safariTalk() {
+    if (this.flags.safari) {
+      this.dialog.open([`Deine Safari läuft noch: ${this.flags.safari.steps} Schritte übrig.`, 'Durch das Tor im Norden geht es in die Zone.']);
+      return;
+    }
+    if (this.money < SAFARI_FEE) {
+      this.dialog.open([`Eine Safari kostet ${SAFARI_FEE} ${MONEY_NAME}. Komm wieder, wenn du genug hast.`]);
+      return;
+    }
+    this.dialog.open([
+      `Eine Safari kostet ${SAFARI_FEE} ${MONEY_NAME}. Dafür gibt es ${SAFARI_BALLS} Safari-Steine und ${SAFARI_STEPS} Schritte Zeit.`,
+      'Abgemacht! Das Tor im Norden ist offen. Viel Glück!',
+    ], () => { if (startSafari(this)) this.save(); });
+  }
+
+  /** Ein Schritt in der Safari-Zone: Die Zeit läuft. */
+  _safariTick() {
+    if (this.world.map.id !== SAFARI_MAP) return false;
+    if (!this.flags.safari) {                                  // Spielstand liegt in der Zone, aber ohne Safari: zurück zum Tor
+      this._warp({ map: SAFARI_GATE, x: 4, y: 6, dir: 'up' });
+      return true;
+    }
+    if (safariStep(this.flags) > 0) return false;
+    this.dialog.open(['Piiiiep! Die Safari-Zeit ist abgelaufen.', 'Ein Ranger bringt dich zum Tor zurück.'], () => this._warp({ map: SAFARI_GATE, x: 4, y: 6, dir: 'up' }));
+    return true;
   }
 
   // ---------------- Kampfturm (Endgame) ----------------
@@ -529,6 +566,7 @@ export class Game {
   /** Nach jedem Schritt. true = ein Kampf beginnt, die Figur bleibt stehen. */
   _onStep(x, y) {
     if (this.safeSteps > 0) this.safeSteps--;
+    if (this._safariTick()) return true;
     const warp = this.world.map.warps?.[`${x},${y}`];
     if (warp) {
       if (!meets(this.flags, warp.requires)) {            // verschlossene Tür (z. B. Einbahn-Tür von der falschen Seite)
@@ -694,6 +732,9 @@ export class Game {
       ctx.fillStyle = '#ffe14a';
       ctx.fillText('Piep!', canvas.width / 2, T * 1.2);
       ctx.textAlign = 'left';
+    }
+    if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
+      pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#2f7d32' });
     }
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);

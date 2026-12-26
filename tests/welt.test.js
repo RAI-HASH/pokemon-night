@@ -80,6 +80,10 @@ function explore({ winFights, without = null }) {
         if (e.ability && e.ability !== without) flags.abilities[e.ability] = true;
         changed = true;
       }
+      for (const [key, e] of Object.entries(m.interact ?? {})) {   // Safari-Theke: Gebühr zahlen setzt den Merker für das Tor
+        const [x, y] = key.split(',').map(Number);
+        if (e.safari && near(x, y) && !flags.set.safari_pass) { flags.set.safari_pass = true; changed = true; }
+      }
       for (const n of m.npcs ?? []) {                              // Aufträge: Gegenstand abgeben, Merker setzen
         if (n.quest && have[n.quest.needs] && !flags.set[n.quest.sets] && near(n.x, n.y)) { flags.set[n.quest.sets] = true; changed = true; }
       }

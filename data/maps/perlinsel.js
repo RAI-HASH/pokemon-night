@@ -1,4 +1,4 @@
-// Perlinsel: Tropeninsel, nur per Fähre ab Salzbucht (Steg am Westufer). Pflegehaus, Laden, Normal-Arena.
+// Perlinsel: Tropeninsel, nur per Fähre ab Salzbucht (Steg am Westufer). Pflegehaus, Laden, Normal-Arena und das Safari-Tor (Tür 24,4).
 // Im Riff liegt eine Insel im Tiefwasser: Dort der Ruinenschlüssel I (nur mit der Taucherglocke) und ein Fusions-Altar.
 // Alle Zeilen sind 32 Zeichen lang.
 
@@ -12,9 +12,9 @@ export default {
   rows: [
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     '~##############################~',
-    '~--RRRR-BBBB--NNNNNN-----------~',
-    '~#-rMrr-bCbb--nnOnnn-GGGGGGGG#-~',
-    '~--HHDH-HHDH--HHHDHH-GGGGGGGG--~',
+    '~--RRRR-BBBB--NNNNNN--YYYY-----~',
+    '~#-rMrr-bCbb--nnOnnn-GyyyyGGG#-~',
+    '~--HHDH-HHDH--HHHDHH-GHHDHGGG--~',
     '~----,----,------,---GGGGGGGG--~',
     '~-#--,----,------,---GGGGGGGG--~',
     '~----,----,------,------------#~',
@@ -40,6 +40,7 @@ export default {
     '5,4': { map: 'pflegehaus_pi', x: 4, y: 6, dir: 'up' },
     '10,4': { map: 'laden_pi', x: 4, y: 6, dir: 'up' },
     '17,4': { map: 'arena_normal', x: 4, y: 7, dir: 'up' },
+    '24,4': { map: 'safaritor', x: 4, y: 6, dir: 'up' },
     '0,20': { map: 'salzbucht', x: 9, y: 15, dir: 'up' },
   },
 
