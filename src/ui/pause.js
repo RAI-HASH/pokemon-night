@@ -16,12 +16,14 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10 }) {
     this.onSave = onSave;
     this.getPlaytime = getPlaytime;
     this.getParty = getParty;
     this.getItems = getItems;
     this.getMoney = getMoney;
+    this.getBadges = getBadges;
+    this.badgeTotal = badgeTotal;
     this.active = false;
     this.view = 'menu';       // 'menu' | 'team' | 'bag'
     this.index = 0;
@@ -126,7 +128,7 @@ export class PauseMenu {
     const small = Math.round(T * 0.4);
     ctx.font = `bold ${small}px "Courier New", monospace`;
     ctx.fillStyle = '#55556e';
-    ctx.fillText(`Spielzeit ${formatTime(this.getPlaytime())}   ${this.getMoney()} ${MONEY_NAME}`, x + pad, y + boxH - pad * 1.6);
+    ctx.fillText(`Zeit ${formatTime(this.getPlaytime())}  ${this.getMoney()} ${MONEY_NAME}  Orden ${this.getBadges()}/${this.badgeTotal}`, x + pad, y + boxH - pad * 1.6);
     if (this.message) {
       ctx.fillStyle = '#2f7d32';
       ctx.fillText(this.message, x + pad, y + boxH - pad * 0.9);

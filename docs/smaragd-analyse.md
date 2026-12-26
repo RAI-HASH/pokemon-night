@@ -36,7 +36,7 @@ von oben links, kleine Details (Glanzpunkte, Zierlinien).
 | Karten mit Türen, Innenräume, Höhlen | ✅ Dorf, Pflegehaus, Laden, Wohnhaus, Wald, Höhle |
 | Zustände (Gift, Schlaf, Verbrennung ...) + Heilmittel („Hyperheiler“) | offen: der Heiler kommt dazu, sobald es Zustände gibt |
 | Attacken lernen nach Level, Entwicklung | offen (Entwicklung bei Level 85 ist geplant) |
-| Trainer, die einen herausfordern; Arenen mit Orden | offen (10 Arenaleiter geplant, siehe `game-design.md`) |
+| Trainer, die einen herausfordern; Arenen mit Orden | ✅ Sichtfeld, Trainer-Kämpfe, Arena 1 mit Orden. Offen: Arenen 2 bis 10 und die Liga |
 | Tag/Nacht, Wetter | offen (zum Namen „Night“ passt: Nacht-Monster) |
 | Versteckte Gegenstände, Bergbau, Tauchen, Fliegen | offen |
 

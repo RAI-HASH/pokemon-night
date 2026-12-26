@@ -27,7 +27,7 @@ export default {
     '#...........,..........#',
     '#...........,..........#',
     '#...........,..........#',
-    '########################',
+    '############,###########',
   ],
 
   // Türen und Ausgänge: Betritt man das Feld, geht es auf eine andere Karte.
@@ -36,12 +36,13 @@ export default {
     '16,4': { map: 'laden', x: 4, y: 6, dir: 'up' },
     '4,7': { map: 'wohnhaus', x: 3, y: 5, dir: 'up' },
     '23,9': { map: 'fluesterwald', x: 1, y: 8, dir: 'right' },
+    '12,19': { map: 'kristallstadt', x: 11, y: 14, dir: 'up' },
   },
 
   // Texte und Aktionen, wenn man mit A davor steht. Schlüssel: "x,y" des Feldes.
   interact: {
     '11,7': ['Willkommen in Startdorf!', 'Mit B kannst du rennen. Mit A sprichst du mit Dingen und Leuten.',
-      'Rotes Dach: Pflegehaus. Blaues Dach: Laden. Im Osten beginnt der Flüsterwald.'],
+      'Rotes Dach: Pflegehaus. Blaues Dach: Laden. Im Osten beginnt der Flüsterwald, im Süden liegt Kristallstadt mit der ersten Arena.'],
     '18,7': ['Wähle dein erstes Monster: links Feuer, in der Mitte Wasser, rechts Pflanze.', 'Überlege gut: Die Wahl ist endgültig!'],
     '19,7': { give: 'glimmo' },
     '20,7': { give: 'tropfi' },

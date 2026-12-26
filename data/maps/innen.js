@@ -57,6 +57,33 @@ export const laden = {
   },
 };
 
+export const arena = {
+  id: 'arena',
+  name: 'Arena',
+  indoor: true,
+  rows: [
+    'wwwwwwwwww',
+    'wwwwwwwwww',
+    'wp______pw',
+    'w________w',
+    'w________w',
+    'w________w',
+    'w________w',
+    'w________w',
+    'w___XX___w',
+    'wwwwwwwwww',
+  ],
+  warps: {
+    '4,8': { map: 'kristallstadt', x: 11, y: 5, dir: 'down' },
+    '5,8': { map: 'kristallstadt', x: 11, y: 5, dir: 'down' },
+  },
+  npcs: [
+    { x: 4, y: 2, dir: 'down', look: 'leader', trainer: 'kira', sight: 0 },
+    { x: 3, y: 5, dir: 'right', look: 'trainerRed', trainer: 'ben', sight: 3 },
+  ],
+  interact: {},
+};
+
 export const wohnhaus = {
   id: 'wohnhaus',
   name: 'Wohnhaus',

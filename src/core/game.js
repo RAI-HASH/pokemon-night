@@ -16,13 +16,16 @@ import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
+import { ITEMS } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
 import fluesterwald from '../../data/maps/fluesterwald.js';
 import kristallhoehle from '../../data/maps/kristallhoehle.js';
-import { pflegehaus, laden, wohnhaus } from '../../data/maps/innen.js';
+import kristallstadt from '../../data/maps/kristallstadt.js';
+import { pflegehaus, laden, wohnhaus, arena } from '../../data/maps/innen.js';
+import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 
 const MAPS = Object.fromEntries(
-  [startdorf, fluesterwald, kristallhoehle, pflegehaus, laden, wohnhaus].map((m) => [m.id, m]),
+  [startdorf, fluesterwald, kristallhoehle, kristallstadt, pflegehaus, laden, wohnhaus, arena].map((m) => [m.id, m]),
 );
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -69,6 +72,8 @@ export class Game {
     }
     this.money = saved?.money ?? 0;
     this.flags = saved?.flags ?? {};
+    this.flags.defeated ??= {};     // besiegte Trainer: { id: true }
+    this.flags.badges ??= [];       // Orden
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
 
     this.world = new World(map, player);
@@ -91,6 +96,8 @@ export class Game {
       getParty: () => this.party,
       getItems: () => this.items,
       getMoney: () => this.money,
+      getBadges: () => this.flags.badges.length,
+      badgeTotal: BADGE_TOTAL,
     });
 
     this._bindLifecycle();
@@ -125,6 +132,7 @@ export class Game {
       return;
     }
     if (entry.give) this._giveStarter(entry.give);
+    if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.nurse) this._talkToNurse();
     if (entry.fusion) this._useAltar();
     if (entry.shop) {
@@ -133,6 +141,74 @@ export class Game {
         this.save();
       }));
     }
+  }
+
+  // ---------------- Trainer ----------------
+
+  /** Trainer spricht dich an (A gedrückt oder dich gesehen). */
+  _talkTrainer(npc) {
+    const t = TRAINERS[npc.trainer];
+    if (this.flags.defeated[npc.trainer]) {
+      this.dialog.open(t.after);
+      return;
+    }
+    if (!this.party.some(isAlive)) {
+      this.dialog.open('Deine Monster sind erschöpft. Heile sie erst im Pflegehaus!');
+      return;
+    }
+    this.dialog.open(t.intro, () => this._startTrainerBattle(npc.trainer));
+  }
+
+  _startTrainerBattle(id) {
+    const t = TRAINERS[id];
+    const [first, ...queue] = t.team.map((m) => createMonster(m.species, m.level));
+    this.battle = new Battle({
+      party: this.party,
+      items: this.items,
+      enemy: first,
+      trainer: { name: t.name, queue, reward: t.reward },
+      addCaught: () => 'party',
+      addMoney: (n) => { this.money += n; },
+      onEnd: (result) => this._endTrainerBattle(id, result),
+    });
+  }
+
+  _endTrainerBattle(id, result) {
+    const t = TRAINERS[id];
+    this._endBattle(result);
+    if (result !== 'win') return;
+    this.flags.defeated[id] = true;
+    const lines = [...(t.win ?? [])];
+    if (t.badge && !this.flags.badges.includes(t.badge)) {
+      this.flags.badges.push(t.badge);
+      lines.push(`Du erhältst das ${t.badge}! (${this.flags.badges.length}/${BADGE_TOTAL} Orden)`);
+      for (const [item, n] of Object.entries(t.gift ?? {})) {
+        this.items[item] = (this.items[item] ?? 0) + n;
+        lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
+      }
+    }
+    if (lines.length) this.dialog.open(lines);
+    this.save();
+  }
+
+  /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */
+  _checkSight(x, y) {
+    const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    for (const npc of this.world.npcs) {
+      if (!npc.trainer || !npc.sight || this.flags.defeated[npc.trainer]) continue;
+      const [dx, dy] = vec[npc.dir];
+      for (let i = 1; i <= npc.sight; i++) {
+        const tx = npc.x + dx * i;
+        const ty = npc.y + dy * i;
+        if (this.world.tileAt(tx, ty)?.solid ?? true) break;       // Wand versperrt die Sicht
+        if (tx === x && ty === y) {
+          this.world.p.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[npc.dir];
+          this._talkTrainer(npc);
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // ---------------- Fusions-Altar ----------------
@@ -243,6 +319,7 @@ export class Game {
       this._warp(warp);
       return true;
     }
+    if (this._checkSight(x, y)) return true;
     const tile = this.world.tileAt(x, y);
     const table = this.world.map.encounters;
     if (!tile?.encounter || !table || this.safeSteps > 0) return false;

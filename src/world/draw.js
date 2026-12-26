@@ -11,6 +11,7 @@ const ROOFS = {
   Green: ['#8be86e', '#3fae4a', '#26762f', '#144a1e'],
   Blue: ['#7aa3f2', '#3d6fd0', '#27479a', '#182c64'],
   Yellow: ['#f6d870', '#e0b030', '#a8801c', '#6e5210'],
+  Purple: ['#c4a4f8', '#7a52c8', '#4e2f94', '#2e1a5e'],
 };
 
 export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
@@ -64,6 +65,12 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(9, 3, 1, 1, '#ffe14a');                                     // Stern
       r(10, 2, 1, 3, '#ffe14a');
       r(9, 3, 3, 1, '#ffe14a');
+    }
+    if (emblem === 'leaf') {                                        // Blatt-Zeichen (Arena)
+      r(3, -1, 10, 10, OUT);
+      r(4, 0, 8, 8, vdk);
+      r(7, 1, 2, 1, '#8be86e'); r(6, 2, 4, 1, '#8be86e'); r(5, 3, 6, 2, '#5cc05a');
+      r(6, 5, 4, 1, '#3fae4a'); r(7, 6, 2, 1, '#3fae4a'); r(7, 7, 1, 1, '#c8f6a0');
     }
     if (emblem === 'coin') {                                        // Münz-Zeichen (Laden)
       r(5, 1, 6, 7, '#f6d870');
@@ -224,6 +231,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'eaveBlue': roof('Blue', true); break;
     case 'eaveBlueCoin': roof('Blue', true, 'coin'); break;
     case 'roofYellow': roof('Yellow', false); break;
+    case 'roofPurple': roof('Purple', false); break;
+    case 'eavePurple': roof('Purple', true); break;
+    case 'eavePurpleBadge': roof('Purple', true, 'leaf'); break;
     case 'eaveYellow': roof('Yellow', true); break;
 
     case 'wall':
@@ -440,6 +450,10 @@ export const LOOKS = {
   player: { hair: '#3a2a1a', skin: '#f2c9a0', top: '#d94a4a', bottom: '#2b3a67', shoe: '#222233', hat: '#f4f4f4' },
   nurse: { hair: '#f08ab0', skin: '#f6d2b0', top: '#fdeef4', bottom: '#f6a8c4', shoe: '#c05878', hat: '#ffffff', bun: true },
   clerk: { hair: '#5a3a22', skin: '#e8b890', top: '#4a7ad8', bottom: '#2a3a66', shoe: '#222233', hat: '#2f55b0', apron: '#f4f4f4' },
+  trainerBlue: { hair: '#2a2a3a', skin: '#f2c9a0', top: '#4a7ad8', bottom: '#3a3a5a', shoe: '#222233', hat: '#e8e8f0' },
+  trainerGreen: { hair: '#7a4a22', skin: '#f6d2b0', top: '#5cc05a', bottom: '#2f6e3a', shoe: '#222233', bun: true },
+  trainerRed: { hair: '#8a3a1a', skin: '#e8b890', top: '#d9603a', bottom: '#4a2a2a', shoe: '#222233', hat: '#f0a040' },
+  leader: { hair: '#3fa04a', skin: '#f6d2b0', top: '#f4f0e0', bottom: '#2f7a42', shoe: '#44334f', glasses: true, bun: true },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
 };
 

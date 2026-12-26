@@ -8,6 +8,7 @@
 //   R / r / M   grünes Dach (Pflegehaus): oben / unten / unten mit Mond-Zeichen
 //   B / b / C   blaues Dach (Laden):     oben / unten / unten mit Münz-Zeichen
 //   Y / y       gelbes Dach (Wohnhaus):  oben / unten
+//   N / n / O   violettes Dach (Arena):  oben / unten / unten mit Blatt-Zeichen
 //   H  Wand mit Fenster      D  Tür (begehbar, führt in den Innenraum)
 // Innenräume
 //   _  Boden     w  Innenwand    K  Theke     Z  Heilgerät    Q  Computer
@@ -35,6 +36,9 @@ export const TILE_INFO = {
   C: { name: 'eaveBlueCoin', solid: true },
   Y: { name: 'roofYellow', solid: true },
   y: { name: 'eaveYellow', solid: true },
+  N: { name: 'roofPurple', solid: true },
+  n: { name: 'eavePurple', solid: true },
+  O: { name: 'eavePurpleBadge', solid: true },
   H: { name: 'wall', solid: true },
   D: { name: 'door', solid: false },
 

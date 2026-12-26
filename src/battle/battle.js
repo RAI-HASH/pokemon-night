@@ -28,15 +28,18 @@ export class Battle {
    * @param {object} o
    * @param {object[]} o.party   dein Team (wird direkt verändert: KP, PP, Erfahrung)
    * @param {Object<string,number>} o.items  deine Gegenstände { id: Anzahl }
-   * @param {object} o.enemy     das wilde Monster
+   * @param {object} o.enemy     das wilde Monster (bei Trainern: das erste Monster des Trainers)
+   * @param {{name:string, queue:object[], reward:number}} [o.trainer]  Trainer-Kampf: weitere Monster
+   *        (queue), Belohnung. Trainer-Monster kann man nicht fangen, und man kann nicht fliehen.
    * @param {(m:object)=>'party'|'box'} o.addCaught  nimmt ein gefangenes Monster auf
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, addCaught, addMoney, onEnd }) {
+  constructor({ party, items, enemy, trainer = null, addCaught, addMoney, onEnd }) {
     this.party = party;
     this.items = items;
     this.enemy = enemy;
+    this.trainer = trainer;
     this.addCaught = addCaught;
     this.addMoney = addMoney;
     this.onEnd = onEnd;
@@ -67,7 +70,12 @@ export class Battle {
   // ---------------- Drehbücher ----------------
 
   *intro() {
-    yield { text: `Ein wildes ${nameOf(this.enemy)} erscheint!` };
+    if (this.trainer) {
+      yield { text: `${this.trainer.name} möchte kämpfen!` };
+      yield { text: `${this.trainer.name} schickt ${nameOf(this.enemy)} los!` };
+    } else {
+      yield { text: `Ein wildes ${nameOf(this.enemy)} erscheint!` };
+    }
     yield { text: `Los, ${nameOf(this.active)}!` };
   }
 
@@ -92,7 +100,7 @@ export class Battle {
     const def = side === 'player' ? this.enemy : this.active;
     if (!isAlive(atk)) return;
 
-    const who = side === 'enemy' ? `Das wilde ${nameOf(atk)}` : nameOf(atk);
+    const who = side === 'enemy' ? (this.trainer ? `Gegnerisches ${nameOf(atk)}` : `Das wilde ${nameOf(atk)}`) : nameOf(atk);
     const r = calcDamage(atk, def, move);
     yield {
       text: `${who} setzt ${move.name} ein!`,
@@ -118,13 +126,27 @@ export class Battle {
   *enemyFainted() {
     this.fainted = true;
     const p = this.active;
-    const xp = xpReward(this.enemy);
-    const coins = moneyReward(this.enemy);
+    const xp = Math.round(xpReward(this.enemy) * (this.trainer ? 1.5 : 1));
     let gained;
-    yield { text: `Das wilde ${nameOf(this.enemy)} wurde besiegt!` };
+    yield { text: `${this.trainer ? 'Gegnerisches' : 'Das wilde'} ${nameOf(this.enemy)} wurde besiegt!` };
     yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { gained = gainXp(p, xp); } };
     if (gained.levelsGained) yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
-    yield { text: `Du findest ${coins} Münzen!`, apply: () => this.addMoney(coins) };
+
+    if (this.trainer?.queue.length) {                    // der Trainer hat noch mehr Monster
+      const next = this.trainer.queue.shift();
+      yield {
+        text: `${this.trainer.name} schickt ${nameOf(next)} los!`,
+        apply: () => { this.enemy = next; this.barE = next.hp; },
+      };
+      return;
+    }
+    if (this.trainer) {
+      yield { text: `Du hast ${this.trainer.name} besiegt!` };
+      yield { text: `Du erhältst ${this.trainer.reward} Münzen!`, apply: () => this.addMoney(this.trainer.reward) };
+    } else {
+      const coins = moneyReward(this.enemy);
+      yield { text: `Du findest ${coins} Münzen!`, apply: () => this.addMoney(coins) };
+    }
     this.result = 'win';
   }
 
@@ -155,6 +177,10 @@ export class Battle {
   *useItem(id) {
     const item = ITEMS[id];
     if (item.kind === 'ball') {
+      if (this.trainer) {                                // kostet keinen Zug
+        yield { text: 'Das Monster eines Trainers kann man nicht fangen!' };
+        return;
+      }
       yield* this.catching(id);
       return;
     }
@@ -192,6 +218,10 @@ export class Battle {
   }
 
   *fleeing() {
+    if (this.trainer) {                                  // kostet keinen Zug
+      yield { text: 'Du kannst nicht vor einem Trainer fliehen!' };
+      return;
+    }
     if (fleeSucceeds(this.active, this.enemy)) {
       yield { text: 'Du bist geflohen!' };
       this.result = 'flee';

@@ -24,7 +24,9 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 5. **Pflegehaus (grünes Dach):** Sprich mit der Schwester an der Theke. Die Bälle kommen ins Gerät, es piept dreimal, nach etwa 3 Sekunden sind KP **und** alle Attacken (PP) voll.
 6. **Laden (blaues Dach):** Tränke und Fangsteine kaufen. Mit links/rechts stellst du die Menge ein.
 7. **Fusions-Altar** (tief in der Kristallhöhle, Tipp von der Oma im Wohnhaus): zwei Monster aus dem Team verschmelzen dauerhaft zu einem neuen Wesen. Fusions-Monster kann man erneut fusionieren, bei Stufe 3 ist Schluss (Endstufe).
-8. START-Menü: Team, Beutel, Speichern.
+8. **Trainer:** Sie sehen dich, wenn du in ihre Blickrichtung läufst (oder sprich sie mit A an). Gegen Trainer kann man nicht fliehen und ihre Monster nicht fangen. Sieg bringt Münzen.
+9. **Kristallstadt** (Südausgang des Dorfs): zwei Trainer auf der Route, dann die erste **Arena** (violettes Dach). Arenaleiterin Kira gibt das Blatt-Siegel (Orden 1 von 10).
+10. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 
 Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 
