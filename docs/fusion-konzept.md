@@ -1,4 +1,8 @@
-# Fusion: Konzept (noch nicht eingebaut)
+# Fusion: Konzept und Stand
+
+**Eingebaut:** Altar in der Kristallhöhle, Menü, 3 Stufen, einzigartiges Aussehen, Tests in `tests/fusion.test.js`.
+Code: `src/systems/fusion/fusion.js` (Logik), `src/ui/fusion-menu.js` (Menü). Fusions-Monster tragen ihre Art-Daten selbst im Spielstand (`custom`).
+Annahmen, die ich getroffen habe (gern ändern): Altar in der Höhle, Eltern verschwinden für immer, jeder Typ mit jedem, Typ vom ersten gewählten Monster.
 
 Dein Wunsch, hier festgehalten, damit er nicht verloren geht:
 

@@ -21,9 +21,10 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 2. Im hohen Gras, im Flüsterwald und in der Kristallhöhle tauchen wilde Monster auf.
 3. Im Kampf: **Kampf** (Attacke wählen, jede hat PP), **Beutel** (Tränke, Fangsteine), **Team** (Monster wechseln, kostet einen Zug) oder **Flucht**. Wird dein Monster besiegt, wählst du ein neues.
 4. Siegen gibt Erfahrung, Level-Aufstiege und Münzen. Verlierst du, wirst du im Pflegehaus gesund gepflegt.
-5. **Pflegehaus (rotes Dach):** Sprich mit der Schwester an der Theke. Die Bälle kommen ins Gerät, es piept dreimal, nach etwa 3 Sekunden sind KP **und** alle Attacken (PP) voll.
+5. **Pflegehaus (grünes Dach):** Sprich mit der Schwester an der Theke. Die Bälle kommen ins Gerät, es piept dreimal, nach etwa 3 Sekunden sind KP **und** alle Attacken (PP) voll.
 6. **Laden (blaues Dach):** Tränke und Fangsteine kaufen. Mit links/rechts stellst du die Menge ein.
-7. START-Menü: Team, Beutel, Speichern.
+7. **Fusions-Altar** (tief in der Kristallhöhle, Tipp von der Oma im Wohnhaus): zwei Monster aus dem Team verschmelzen dauerhaft zu einem neuen Wesen. Fusions-Monster kann man erneut fusionieren, bei Stufe 3 ist Schluss (Endstufe).
+8. START-Menü: Team, Beutel, Speichern.
 
 Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 

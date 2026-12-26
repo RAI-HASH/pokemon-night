@@ -158,7 +158,8 @@ export class World {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const info = TILE_INFO[this.rows[ty][tx]];
-        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, this.fx);
+        const nb = (dx, dy) => TILE_INFO[this.rows[ty + dy]?.[tx + dx]]?.name ?? null;   // Nachbarfeld (für Kanten)
+        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, this.fx, nb);
       }
     }
 

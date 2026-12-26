@@ -8,12 +8,12 @@ const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
 
 // Dachfarben: [hell, mittel, dunkel, ganz dunkel]
 const ROOFS = {
-  Red: ['#ec6b58', '#c8453a', '#8f2f28', '#5e1f1c'],
+  Green: ['#8be86e', '#3fae4a', '#26762f', '#144a1e'],
   Blue: ['#7aa3f2', '#3d6fd0', '#27479a', '#182c64'],
   Yellow: ['#f6d870', '#e0b030', '#a8801c', '#6e5210'],
 };
 
-export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
+export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
   const u = T / 16;
   const r = (x, y, w, h, color) => {
     ctx.fillStyle = color;
@@ -54,6 +54,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');                          // Schatten auf der Wand
       r(0, 12, 16, 1, OUT);
     }
+    outline((n) => !isRoof(n));                                      // Umriss rund ums Dach
     if (emblem === 'moon') {                                        // Mond-Zeichen (Pflegehaus)
       r(3, -1, 10, 10, OUT);                                        // dunkles Schild
       r(4, 0, 8, 8, vdk);
@@ -82,6 +83,34 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
     r(bx + 1, by + 2, 1, 1, '#f4f4f4');
   };
 
+  // ---- Nachbar-Logik: Kanten, Schatten, Umrisse ----
+  const isRoof = (n) => !!n && (n.startsWith('roof') || n.startsWith('eave'));
+  const isWall = (n) => n === 'wall' || n === 'door';
+  const isBuilding = (n) => isRoof(n) || isWall(n);
+  const LAND = ['grass', 'flower', 'tallgrass', 'forestFloor', 'tree', 'sand', 'pine', 'sign', 'pedestal'];
+  const isLand = (n) => LAND.includes(n);
+  const SIDES = [['t', 0, -1], ['b', 0, 1], ['l', -1, 0], ['r', 1, 0]];
+  const edges = (test, size, color, hi) => {
+    for (const [s, dx, dy] of SIDES) {
+      if (!test(nb(dx, dy))) continue;
+      const rect = { t: [0, 0, 16, size], b: [0, 16 - size, 16, size], l: [0, 0, size, 16], r: [16 - size, 0, size, 16] }[s];
+      r(...rect, color);
+      if (hi) {
+        const line = { t: [0, size, 16, 1], b: [0, 15 - size, 16, 1], l: [size, 0, 1, 16], r: [15 - size, 0, 1, 16] }[s];
+        r(...line, hi);
+      }
+    }
+  };
+  const outline = (test) => {                                     // dunkler Umriss, wo ein Gebäude aufhört
+    for (const [s, dx, dy] of SIDES) {
+      if (!test(nb(dx, dy))) continue;
+      r(...{ t: [0, 0, 16, 1], b: [0, 15, 16, 1], l: [0, 0, 1, 16], r: [15, 0, 1, 16] }[s], OUT);
+    }
+  };
+  const groundShadow = () => {                                    // Schatten unter Häusern
+    if (isWall(nb(0, -1))) r(0, 0, 16, 3, 'rgba(20,20,50,0.18)');
+  };
+
   const floorTile = () => {
     const light = (tx + ty) % 2 === 0;
     r(0, 0, 16, 16, light ? '#ece2cc' : '#ddd0b6');
@@ -93,6 +122,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
     // ---------- draußen ----------
     case 'grass':
       grass();
+      groundShadow();
       break;
 
     case 'path':
@@ -101,6 +131,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, '#c8ac74');
       r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, '#c8ac74');
       if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, '#a88c58');
+      edges(isLand, 2, '#c4a870', '#e8d4a2');                       // Wegrand zum Gras hin
+      groundShadow();
       break;
 
     case 'sand':
@@ -133,6 +165,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       r(2 + wave * 4, 11, 5, 1, '#5a97e0');
       r(10 - wave * 3, 13, 4, 1, '#7fb4ee');
       if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, '#ffffff');   // Glitzern
+      edges((n) => !!n && n !== 'water', 2, '#e4f6ff', '#8ec8f5');      // Uferschaum
       break;
     }
 
@@ -155,6 +188,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
         r(gx + 2 - sway, gy, 1, 6, '#2f7a2c');
         r(gx + 1, gy - 1, 1, 1, '#c8f6a0');
       }
+      edges((n) => n !== 'tallgrass', 1, '#1f5a22');
       break;
     }
 
@@ -183,9 +217,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
     }
 
     // ---------- Häuser ----------
-    case 'roofRed': roof('Red', false); break;
-    case 'eaveRed': roof('Red', true); break;
-    case 'eaveRedMoon': roof('Red', true, 'moon'); break;
+    case 'roofGreen': roof('Green', false); break;
+    case 'eaveGreen': roof('Green', true); break;
+    case 'eaveGreenMoon': roof('Green', true, 'moon'); break;
     case 'roofBlue': roof('Blue', false); break;
     case 'eaveBlue': roof('Blue', true); break;
     case 'eaveBlueCoin': roof('Blue', true, 'coin'); break;
@@ -202,6 +236,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       r(4, 5, 8, 2, '#c4e4fa');
       r(7, 5, 2, 6, '#f2e8cc');
       r(4, 8, 8, 1, '#f2e8cc');
+      outline((n) => !isBuilding(n));
       break;
 
     case 'door':
@@ -215,6 +250,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       r(4, 10, 3, 5, '#6e4622'); r(9, 10, 3, 5, '#6e4622');
       r(10, 9, 2, 2, '#ffe14a');
       r(0, 15, 16, 1, '#8a7a58');
+      outline((n) => !isBuilding(n));
       break;
 
     // ---------- Innenräume ----------

@@ -14,7 +14,7 @@ liegt öffentlich im Netz, deshalb kopieren wir davon nichts 1:1. Das passt auch
 | Team-Menü | Aktives Monster groß links, die anderen als Balken rechts; Name, Level, KP-Balken, KP-Zahl; Text unten | `src/ui/party-list.js` (Zeilenliste mit Bild, Typ, Balken) |
 | PC-Box | Raster mit 30 Plätzen, Monster-Info daneben | **noch offen** (Computer im Pflegehaus steht schon) |
 | Kampf | Spieler von hinten unten links, Gegner oben rechts auf grüner Plattform, Info-Kästen mit Name/Level/KP, Menü „Was soll … tun?“ mit 4 Feldern | umgesetzt: Plattformen, Info-Kästen, 2×2-Menü (Kampf / Beutel / Team / Flucht) |
-| Pflegezentrum | Rotes Dach, Schwester hinter der Theke, Heilgerät, Computer, gekachelter Boden | umgesetzt: Pflegehaus mit rotem Dach, Mond-Zeichen, Schwester, Heilgerät |
+| Pflegezentrum | Rotes Dach, Schwester hinter der Theke, Heilgerät, Computer, gekachelter Boden | umgesetzt: Pflegehaus mit grünem Dach (eigene Farbe, nicht rot), Mond-Zeichen, Schwester, Heilgerät |
 | Laden | Blaues Dach, Verkäufer hinter der Theke, Regale | umgesetzt: Laden mit blauem Dach, Münz-Zeichen, Kaufmenü |
 | Welt | Echte Häuser mit Dach, Tür, Fenster; Bäume, hohes Gras, Wege, Wasser mit Ufer, Strand, Höhlen | umgesetzt: neue Texturen für Gras, Weg, Sand, Wasser, Wald, Kiefern, Fels, Höhlenboden, Kristalle |
 
@@ -55,3 +55,10 @@ von oben links, kleine Details (Glanzpunkte, Zierlinien).
 
 Die Spielregeln (Schadensformel, Fangchance usw.) sind allgemeine Mechaniken. Wir nutzen vereinfachte,
 selbst geschriebene Varianten (siehe `src/battle/battle-logic.js`).
+
+## 5. Stil-Regel (von dir festgelegt)
+
+Der **Stil** von Smaragd (Aufbau von Häusern, Land, Wasser, Figuren, Monster-Look) darf sehr ähnlich sein, aber
+jedes Design ist **eigen**: andere Formen, Farben und Namen. Beispiel: Das Pflegehaus hat ein **grünes** Dach
+(statt rot), der Laden ein blaues. Umgesetzt: Umrisse an Gebäuden, Schatten unter Häusern, Uferschaum am Wasser,
+Wegränder, Raster-Schattierung (Dithering) bei den Monstern.

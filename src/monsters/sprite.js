@@ -59,6 +59,7 @@ class Grid {
   /** Füllt eine Form mit Schattierung; ring = dunkler Umriss an den Rändern. */
   paint(shape, color, { ring = true, shade = true } = {}) {
     const t = tones(color);
+    const ringColor = mix(color, '#0c0c18', 0.82);               // Umriss: fast schwarz, leicht in der Teil-Farbe getönt
     const minX = Math.max(0, Math.floor(shape.cx - shape.rx - 1));
     const maxX = Math.min(N - 1, Math.ceil(shape.cx + shape.rx + 1));
     const minY = Math.max(0, Math.floor(shape.cy - shape.ry - 1));
@@ -69,7 +70,7 @@ class Grid {
         const edge = ring && !(shape.inside(x - 0.5, y + 0.5) && shape.inside(x + 1.5, y + 0.5)
           && shape.inside(x + 0.5, y - 0.5) && shape.inside(x + 0.5, y + 1.5));
         if (edge) {
-          this.set(x, y, OUT);
+          this.set(x, y, ringColor);
           continue;
         }
         if (!shade) {
@@ -80,8 +81,9 @@ class Grid {
         const ny = (y + 0.5 - shape.cy) / shape.ry;
         const light = -nx * 0.45 - ny * 0.65;                 // Licht von oben links
         let c = t.base;
-        if (light > 0.3) c = t.light;
-        else if (light < -0.28) c = t.dark;
+        const dither = (x + y) % 2 === 0;                      // Schachbrett-Raster an den Übergängen (GBA-Look)
+        if (light > 0.3 || (light > 0.2 && dither)) c = t.light;
+        else if (light < -0.28 || (light < -0.18 && dither)) c = t.dark;
         if (light > 0.78 && shape.rx > 3) c = '#ffffff';       // kleiner Glanzpunkt
         this.set(x, y, c);
       }

@@ -5,7 +5,7 @@
 //   .  Gras            ,  Weg             #  Baum (Rand)       ~  Wasser        -  Sand
 //   f  Blumen          G  hohes Gras      S  Schild            P  Podest (Start-Monster)
 // Häuser (4 Felder breit: oberste Dachreihe, untere Dachreihe, Wand mit Tür)
-//   R / r / M   rotes Dach (Pflegehaus): oben / unten / unten mit Mond-Zeichen
+//   R / r / M   grünes Dach (Pflegehaus): oben / unten / unten mit Mond-Zeichen
 //   B / b / C   blaues Dach (Laden):     oben / unten / unten mit Münz-Zeichen
 //   Y / y       gelbes Dach (Wohnhaus):  oben / unten
 //   H  Wand mit Fenster      D  Tür (begehbar, führt in den Innenraum)
@@ -27,9 +27,9 @@ export const TILE_INFO = {
   S: { name: 'sign', solid: true },
   P: { name: 'pedestal', solid: true },
 
-  R: { name: 'roofRed', solid: true },
-  r: { name: 'eaveRed', solid: true },
-  M: { name: 'eaveRedMoon', solid: true },
+  R: { name: 'roofGreen', solid: true },
+  r: { name: 'eaveGreen', solid: true },
+  M: { name: 'eaveGreenMoon', solid: true },
   B: { name: 'roofBlue', solid: true },
   b: { name: 'eaveBlue', solid: true },
   C: { name: 'eaveBlueCoin', solid: true },
