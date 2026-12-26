@@ -610,6 +610,16 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(5, 5, 6, 11, '#181424');
       break;
 
+    case 'berrybush': {                                              // Beerenbusch: mit Beeren (bereit) oder nur Laub
+      grass();
+      r(2, 5, 12, 10, OUT); r(3, 4, 10, 10, '#2f8a3a'); r(4, 3, 8, 3, '#3fa84a'); r(3, 11, 10, 3, '#1f6a2c');
+      r(5, 6, 2, 1, '#6bd070'); r(9, 8, 2, 1, '#6bd070');
+      if (fx.berryReady?.(tx, ty)) {
+        const col = ['#e0394a', '#4a6ae8', '#f0a030'][(tx * 3 + ty) % 3];
+        for (const [bx, by] of [[5, 7], [9, 6], [7, 10], [11, 10], [4, 11]]) { r(bx, by, 2, 2, '#1d2033'); r(bx, by, 1.5, 1.5, col); r(bx, by, 1, 1, '#ffffff'); }
+      }
+      break;
+    }
     // ---------- Arena-Dreher ----------
     case 'hedge':
       floorTile();

@@ -4,13 +4,13 @@
 const cache = new Map();
 
 /** Welche Bühne zu welcher Karte gehört. */
-export function sceneFor(mapId) {
+export function sceneFor(mapId, phase = 'tag') {
   if (mapId === 'fluesterwald') return 'wald';
   if (mapId === 'kristallhoehle') return 'hoehle';
   if (mapId.startsWith('arena')) return 'arena';
   if (mapId === 'bergwerk') return 'hoehle';
   if (mapId === 'kristallstadt' || mapId === 'voltburg' || mapId === 'felsheim' || mapId === 'windkamm' || mapId === 'route4') return 'abend';
-  return 'wiese';
+  return phase === 'abend' || phase === 'nacht' ? 'abend' : 'wiese';      // Wiesen sehen abends und nachts wie der Abend aus
 }
 
 /** Plätze der beiden Monster: Mitte der Standflächen und Größe der Bilder. */

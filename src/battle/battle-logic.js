@@ -4,20 +4,21 @@
 import { EFFECT } from '../../data/types/types.js';
 import { statsOf, typeOf, movesOf, maxHp, speciesOf } from '../monsters/monster.js';
 import { TYPE_STATUS, IMMUNE } from '../../data/moves/status.js';
+import { weatherFactor } from '../systems/zeit/zeit.js';
 
 export function typeFactor(moveType, defenderType) {
   return EFFECT[moveType]?.[defenderType] ?? 1;
 }
 
 /** Schaden einer Attacke. Gibt { damage, factor, crit } zurück. */
-export function calcDamage(attacker, defender, move, rng = Math.random) {
+export function calcDamage(attacker, defender, move, rng = Math.random, weather = 'klar') {
   const atk = statsOf(attacker).atk * (attacker.status === 'brand' ? 0.5 : 1);   // Verbrennung schwächt Angriffe
   const def = statsOf(defender).def;
   const base = Math.floor(Math.floor(((2 * attacker.level) / 5 + 2) * move.power * atk / def) / 50) + 2;
   const factor = typeFactor(move.type, typeOf(defender));
   const crit = rng() < 1 / 16;
   const roll = 0.85 + rng() * 0.15;                      // kleine Zufallsschwankung
-  const damage = Math.max(1, Math.floor(base * factor * roll * (crit ? 1.5 : 1)));
+  const damage = Math.max(1, Math.floor(base * factor * roll * (crit ? 1.5 : 1) * weatherFactor(weather, move.type)));
   return { damage, factor, crit };
 }
 
@@ -49,7 +50,8 @@ export function pickEnemyMove(enemy, rng = Math.random) {
 }
 
 /** Wählt aus einer Begegnungs-Tabelle { species, min, max, weight } ein wildes Monster. */
-export function pickEncounter(table, rng = Math.random) {
+export function pickEncounter(table, rng = Math.random, phase = 'tag') {
+  table = table.filter((e) => !e.when || [e.when].flat().includes(phase));     // when: 'nacht' = nur zu dieser Tageszeit
   const total = table.reduce((sum, e) => sum + e.weight, 0);
   let roll = rng() * total;
   const entry = table.find((e) => (roll -= e.weight) < 0) ?? table[table.length - 1];

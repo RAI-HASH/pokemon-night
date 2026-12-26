@@ -21,6 +21,7 @@
 //   W  Wasserweg (Floß)  L  Lava (Aschenschuhe)
 // Sonstiges
 //   T  Fundstück am Boden (Ball): verschwindet nach dem Aufheben
+//   2  Beerenbusch (A pflückt Beeren; src/systems/beeren/beeren.js)
 // Arena: 1 Hecke, 3 Sperre, 4 Eis, 5 6 7 8 Wind (hoch, runter, links, rechts), 9 Flammen/Steinschlag, 0 Spiegel, $ Vorhang
 
 export const TILE_INFO = {
@@ -93,5 +94,6 @@ export const TILE_INFO = {
   8: { name: 'windRight', solid: false, push: 'right' },
   9: { name: 'jet', solid: false, hazard: true },              // Flammenstoß / Steinschlag im Takt: wer drauftritt, wird zurückgeworfen
   0: { name: 'mirror', solid: false },                         // Spukspiegel (Tür innerhalb der Karte)
-  $: { name: 'curtain', solid: true },                         // Perlenvorhang
+  $: { name: 'curtain', solid: true },
+  2: { name: 'berrybush', solid: true, berry: true },           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
 };

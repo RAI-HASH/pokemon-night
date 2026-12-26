@@ -19,6 +19,8 @@ import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
+import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
+import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
@@ -77,6 +79,7 @@ export class Game {
     this.flags.abilities ??= {};    // Fähigkeiten: { sichel: true, ... } (data/world/abilities.js)
     this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
     this.flags.visited ??= {};      // besuchte Städte (Karten mit "fly"): { voltburg: true }
+    this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
@@ -133,8 +136,32 @@ export class Game {
     w.check = (req) => meets(this.flags, req);
     w.taken = this.flags.taken;
     w.fx.abilities = this.flags.abilities;
+    w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
+    const setMap2 = w.setMap;
+    w.setMap = (map, pos) => { setMap2(map, pos); this._refreshEnv(); };
+    this._refreshEnv();
     w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); };
     w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
+  }
+
+  /** Tageszeit und Wetter jetzt. Zum Testen am Laptop überschreibbar: window.__game.zeit = { phase: 'nacht', weather: 'regen' }. */
+  env() {
+    const now = Date.now();
+    return {
+      phase: this.zeit?.phase ?? phaseOf(new Date(now).getHours()),
+      weather: this.zeit?.weather ?? weatherFor(this.world.map, now),
+    };
+  }
+
+  _refreshEnv() {
+    this.world.env = this.env();
+  }
+
+  /** Für den Kampf: im Freien gelten Tageszeit und Wetter, drinnen nicht. */
+  _battleEnv() {
+    const outdoor = isOutdoor(this.world.map);
+    const e = this.env();
+    return { weather: outdoor ? e.weather : 'klar', scene: sceneFor(this.world.map.id, outdoor ? e.phase : 'tag') };
   }
 
   /** Spielstand speichern. */
@@ -159,6 +186,7 @@ export class Game {
       this.dialog.open(entry);
       return;
     }
+    if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
@@ -186,6 +214,21 @@ export class Game {
       return;
     }
     this.dialog.open(q.ask);
+  }
+
+  /** Beerenbusch: pflücken, wenn Beeren dran sind. */
+  _pickBerryAt(x, y) {
+    const id = this.world.map.id;
+    const got = pickBerry(this.flags, id, x, y, Date.now());
+    if (!got) {
+      const m = minutesLeft(this.flags, id, x, y, Date.now());
+      this.dialog.open(`Der Busch trägt gerade keine Beeren. Komm in etwa ${m} Minute${m === 1 ? '' : 'n'} wieder.`);
+      return;
+    }
+    this.items[got.id] = (this.items[got.id] ?? 0) + got.n;
+    this.dialog.open(`Du pflückst ${got.n}× ${ITEMS[got.id].name}!`);
+    jingle();
+    this.save();
   }
 
   /** Fundstück am Boden aufheben: landet im Beutel und verschwindet von der Karte. */
@@ -231,7 +274,7 @@ export class Game {
       items: this.items,
       enemy: first,
       onSeen: (m) => markSeen(this.flags, m),
-      scene: sceneFor(this.world.map.id),
+      ...this._battleEnv(),
       trainer: { name: t.name, queue, reward: t.reward },
       addCaught: () => 'party',
       addMoney: (n) => { this.money += n; },
@@ -448,7 +491,7 @@ export class Game {
     if (!tile?.encounter || !table || this.safeSteps > 0) return false;
     if (!this.party.some(isAlive) || Math.random() >= ENCOUNTER_CHANCE) return false;
 
-    const { species, level } = pickEncounter(table);
+    const { species, level } = pickEncounter(table, Math.random, this.env().phase);
     this.startBattle(createMonster(species, level));
     return true;
   }
@@ -459,7 +502,7 @@ export class Game {
       items: this.items,
       enemy,
       onSeen: (m) => markSeen(this.flags, m),
-      scene: sceneFor(this.world.map.id),
+      ...this._battleEnv(),
       addCaught: (m) => this._addCaught(m),
       addMoney: (n) => { this.money += n; },
       onEnd: (result) => this._endBattle(result),
@@ -538,6 +581,8 @@ export class Game {
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
 
     this.beepAge += dt;
+    this.envTimer = (this.envTimer ?? 0) + dt;
+    if (this.envTimer >= 1) { this.envTimer = 0; this._refreshEnv(); }       // Uhr und Wetter einmal pro Sekunde ansehen
     if (this.battle) {
       this.battle.update(dt, this.input);
     } else if (this.fade) {

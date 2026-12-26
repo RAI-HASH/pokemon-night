@@ -19,6 +19,9 @@ export const ITEMS = {
   lockerpuder: { name: 'Lockerpuder', kind: 'cure', cures: ['laehmung'], price: 150, desc: 'Löst eine Lähmung.' },
   weckglocke: { name: 'Weckglocke', kind: 'cure', cures: ['schlaf'], price: 150, desc: 'Weckt ein schlafendes Monster.' },
   hyperheiler: { name: 'Hyperheiler', kind: 'cure', cures: 'all', price: 350, desc: 'Heilt jeden Zustand.' },
+  heilbeere: { name: 'Heilbeere', kind: 'heal', heal: 25, desc: 'Süß und saftig. Gibt 25 KP zurück.' },
+  saftbeere: { name: 'Saftbeere', kind: 'heal', heal: 70, desc: 'Selten und kräftig. Gibt 70 KP zurück.' },
+  klarbeere: { name: 'Klarbeere', kind: 'cure', cures: 'all', desc: 'Bitter. Heilt jeden Zustand.' },
   goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
 };
 

@@ -22,6 +22,7 @@ import {
   effSpeed, rollStatus, applyStatus, clearStatus, statusDamage, actCheck,
 } from './battle-logic.js';
 import { STATUS } from '../../data/moves/status.js';
+import { WEATHER_TEXT } from '../systems/zeit/zeit.js';
 
 const CHARS_PER_SECOND = 45;
 const MENU = ['Kampf', 'Beutel', 'Team', 'Flucht'];     // 2 x 2 Felder
@@ -38,7 +39,8 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, rng = () => Math.random() }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, weather = 'klar', rng = () => Math.random() }) {
+    this.weather = weather;          // Wetter im Freien: 'klar' | 'regen' | 'nebel' | 'schnee' (verstärkt/schwächt Attacken-Typen)
     this.onSeen = onSeen;            // Monsterdex: jedes Monster, das du siehst, wird eingetragen
     this.rng = rng;                  // Zufall (in Tests fest einstellbar)
     this.party = party;
@@ -86,6 +88,7 @@ export class Battle {
     } else {
       yield { text: `Ein wildes ${nameOf(this.enemy)} erscheint!` };
     }
+    if (WEATHER_TEXT[this.weather]) yield { text: WEATHER_TEXT[this.weather] };
     yield { text: `Los, ${nameOf(this.active)}!` };
   }
 
@@ -140,7 +143,7 @@ export class Battle {
     if (act === 'wakes') yield { text: `${who} ist aufgewacht!` };
     if (act === 'paralyzed') { yield { text: `${who} ist gelähmt und kann sich nicht bewegen!` }; return; }
 
-    const r = calcDamage(atk, def, move, this.rng);
+    const r = calcDamage(atk, def, move, this.rng, this.weather);
     const hit = (move.acc ?? 100) >= 100 || this.rng() * 100 < move.acc;
     yield {
       text: `${who} setzt ${move.name} ein!`,

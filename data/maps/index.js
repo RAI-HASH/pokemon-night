@@ -39,6 +39,7 @@ import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
 import { STORY_NPCS, STORY_EVENTS } from '../story/story.js';
 import { ARENEN } from './arenen.js';
+import { withUmwelt } from './umwelt.js';
 
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
@@ -49,6 +50,9 @@ export const MAPS = Object.fromEntries(
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
 );
+// Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
+for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
+
 // Türen der Städte führen zum Eingang der neuen Arenen (jede Arena legt ihren Eingang selbst fest)
 for (const m of Object.values(MAPS)) {
   for (const [key, w] of Object.entries(m.warps ?? {})) {

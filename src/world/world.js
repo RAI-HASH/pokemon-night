@@ -6,6 +6,8 @@
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { drawTile, drawPlayer, drawPerson, drawPlate } from './draw.js';
 import { jetActive, forcedDir } from './movement.js';
+import { drawAtmosphere } from './atmosphere.js';
+import { isOutdoor } from '../systems/zeit/zeit.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
@@ -17,6 +19,7 @@ const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
 export class World {
   constructor(map, player) {
     this.time = 0;
+    this.env = null;              // Tageszeit und Wetter (setzt das Spiel): { phase, weather }
     this.fx = {};                 // Effekte, die das Spiel setzt (z. B. Heilgerät: { heal: { balls, glow } })
     this._loadMap(map);
     this.onInteract = () => {};   // wird vom Spiel gesetzt: A vor einem Feld mit Eintrag in map.interact
@@ -111,6 +114,10 @@ export class World {
       const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];
       if (entry) {
         this.onInteract(entry);
+        return;
+      }
+      if (this.tileAt(p.x + dx, p.y + dy)?.berry) {                      // Beerenbusch
+        this.onInteract({ berry: { x: p.x + dx, y: p.y + dy } });
         return;
       }
     }
@@ -242,6 +249,8 @@ export class World {
     const people = this.visibleNpcs().map((n) => ({ y: n.y, draw: () => drawPerson(ctx, n.x * T - camX, n.y * T - camY, T, n.dir, n.look) }));
     people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+
+    if (this.env && isOutdoor(this.map)) drawAtmosphere(ctx, W, H, T, this.time, this.env);   // Tageszeit und Wetter
 
     // Höhle: dunkel, nur um die Figur ist es hell
     if (this.map.cave) {
