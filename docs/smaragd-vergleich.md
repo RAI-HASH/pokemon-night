@@ -47,15 +47,15 @@ und bleiben so.
 | 6 | Zustände + Heilmittel + Status-Attacken | ✅ |
 | 7 | Monsterdex-Bildschirm | ✅ mit Fähigkeit und Entwicklungs-Verwandten |
 | 8 | Beeren, Geheimbasis, Fundstücke | ✅ Büsche mit Nachwachsen, 27 versteckte Gegenstände mit Glitzern, Geheimbasis im Flüsterwald |
-| 9 | Kampfturm, Safari-Zone, Wettbewerb (Endgame) | ✅ Serie aus 5 Kämpfen; Safari auf Perlinsel (300 Schritte, Stein/Köder/Wurf, seltene Monster); Tageswettbewerb in Kristallstadt (5 Kategorien) |
+| 9 | Kampfturm, Safari-Zone (Endgame) | ✅ Serie aus 5 Kämpfen; Safari auf Perlinsel (300 Schritte, Stein/Köder/Wurf, seltene Monster) |
 | 10 | Tag/Nacht | ✅ nach der Uhr des Geräts, mit Nacht-Monstern |
 | 11 | Fähigkeiten der Monster | ✅ 10 Stück, nach Typ |
 
-Noch offen: Entwicklungen für die übrigen Einzel-Monster (jede braucht eine neue Zeichnung im Spielstil), Wettbewerbe mit Vorführ-Szene statt reiner Wertung, Tests auf dem echten iPhone, Balance-Feinschliff.
+Noch offen: Entwicklungen für die übrigen Einzel-Monster (jede braucht eine neue Zeichnung im Spielstil), Tests auf dem echten iPhone, Balance-Feinschliff.
 
 ## 4. Reihenfolge (erledigt)
 
-Rivale und Schurken-Team, Arena-Dreh, Zustände, Monsterdex und Entwicklungen, Wetter, Beeren, Tag/Nacht, Fähigkeiten, Kampfturm, Safari-Zone, Geheimbasis, Wettbewerb, Stein-Entwicklungen: alles in dieser Reihenfolge gebaut.
+Rivale und Schurken-Team, Arena-Dreh, Zustände, Monsterdex und Entwicklungen, Wetter, Beeren, Tag/Nacht, Fähigkeiten, Kampfturm, Safari-Zone, Geheimbasis, Stein-Entwicklungen: alles in dieser Reihenfolge gebaut.
 
 Was nicht passiert: die Originalkarten nachzeichnen oder Original-Namen und -Monster nutzen. Das wäre eine
 Rechtsverletzung, und es passt auch nicht zu eurem Ziel „eigene Monster, eigene Story, für Erwachsene“.

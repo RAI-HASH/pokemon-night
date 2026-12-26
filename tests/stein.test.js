@@ -67,9 +67,9 @@ test('Entwicklung mit Stein: neue Art, KP bleiben im Verhältnis, freie Plätze 
   assert.ok(Array.isArray(learned));
 });
 
-test('Steinhändler: verkauft alle sechs Steine, steht in der Wettbewerbshalle', () => {
+test('Steinhändler: verkauft alle sechs Steine, steht in Kristallstadt', () => {
   assert.deepEqual([...SHOPS.steine.stock].sort(), ['blattstein', 'blitzstein', 'erdstein', 'flutstein', 'mondstein', 'windstein']);
   for (const id of SHOPS.steine.stock) assert.ok(ITEMS[id].price > 0);
-  const halle = MAPS.wettbewerbshalle;
+  const halle = MAPS.steinhaendler;
   assert.ok(Object.values(halle.interact).some((v) => v.shop === 'steine'));
 });

@@ -35,7 +35,7 @@ export default {
   warps: {
     '4,4': { map: 'pflegehaus_ks', x: 4, y: 6, dir: 'up' },
     '14,4': { map: 'arena', x: 4, y: 7, dir: 'up' },
-    '19,4': { map: 'wettbewerbshalle', x: 4, y: 6, dir: 'up' },
+    '19,4': { map: 'steinhaendler', x: 4, y: 6, dir: 'up' },
     '24,4': { map: 'laden_ks', x: 4, y: 6, dir: 'up' },
     '14,19': { map: 'startdorf', x: 12, y: 18, dir: 'up' },
     '0,11': { map: 'route2', x: 26, y: 7, dir: 'left' },
