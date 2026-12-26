@@ -39,3 +39,30 @@ test('Orte mit Dorfleben haben wirklich Einwohner', () => {
     assert.ok(MAPS[id].npcs.filter((n) => n.wander).length >= 4, `${id} ist zu leer`);
   }
 });
+
+test('Laufende Einwohner bleiben auf begehbaren Feldern, nah an ihrem Platz und stehen nie aufeinander', async () => {
+  const { World } = await import('../src/world/world.js');
+  let seed = 12345;
+  const echt = Math.random;
+  Math.random = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  try {
+    for (const id of ['startdorf', 'sonnental', 'aeternum', 'voltburg', 'birkenau']) {
+      const m = MAPS[id];
+      const w = new World(m, { x: m.rows[0].length - 3, y: 2, dir: 'down' });
+      w.can = () => false;
+      for (let t = 0; t < 60 * 20; t++) {                       // 20 Minuten in 1/3-Sekunden-Schritten
+        w._updateNpcs(1 / 3);
+        const orte = new Set();
+        for (const n of w.npcs.filter((x) => x.wander)) {
+          const k = `${n.x},${n.y}`;
+          assert.ok(!orte.has(k), `${id}: zwei Einwohner auf ${k}`);
+          orte.add(k);
+          const tile = TILE_INFO[m.rows[n.y][n.x]];
+          assert.ok(tile && !tile.solid && !tile.requires, `${id}: Einwohner auf ${m.rows[n.y][n.x]} bei ${k}`);
+          assert.ok(Math.abs(n.x - n.hx) + Math.abs(n.y - n.hy) <= n.wander, `${id}: Einwohner zu weit weg`);
+          assert.ok(!m.warps?.[k], `${id}: Einwohner auf einer Tür ${k}`);
+        }
+      }
+    }
+  } finally { Math.random = echt; }
+});
