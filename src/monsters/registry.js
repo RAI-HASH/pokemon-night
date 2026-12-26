@@ -30,5 +30,6 @@ export const MONSTERS = linkEvolutions(merged);
 const slim = (looks) => Object.fromEntries(Object.entries(looks).map(([id, look]) =>
   [id, PROPORTIONS[id] === false ? look : applyProportions(look, PROPORTIONS[id])]));
 
-export const LOOKS = { ...slim({ ...HAND_LOOKS, ...LOOKS_NATUR }), ...LOOKS_KREATUR, ...generated.looks };
+const soft = (looks) => Object.fromEntries(Object.entries(looks).map(([id, l]) => [id, { ...l, soft: true }]));
+export const LOOKS = { ...soft(slim({ ...HAND_LOOKS })), ...slim({ ...LOOKS_NATUR }), ...soft(LOOKS_KREATUR), ...generated.looks };
 export const SPECS = generated.specs;       // Beschreibungen der erzeugten Monster (für Tests und Galerien)

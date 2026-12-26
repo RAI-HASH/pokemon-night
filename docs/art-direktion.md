@@ -22,7 +22,17 @@ Das Spiel ist **für Erwachsene**. Die Monster sollen gefährlich, stark oder be
   - Gestein: Klippkrab → Felsenscherer → Granitkoloss (Brecher-Krabbe, unsymmetrisch: Granitfaust und Kristallkeule)
   - Geist: Laternix → Irrlichtwächter → Seelenhirte (Kapuzenwächter mit Hakenstab, Geweih und Seelenlichter)
 - Fusionen übernehmen Leuchtfarbe, Randlicht und Kontrast, so entstehen neue Kreaturen aus den Teilen.
-- Die ersten Stufen und die übrigen zwölf Natur-Monster sind noch im weichen Stil. Sie werden nach und nach im Erwachsenen-Stil neu gezeichnet.
+- Die zwölf Natur-Monster sind im Konzeptbild-Stil neu gezeichnet (siehe unten).
+
+## Konzeptbild-Stil (Runde 2)
+
+Maßstab sind die acht Konzeptbilder des Spielers (Stabil/Ruhig, Schnell/Instinktiv, Unstet/Fremd): sehr große, glänzende, fast schwarze Augen mit blauem Schimmer und zwei Lichtpunkten, winziger Mund, weiche Verläufe mit feiner Körnung, klare Silhouetten, Leuchteffekte. Umgesetzt im Renderer:
+
+- Auflösung 320 px (K = 8) statt 160: glatte Kanten, beim Verkleinern sauber geglättet.
+- Augenart `glossy` (`s` = Größe, `lid` = wütender Lid-Schnitt 0 bis 1), Mund `dot`.
+- Look-Schalter `soft` (blaugrauer statt schwarzer Umriss, 19 statt 13 Helligkeitsstufen) und `tex: 'speckle'` (feine Körnung). Alle Monster laufen über `soft`.
+- Die zwölf Natur-Monster sind neu entworfen (`data/monsters/looks-natur.js`). Zunderfux, Klippkrab und Laternix sind die Jungtiere ihrer Reihen und entstehen mit `junior()` aus der Endform (kleiner, große Kinderaugen).
+- Noch im alten Stil: die 14 ersten Monster (Glimmo bis Quallo), sie bekommen den neuen Stil in der nächsten Runde.
 
 ## Wie ein neues Monster entsteht
 
@@ -41,7 +51,7 @@ Das Spiel ist **für Erwachsene**. Die Monster sollen gefährlich, stark oder be
 
 - Alle anderen Menüs (Pause, Laden, Team, Box, Fusion, Titel) im neuen Design
 - Attacken-Animationen: jede Attacke mit eigener Animation
-- Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen, als eigener Block nach dem Kampf-Redesign)
+- Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen): die 14 ersten Monster neu, mehr Körperformen, Schatten-/Leuchteffekte
 
 - Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
 - Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen

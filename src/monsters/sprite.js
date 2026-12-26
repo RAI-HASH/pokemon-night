@@ -11,9 +11,9 @@ import { LOOKS } from './registry.js';
 import { mix, toRgb } from './color.js';
 
 const BASE = 40;              // Raster, in dem die Looks beschrieben sind
-const K = 4;                  // Feinheit: so viele Bildpunkte pro Raster-Einheit
+const K = 8;                  // Feinheit: so viele Bildpunkte pro Raster-Einheit
 const N = BASE * K;           // Bildgröße in Pixeln
-const RING = Math.max(1, Math.round(K * 0.5));   // Dicke des Umrisses in Bildpunkten
+const RING = Math.max(1, Math.round(K * 0.42));   // Dicke des Umrisses in Bildpunkten
 const OUT = '#1b1b2e';        // Umrissfarbe
 const cache = new Map();
 
@@ -26,7 +26,7 @@ function rgbOf(hex) {
 }
 
 /** Farbpalette eines Teils: Stufen von dunkel (-STEPS) bis hell (+STEPS). */
-const STEPS = 6;
+const STEPS = 9;
 function palette(color) {
   const p = [];
   for (let i = -STEPS; i <= STEPS; i++) {
@@ -167,12 +167,12 @@ class Grid {
    * Füllt eine Form (in Bildpunkten) mit Schattierung.
    * ring = feiner dunkler Umriss, tex = Oberflächen-Struktur ('grain' fein, 'stone' grob).
    */
-  paint(shape, color, { ring = true, shade = true, tex = null, rim = null, punch = 1 } = {}) {
+  paint(shape, color, { ring = true, shade = true, tex = null, rim = null, punch = 1, soft = false } = {}) {
     const pal = palette(color);
     const flat = rgbOf(color);
-    const ringRgb = rgbOf(mix(color, '#0c0c18', 0.82));        // Umriss: fast schwarz, leicht in der Teil-Farbe getönt
-    const amp = tex === 'stone' ? 0.2 : tex === 'grain' ? 0.1 : 0;
-    const cell = tex === 'stone' ? 3 : 1;
+    const ringRgb = rgbOf(soft ? mix(mix(color, '#1d2650', 0.78), '#000000', 0.12) : mix(color, '#0c0c18', 0.82));   // Umriss: dunkel; weicher Stil: tiefes Blau-Grau
+    const amp = tex === 'stone' ? 0.13 : tex === 'grain' ? 0.1 : tex === 'speckle' ? 0.035 : 0;
+    const cell = tex === 'stone' ? 3 : tex === 'speckle' ? 2 : 1;
     const rimRgb = rim ? rgbOf(rim) : null;
     const ex = shape.bx ?? shape.rx;
     const ey = shape.by ?? shape.ry;
@@ -230,7 +230,20 @@ function drawEyes(g, part, colors) {
   const deep = mix(eye, '#4a5a9a', 0.35);
   for (const x of [lx, rx]) {
     const left = x < BASE / 2;
-    if (part.kind === 'void') {                                      // leere Augenhöhle mit leuchtendem Schlitz
+    if (part.kind === 'glossy') {                                    // große, glänzende Augen (Konzeptbilder): fast schwarz, blauer Schimmer, zwei Lichtpunkte
+      const s = part.s ?? 1;
+      const rx = 2.5 * s;
+      const ry = 3.1 * s;
+      const sign = left ? 1 : -1;                                    // Lid: nach innen geneigt (wütend); 0 = offen
+      const lidAt = (px) => y - ry * 0.62 + sign * (part.lid ?? 0) * ry * 0.7 * ((px - x) / rx);
+      const shape = ellipse(x * K, y * K, rx * K, ry * K);
+      const base = shape.inside;
+      if (part.lid) shape.inside = (px, py) => base(px, py) && py / K > lidAt(px / K);
+      g.paint(shape, '#0a0f24', { ring: true, shade: false });
+      g.paint({ ...ellipse(x * K, (y + ry * 0.38) * K, rx * 0.72 * K, ry * 0.5 * K), inside: (px, py) => shape.inside(px, py) && ((px / K - x) / (rx * 0.72)) ** 2 + ((py / K - y - ry * 0.38) / (ry * 0.5)) ** 2 <= 1 }, part.iris ?? '#27408a', { ring: false, shade: false });
+      g.disc(x - rx * 0.28, y - ry * 0.12, rx * 0.3, rx * 0.3, '#ffffff');
+      g.disc(x + rx * 0.34, y + ry * 0.38, rx * 0.13, rx * 0.13, '#cfe0ff');
+    } else if (part.kind === 'void') {                                      // leere Augenhöhle mit leuchtendem Schlitz
       const glow = colors.glow ?? '#8cffe0';
       g.disc(x, y, 2.4, 1.1, mix(glow, '#05070c', 0.55));
       g.disc(x, y, 1.9, 0.7, glow);
@@ -273,6 +286,8 @@ function drawMouth(g, part) {
     g.disc(x, y, 2.3, 1.7, OUT);
     g.disc(x, y, 2.0, 1.4, '#7a2030');
     g.disc(x, y + 0.7, 1.1, 0.6, '#ff8a9a');
+  } else if (part.kind === 'dot') {                                 // winziger Strich (Konzeptbilder)
+    g.line(x - 0.6, y, x + 0.6, y, 0.5, OUT);
   } else if (part.kind === 'fangs') {                               // grimmiger Strich mit zwei Reißzähnen
     g.line(x - 3.2, y - 0.4, x - 1, y + 0.5, 0.65, OUT);
     g.line(x - 1, y + 0.5, x + 1, y + 0.5, 0.65, OUT);
@@ -314,7 +329,7 @@ export function buildGrid(look, back) {
     .sort((a, b) => (a.p.layer ?? 3) - (b.p.layer ?? 3) || a.i - b.i);
 
   for (const { p } of parts) {
-    const opts = { ring: p.ring !== false, tex: p.tex ?? look.tex ?? null, rim: p.norim ? null : (look.colors.rim ?? null), punch: look.punch ?? 1 };
+    const opts = { ring: p.ring !== false, tex: p.tex ?? look.tex ?? null, rim: p.norim ? null : (look.colors.rim ?? null), punch: look.punch ?? 1, soft: !!look.soft };
     if (p.t === 'e') {
       const [cx, cy, rx, ry] = p.c;
       g.paint(ellipse(cx * K, cy * K, rx * K, ry * K, p.rot ?? 0), resolve(look, p.col), opts);
