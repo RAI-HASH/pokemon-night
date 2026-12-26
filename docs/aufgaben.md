@@ -68,9 +68,18 @@ Auftrag vom Nutzer: Mehr Story in den Dörfern, dann alles abarbeiten, bis das S
 42. [x] README: Punkte 52 bis 55
 43. [x] `public/sw.js`: neue Dateien eintragen, `CACHE_VERSION` erhöhen
 44. [x] Alle Tests grün
-45. [ ] Veröffentlichung nach `main` und Pages-Check
-46. [ ] Browser-Gegenprobe auf der veröffentlichten Seite
-47. [ ] Offene Punkte ehrlich aufschreiben (was nur ein echtes iPhone zeigen kann)
-48. [ ] Test-Server stoppen (nur der eigene, per PID)
-49. [ ] Aufgabenliste abhaken
-50. [ ] Abschlussbericht
+45. [x] Veröffentlichung nach `main` und Pages-Check
+46. [x] Browser-Gegenprobe auf der veröffentlichten Seite
+47. [x] Offene Punkte ehrlich aufschreiben (was nur ein echtes iPhone zeigen kann)
+48. [x] Test-Server stoppen (nur der eigene, per PID)
+49. [x] Aufgabenliste abhaken
+50. [x] Abschlussbericht
+
+## Stand und offene Punkte (ehrlich)
+
+- Alle 50 Aufgaben sind erledigt. 877 Tests laufen grün, die Seite ist veröffentlicht (Cache-Version 55).
+- Aufgabe 29 (Ausreißer korrigieren): Die Balance-Tests fanden keine Ausreißer, es musste nichts geändert werden.
+- Was nur ein echtes iPhone zeigen kann: Spielgefühl der Steuerung, Lesbarkeit der kleinen Schrift auf der Weltkarte, ob der Offline-Modus
+  im Safari sauber startet (im Browser-Fenster der Entwicklung meldet die Service-Worker-Anmeldung einen Fehler, die Dateien selbst laden).
+- Nicht gebaut: Wegweiser-Schilder an den Routen, wandernde Einwohner im Nachtgipfel (zu wenig Platz), Monster-Designs (macht der Nutzer selbst).
+
