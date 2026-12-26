@@ -14,7 +14,7 @@ export default {
     '^aaaaaaaannOnnnaaaaaaaa^',
     '^aaaaaaaaHHHDHHaaaaaaaa^',
     '^^^^^aaaaaaa,aaaaaa^^^^^',
-    '^^^^^aaaaaaa,aaaaaa^^^^^',
+    '^^^^Aaaaaaaa,aaaaaa^^^^^',
     '^^^^^aaaaaaa,aaaaaa^^^^^',
     '^^^^^aaaaaaa,aaaaaa^^^^^',
     '^^^^^aa*aaaa,aaa*aa^^^^^',
@@ -43,6 +43,7 @@ export default {
   warps: {
     '12,29': { map: 'aeternum', x: 26, y: 1, dir: 'down' },
     '12,4': { map: 'liga_1', x: 4, y: 7, dir: 'up' },
+    '4,6': { map: 'schlafkammer', x: 6, y: 8, dir: 'up', requires: { defeated: 'aeon' }, lockedText: ['Eine Tür im Fels. Sie ist kalt und still.', 'Sie gibt nicht nach. Noch nicht: Erst muss die Liga gewonnen sein.'] },
   },
 
   interact: {

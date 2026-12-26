@@ -56,7 +56,7 @@ test('Story-Figuren stehen auf begehbaren Feldern, nicht auf Türen oder anderen
     assert.ok(m, `Karte ${mapId} fehlt`);
     const seen = new Set();
     for (const n of m.npcs) {
-      const key = `${n.x},${n.y}`;
+      const key = `${n.x},${n.y},${JSON.stringify(n.from ?? null)},${JSON.stringify(n.until ?? null)}`;     // gleiche Stelle ist erlaubt, wenn die Figuren zu verschiedenen Zeiten dort stehen (from/until)
       assert.ok(!seen.has(key), `${mapId}: zwei Figuren auf ${key}`);
       seen.add(key);
     }

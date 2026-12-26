@@ -17,7 +17,7 @@ const NACHT = 'Nacht-Siegel';
 export const STORY_NPCS = {
   startdorf: [
     {
-      x: 13, y: 6, dir: 'down', look: 'granny',
+      x: 13, y: 6, dir: 'down', look: 'granny', until: { defeated: 'aeon' },
       text: [
         'Oda|Ah, da seid ihr. Alt genug für die Reise.',
         'Oda|Seht ihr die Kristalle in den Höhlen? Sie leuchten nachts schwächer als früher.',
@@ -25,12 +25,48 @@ export const STORY_NPCS = {
         'Oda|Sammelt Siegel, wandert weit. Und achtet auf Leute in dunklen Kutten.',
       ],
     },
+    {
+      x: 13, y: 6, dir: 'down', look: 'granny', from: { defeated: 'aeon' },
+      text: [
+        'Oda|Champion! Und doch kommst du zu einer alten Frau.',
+        'Oda|Die Kristalle leuchten wieder, auch nachts. Das Dorf schläft ruhiger.',
+        'Oda|Rhea wartet auf der Straße. Sie hält es kaum aus.',
+        'Oda|Und wenn du Zeit hast: Am Nachtgipfel hat sich eine Tür im Fels geöffnet. Ich glaube, er möchte dich sehen.',
+      ],
+    },
+    { x: 14, y: 8, dir: 'left', look: 'rhea', trainer: 'rhea_6', sight: 3, from: { defeated: 'aeon' }, text: T.rhea_6.after },
   ],
   fluesterwald: [
     { x: 7, y: 8, dir: 'left', look: 'rhea', trainer: 'rhea_1', sight: 4, from: { starter: true }, until: { defeated: 'rhea_1' }, text: T.rhea_1.after },
   ],
   kristallhoehle: [
     { x: 8, y: 7, dir: 'down', look: 'zirkel', trainer: 'zk_brann', sight: 4 },
+    {
+      x: 10, y: 11, dir: 'left', look: 'magister', from: { defeated: 'vael' }, until: { defeated: 'aeon' },
+      text: [
+        'Vael|Ich lege jeden Kristall an seinen Platz zurück. Einen nach dem anderen.',
+        'Vael|Es dauert. Aber ich habe Zeit. Mehr als vorher.',
+        'Vael|Geh zur Liga. Wenn du zurückkommst, erzähle ich dir, was ich gehört habe.',
+      ],
+    },
+    {
+      x: 10, y: 11, dir: 'left', look: 'magister', from: { defeated: 'aeon' },
+      text: [
+        'Vael|Champion. Im ganzen Tal hört man es: Die Kristalle singen wieder.',
+        'Vael|Nach dem Kampf mit dir hat der Schlafende etwas gesagt. Nicht zu mir. Zu dem Berg.',
+        'Vael|Seitdem steht am Nachtgipfel, westlich vom Weg, eine Tür im Fels. Sie war nie da.',
+        'Vael|Ich gehe nicht hinein. Ich habe dort nichts mehr verloren. Du vielleicht schon.',
+      ],
+    },
+  ],
+  kristallstadt: [
+    { x: 13, y: 10, dir: 'down', look: 'trainerBlue', from: { defeated: 'aeon' }, text: ['Seit die Kristalle wieder hell leuchten, kommen Händler aus dem ganzen Land.', 'Und die Kutten? Weg. Zumindest die lauten.'] },
+  ],
+  salzbucht: [
+    { x: 14, y: 10, dir: 'right', look: 'clerk', from: { defeated: 'aeon' }, text: ['Die Fähre fährt wieder pünktlich. Der Hafenmeister pfeift den ganzen Tag.', 'Der Champion soll aus Startdorf sein? Dann bist du das ja!'] },
+  ],
+  voltburg: [
+    { x: 16, y: 12, dir: 'down', look: 'trainerGreen', from: { defeated: 'aeon' }, text: ['Das Kraftwerk läuft rund. Nachts leuchten die Kristalle im Takt der Dynamos.', 'Mein Bruder behauptet, er hätte die Kutten zuerst gesehen. Hat er nicht.'] },
   ],
   route2: [
     { x: 17, y: 7, dir: 'right', look: 'rhea', trainer: 'rhea_2', sight: 4, from: { defeated: 'kira' }, until: { defeated: 'rhea_2' }, text: T.rhea_2.after },
@@ -50,18 +86,24 @@ export const STORY_NPCS = {
   aschendorf: [
     { x: 16, y: 20, dir: 'down', look: 'rhea', trainer: 'rhea_4', sight: 4, from: { defeated: 'irma' }, until: { defeated: 'rhea_4' }, text: T.rhea_4.after },
     { x: 26, y: 8, dir: 'left', look: 'zirkel', trainer: 'zk_joran', sight: 4 },
+    { x: 15, y: 13, dir: 'down', look: 'granny', from: { defeated: 'aeon' }, text: ['Hier fiel Asche, als der Berg wach war. Jetzt fällt sie nur noch zum Spaß.', 'Danke, Kind. Das sagt eine alte Frau viel zu selten.'] },
   ],
   perlinsel: [
     { x: 19, y: 14, dir: 'left', look: 'schleier', trainer: 'zk_tarek', sight: 4 },
+    { x: 15, y: 12, dir: 'down', look: 'trainerRed', from: { defeated: 'aeon' }, text: ['Die Perlentaucher sagen, das Meer leuchtet nachts wie der Himmel.', 'Seit der Zirkel weg ist, finden sie wieder bessere Perlen.'] },
   ],
   nachtgipfel: [
     { x: 12, y: 10, dir: 'down', look: 'rhea', trainer: 'rhea_5', sight: 2, until: { defeated: 'rhea_5' }, text: T.rhea_5.after },
     { x: 12, y: 5, dir: 'down', look: 'magister', trainer: 'vael', sight: 2, until: { defeated: 'vael' }, text: T.vael.after },
   ],
+  schlafkammer: [
+    { x: 6, y: 3, dir: 'down', look: 'magister', trainer: 'schlafender', sight: 3, text: T.schlafender.after },
+  ],
 };
 
 export const STORY_EVENTS = {
   startdorf: [
+    { id: 'rhea_6', area: { x: 11, y: 8, w: 3, h: 2 }, requires: { defeated: 'aeon' }, lines: T.rhea_6.intro, battle: 'rhea_6' },
     {
       id: 'prolog',
       area: { x: 0, y: 0, w: 24, h: 20 },
@@ -121,6 +163,9 @@ export const STORY_EVENTS = {
   nachtgipfel: [
     { id: 'rhea_5', area: { x: 11, y: 10, w: 3, h: 2 }, lines: T.rhea_5.intro, battle: 'rhea_5' },
     { id: 'vael', area: { x: 10, y: 5, w: 5, h: 2 }, lines: T.vael.intro, battle: 'vael' },
+  ],
+  schlafkammer: [
+    { id: 'schlafender', area: { x: 2, y: 4, w: 8, h: 2 }, lines: T.schlafender.intro, battle: 'schlafender' },
   ],
   liga_5: [
     {

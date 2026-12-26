@@ -39,6 +39,18 @@ besiegt. Der Zirkel war dafür zu schwach. Also lässt er **dich** die Schlüsse
 | Nach Vael | Der Schlafende hat sich nur kurz gerührt und schläft weiter. Vael bringt die Kristalle zurück |
 | Liga | Vier Elite-Trainer, Champion Aeon, danach das Ende mit Rhea |
 
+## Nachspiel (Kapitel 2, nach dem Sieg über Champion Aeon)
+
+| Ort | Szene |
+|---|---|
+| Startdorf | **Oda** hat neue Texte (die Kristalle leuchten wieder, am Nachtgipfel ist eine Tür aufgegangen). **Rhea** wartet auf der Straße zum **Rückkampf (rhea_6)**, Level 74 bis 76, Preis 12000 Münzen und 3 Lebenssäfte |
+| Kristallhöhle | **Vael** legt die Kristalle zurück (schon nach seiner Niederlage), nach der Liga erzählt er von der Tür im Fels |
+| Kristallstadt, Salzbucht, Voltburg, Aschendorf, Perlinsel | je eine Stimme aus dem Volk: Die Kristalle singen wieder, der Zirkel ist weg |
+| Nachtgipfel | Tür im Fels (links vom Weg, Feld 4,6): vor der Liga verschlossen, danach offen |
+| Schlafkammer | Der **Schlafende** (optionaler Superboss, sechs Nacht-/Geist-Monster, Level 82 bis 88). Preis 30000 Münzen, 5 Lebenssäfte, 5 Hyperheiler, 5 Goldsteine. Merker `schlafender_besiegt` |
+
+Geschenke von Story-Gegnern ohne Orden (`gift` im Trainer) gibt es nur beim ersten Sieg.
+
 ## Technik (für Weiterbauen)
 
 - **Szenen:** `STORY_EVENTS` in `data/story/story.js`. Betritt man das Gebiet (`area`), läuft der Text einmal. Mit `battle` folgt ein Kampf.
@@ -51,6 +63,5 @@ besiegt. Der Zirkel war dafür zu schwach. Also lässt er **dich** die Schlüsse
 
 ## Noch offen für spätere Kapitel
 
-- Nebenfiguren in den Städten mit eigenen Mini-Geschichten
-- Eine Stelle, an der man Vael die Kristalle zurückbringen sieht (nach dem Sieg)
-- Schlafender als optionaler Superboss nach der Liga
+- Nebenfiguren in den Städten mit eigenen Mini-Geschichten (bisher nur einzelne Stimmen)
+- Ein eigenes Aussehen für den Schlafenden (er nutzt bisher das Aussehen von Vael)

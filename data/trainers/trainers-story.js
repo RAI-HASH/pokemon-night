@@ -90,6 +90,46 @@ export const TRAINERS_STORY = {
     after: ['Rhea|Halt ihn auf. Ich glaube an dich.'],
   }),
 
+  // Nachspiel (nach dem Sieg über Champion Aeon)
+  rhea_6: rhea(6, 76, [['eishai', 74], ['donnerwyrm', 75], ['granitkoloss', 75], ['sturzaar', 74], ['tidenwal', 76]], {
+    reward: 12000,
+    gift: { lebenssaft: 3 },
+    intro: [
+      'Rhea|Da bist du! Ich warte seit Tagen auf der Straße.',
+      'Rhea|Du hast die Liga gewonnen, den Zirkel gestoppt, die Nacht gerettet. Und ich habe zugeschaut.',
+      'Rhea|Jetzt will ich es wissen. Ohne Weltuntergang, ohne Zeitdruck. Nur du und ich!',
+    ],
+    win: [
+      'Rhea|... Wieder nichts. Okay. Aber der Abstand wird kleiner, das spüre ich.',
+      'Rhea|Weißt du, was Oda mir erzählt hat? Am Nachtgipfel hat sich eine Tür im Fels geöffnet. Sie war vorher nie da.',
+      'Rhea|Ich traue mich nicht allein hinein. Du schon?',
+    ],
+    after: ['Rhea|Wenn du in die Höhle am Nachtgipfel gehst: Nimm genug Heiltränke mit.'],
+  }),
+  schlafender: {
+    name: 'Der Schlafende',
+    team: [
+      { species: 'nachtfang', level: 82 }, { species: 'schattenfalke', level: 83 }, { species: 'sternenwisch', level: 84 },
+      { species: 'irrlichtwaechter', level: 85 }, { species: 'nebelgeist', level: 86 }, { species: 'seelenhirte', level: 88 },
+    ],
+    reward: 30000,
+    gift: { lebenssaft: 5, hyperheiler: 5, goldstein: 5 },
+    sets: 'schlafender_besiegt',
+    intro: [
+      'Eine Stimme ohne Mund füllt die Kammer. Sie klingt wie Wind in einem leeren Brunnen.',
+      'Schlafender|Du bist die, der mich nicht geweckt hat. Oder der.',
+      'Schlafender|Viele wollten, dass ich aufwache. Du hast nur gefragt, ob ich schlafe.',
+      'Schlafender|Seit Jahrhunderten träume ich die Nächte der Welt. Heute will ich wissen, wie stark du im Wachen bist.',
+      'Schlafender|Zeig mir deine Sterne.',
+    ],
+    win: [
+      'Schlafender|... So hell. Ich hatte vergessen, wie hell Wachen ist.',
+      'Schlafender|Behalte die Nacht, Kind. Sie gehört jetzt dir, nicht umgekehrt.',
+      'Schlafender|Nimm das hier. Die Kristalle haben es für dich aufgehoben.',
+    ],
+    after: ['Schlafender|Schlaf gut. Ich tue es auch.'],
+  },
+
   zk_brann: {
     name: 'Zirkler Brann',
     team: [{ species: 'nachtfang', level: 9 }, { species: 'nebuli', level: 8 }],

@@ -393,12 +393,18 @@ export class Game {
     const t = TRAINERS[id];
     this._endBattle(result);
     if (result !== 'win') return;
+    const firstWin = !this.flags.defeated[id];
     this.flags.defeated[id] = true;
     for (const f of [t.sets ?? []].flat()) this.flags.set[f] = true;           // Story-Merker (z. B. 'vael_besiegt')
     const lines = [...(t.win ?? [])];
     if (t.badge && !this.flags.badges.includes(t.badge)) {
       this.flags.badges.push(t.badge);
       lines.push(`Du erhältst das ${t.badge}! (${this.flags.badges.length}/${BADGE_TOTAL} Orden)`);
+      for (const [item, n] of Object.entries(t.gift ?? {})) {
+        this.items[item] = (this.items[item] ?? 0) + n;
+        lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
+      }
+    } else if (!t.badge && firstWin) {                  // Geschenk eines Story-Gegners (ohne Orden): einmalig beim ersten Sieg
       for (const [item, n] of Object.entries(t.gift ?? {})) {
         this.items[item] = (this.items[item] ?? 0) + n;
         lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
