@@ -9,6 +9,7 @@ import {
   createMonster, movesOf, ensureMoves, newMovesBetween, gainXp, xpForLevel, ensurePP,
 } from '../src/monsters/monster.js';
 import { MOVES } from '../data/moves/moves.js';
+import { evolve, evolutionFor } from '../src/monsters/evolution.js';
 import { MONSTERS } from '../src/monsters/registry.js';
 
 test('Neues Monster kennt die letzten 4 Attacken seiner Lernliste für sein Level', () => {
@@ -43,12 +44,12 @@ test('newMovesBetween findet nur neue Attacken im Level-Bereich', () => {
   assert.deepEqual(newMovesBetween(m, 12, 13), []);
 });
 
-function fightUntilWin(m, enemyLevel = 5, answers = [], extra = []) {
+function fightUntilWin(m, enemyLevel = 5, answers = [], extra = [], onEvolve = null) {
   const enemy = createMonster('fluffo', enemyLevel);
   enemy.hp = 1;
   const state = { result: null };
   const battle = new Battle({
-    party: [m, ...extra], items: {}, enemy, addCaught: () => 'party', addMoney: () => {}, onEnd: (r) => { state.result = r; },
+    party: [m, ...extra], items: {}, enemy, onEvolve, addCaught: () => 'party', addMoney: () => {}, onEnd: (r) => { state.result = r; },
   });
   let pressed = null;
   let dir = null;
@@ -141,4 +142,60 @@ test('Bank-Monster steigt auf und lernt bei freiem Platz eine Attacke', () => {
   assert.ok(bank.level >= 7);
   assert.ok(bank.moves.includes('kratzer'));
   assert.equal(bank.pp.length, bank.moves.length);
+});
+
+test('Bank-Monster mit 4 Attacken: Es wird gefragt, welche vergessen wird, und der Kampf geht normal weiter', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('glimmo', 17);     // kennt rempler, funken, kratzer, glutball
+  bank.xp = xpForLevel(18) - 1;
+  assert.equal(bank.moves.length, 4);
+  const aktiv = [...m.moves];
+  const { state } = fightUntilWin(m, 5, [0], [bank]);     // Rempler vergessen, Biss lernen
+  assert.equal(state.result, 'win');
+  assert.ok(bank.level >= 18);
+  assert.ok(bank.moves.includes('biss'));
+  assert.ok(!bank.moves.includes('rempler'));
+  assert.equal(bank.moves.length, 4);
+  assert.equal(bank.pp[bank.moves.indexOf('biss')], MOVES.biss.pp);
+  assert.deepEqual(m.moves, aktiv);               // das kämpfende Monster bleibt unberührt
+});
+
+test('Bank-Monster: "Nicht lernen" lässt die Attacken unverändert', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('glimmo', 17);
+  bank.xp = xpForLevel(18) - 1;
+  const before = [...bank.moves];
+  fightUntilWin(m, 5, [4], [bank]);
+  assert.deepEqual(bank.moves, before);
+});
+
+test('Entwicklung mitten im Kampf (Bank): Szene läuft, danach geht der Kampf weiter', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('zunderfux', 23);
+  bank.xp = xpForLevel(24) - 1;
+  const calls = [];
+  let resultBeiEntwicklung;
+  let state;
+  const onEvolve = (mon, to, weiter) => {
+    resultBeiEntwicklung = state?.result ?? null;
+    calls.push([mon, to]);
+    evolve(mon, to);
+    weiter();                                     // die Szene ist zu Ende
+  };
+  ({ state } = fightUntilWin(m, 5, [], [bank], onEvolve));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], bank);
+  assert.equal(calls[0][1], 'brandjaeger');
+  assert.equal(resultBeiEntwicklung, null);       // der Kampf war da noch nicht vorbei
+  assert.equal(bank.species, 'brandjaeger');
+  assert.equal(state.result, 'win');
+});
+
+test('Ohne Entwicklungs-Szene im Kampf bleibt die Entwicklung für nach dem Kampf', () => {
+  const m = createMonster('glimmo', 6);
+  const bank = createMonster('zunderfux', 23);
+  bank.xp = xpForLevel(24) - 1;
+  fightUntilWin(m, 5, [], [bank]);
+  assert.equal(bank.species, 'zunderfux');
+  assert.equal(evolutionFor(bank), 'brandjaeger');
 });

@@ -14,6 +14,7 @@ import { drawPartyList } from '../ui/party-list.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
 import { STRUGGLE, MOVES } from '../../data/moves/moves.js';
+import { evolutionFor } from '../monsters/evolution.js';
 import {
   nameOf, speciesOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf, newMovesBetween, MAX_MOVES, MAX_LEVEL,
 } from '../monsters/monster.js';
@@ -40,11 +41,13 @@ export class Battle {
    * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, weather = 'klar', safari = false, rng = () => Math.random() }) {
+  constructor({ party, items, enemy, trainer = null, scene = 'wiese', addCaught, addMoney, onEnd, onSeen = () => {}, onEvolve = null, weather = 'klar', safari = false, rng = () => Math.random() }) {
     this.safari = safari;            // Safari-Zone: nicht kämpfen, sondern mit Stein, Köder und Werfen fangen
     this.safariMod = 1.6;            // Fang-Faktor (Köder senkt ihn, Wurf hebt ihn)
     this.safariRisk = 0;             // Fluchtneigung (Köder beruhigt, Wurf macht nervös)
     this.weather = weather;          // Wetter im Freien: 'klar' | 'regen' | 'nebel' | 'schnee' (verstärkt/schwächt Attacken-Typen)
+    this.onEvolve = onEvolve;        // (mon, to, weiter) => Entwicklungs-Szene mitten im Kampf; ohne sie folgt die Entwicklung erst nach dem Kampf
+    this.learner = null;             // Monster, das gerade eine Attacke vergessen soll (aktiv oder von der Bank)
     this.onSeen = onSeen;            // Monsterdex: jedes Monster, das du siehst, wird eingetragen
     this.rng = rng;                  // Zufall (in Tests fest einstellbar)
     this.party = party;
@@ -227,8 +230,9 @@ export class Battle {
     if (gained.levelsGained) {
       yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
       for (const id of newMovesBetween(p, levelBefore, p.level)) yield* this.learnMove(p, id);
+      yield* this.maybeEvolve(p);
     }
-    // Der Rest des Teams (nur lebende Monster) bekommt die halbe Erfahrung. Auf der Bank wird nur gelernt, wenn noch ein Platz frei ist.
+    // Der Rest des Teams (nur lebende Monster) bekommt die halbe Erfahrung. Attacken lernen und Entwickeln geht auch von der Bank aus.
     const half = Math.max(1, Math.floor(xp / 2));
     for (const q of this.party) {
       if (q === p || !isAlive(q) || q.level >= MAX_LEVEL) continue;
@@ -237,9 +241,8 @@ export class Battle {
       yield { text: `${nameOf(q)} erhält ${half} Erfahrung!`, apply: () => { g = gainXp(q, half); } };
       if (!g.levelsGained) continue;
       yield { text: `${nameOf(q)} erreicht Level ${q.level}!` };
-      for (const id of newMovesBetween(q, before, q.level)) {
-        if (q.moves.length < MAX_MOVES) yield* this.learnMove(q, id);
-      }
+      for (const id of newMovesBetween(q, before, q.level)) yield* this.learnMove(q, id);
+      yield* this.maybeEvolve(q);
     }
 
     if (this.trainer?.queue.length) {                    // der Trainer hat noch mehr Monster
@@ -261,6 +264,12 @@ export class Battle {
   }
 
   /** Eine neue Attacke lernen. Sind schon 4 da, wählt man, welche vergessen wird (oder keine). */
+  /** Hat das Monster gerade das Entwicklungs-Level erreicht? Dann läuft die Entwicklungs-Szene, danach geht der Kampf weiter. */
+  *maybeEvolve(m) {
+    const to = this.onEvolve && evolutionFor(m);
+    if (to) yield { evolve: { mon: m, to } };
+  }
+
   *learnMove(p, id) {
     const mv = MOVES[id];
     if (p.moves.length < MAX_MOVES) {
@@ -268,7 +277,7 @@ export class Battle {
       return;
     }
     yield { text: `${nameOf(p)} möchte ${mv.name} lernen, kann aber nur ${MAX_MOVES} Attacken behalten.` };
-    const slot = yield { choose: 'forget', moveId: id };
+    const slot = yield { choose: 'forget', moveId: id, mon: p };
     if (slot < 0) {
       yield { text: `${nameOf(p)} hat ${mv.name} nicht gelernt.` };
       return;
@@ -450,6 +459,7 @@ export class Battle {
       if (value.choose === 'forget') {
         this.phase = 'forget';
         this.learning = value.moveId;
+        this.learner = value.mon ?? this.active;
         this.forgetIndex = 0;
         return;
       }
@@ -457,6 +467,11 @@ export class Battle {
         this.phase = 'party';
         this.forced = true;
         this.partyIndex = Math.max(0, this.party.findIndex(isAlive));
+        return;
+      }
+      if (value.evolve) {                       // Entwicklungs-Szene; sie ruft am Ende "weiter" auf
+        this.phase = 'evolve';
+        this.onEvolve(value.evolve.mon, value.evolve.to, () => this._nextStep());
         return;
       }
       value.apply?.();
@@ -612,7 +627,7 @@ export class Battle {
 
   _renderForget(ctx, W, H, T) {
     const nw = MOVES[this.learning];
-    const rows = movesOf(this.active).map((mv, i) => ({
+    const rows = movesOf(this.learner ?? this.active).map((mv, i) => ({
       label: mv.name,
       right: `${TYPES[mv.type].name} ${mv.effect ? 'Status' : mv.power}`,
     }));

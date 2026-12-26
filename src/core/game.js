@@ -285,6 +285,7 @@ export class Game {
     const t = towerTrainer(round, level);
     const [first, ...queue] = t.team.map((m) => createMonster(m.species, m.level));
     this.battle = new Battle({
+      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
       party: this.party,
       items: this.items,
       enemy: first,
@@ -375,6 +376,7 @@ export class Game {
     const list = (t.teamBy && t.teamBy[this.flags.starter]) || t.team;      // Rivale wählt je nach deinem Start-Monster
     const [first, ...queue] = list.map((m) => createMonster(m.species, m.level));
     this.battle = new Battle({
+      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
       party: this.party,
       items: this.items,
       enemy: first,
@@ -604,6 +606,7 @@ export class Game {
 
   startBattle(enemy) {
     this.battle = new Battle({
+      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
       party: this.party,
       items: this.items,
       enemy,
@@ -624,6 +627,11 @@ export class Game {
     }
     this.box.push(monster);
     return 'box';
+  }
+
+  /** Entwicklung mitten im Kampf: erst die Szene mit Animation, danach geht der Kampf weiter. */
+  _battleEvolve(mon, to, weiter) {
+    this.evolution.startOne(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => { this.save(); weiter(); } });
   }
 
   _endBattle(result) {
@@ -694,7 +702,9 @@ export class Game {
       this.towerNext = false;
       if (this.tower) this._towerBattle();
     }
-    if (this.battle) {
+    if (this.battle && this.evolution.active) {              // Entwicklung mitten im Kampf: erst die Szene, dann geht der Kampf weiter
+      this.evolution.update(dt, this.input);
+    } else if (this.battle) {
       this.battle.update(dt, this.input);
     } else if (this.fade) {
       this._updateFade(dt);
@@ -721,6 +731,7 @@ export class Game {
 
   _render() {
     const { ctx, canvas, T } = this;
+    if (this.battle && this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.battle) {
       this.battle.render(ctx, canvas.width, canvas.height, T);
       return;

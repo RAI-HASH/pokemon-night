@@ -30,6 +30,15 @@ export class EvolutionScene {
     return true;
   }
 
+  /** Entwicklung mitten im Kampf: nur dieses Monster, B bricht ab. Danach läuft onDone (der Kampf geht weiter). */
+  startOne(mon, to, { onEvolved = () => {}, onDone = () => {} } = {}) {
+    this.queue = [{ mon, to }];
+    this.onEvolved = onEvolved;
+    this.onDone = onDone;
+    this.active = true;
+    this._next();
+  }
+
   /** Entwicklung durch einen Stein: nur dieses eine Monster, ohne Abbrechen (der Stein ist schon verbraucht). */
   startForced(mon, to, { onEvolved = () => {}, onDone = () => {} } = {}) {
     this.queue = [{ mon, to, forced: true }];

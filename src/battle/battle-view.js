@@ -337,6 +337,6 @@ export function renderBattle(b, ctx, W, H, T) {
   else if (b.phase === 'forget') {
     const size = Math.round(T * 0.5);
     ctx.font = `bold ${size}px ${FONT}`;
-    wrap(ctx, `Welche Attacke soll ${nameOf(b.active)} vergessen?`, pw - T).forEach((line, i) => text(ctx, line, px + T * 0.5, py + T * 0.5 + i * size * 1.4, { size }));
+    wrap(ctx, `Welche Attacke soll ${nameOf(b.learner ?? b.active)} vergessen?`, pw - T).forEach((line, i) => text(ctx, line, px + T * 0.5, py + T * 0.5 + i * size * 1.4, { size }));
   } else drawMenu(ctx, b, px, py, pw, phh, T);
 }
