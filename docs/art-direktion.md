@@ -96,3 +96,13 @@ Code-gezeichnete Formen erreichen die Qualität gemalter Konzeptbilder nur begre
 2. ID in `data/monsters/bilder.js` eintragen. Ohne Eintrag bleibt die Code-Zeichnung.
 3. Pfad in `public/sw.js` bei `FILES` eintragen, `CACHE_VERSION` erhöhen.
 Das Spiel nutzt das Bild automatisch überall (Kampf, Team, Box, Fusion). Das eigene Monster im Kampf wird gespiegelt. Ein Test prüft, dass Datei und Art existieren.
+
+## Nacht-Stil (dunkler, gefährlicher)
+
+`nightLook` in `src/monsters/sprite.js` gilt automatisch für **alle** Monster (auch Fusionen), solange ein Aussehen nicht `night: false` setzt:
+- Körper und Bauch werden dunkler (`deepen`: Farbton bleibt, Helligkeit runter – Orange bleibt Glutrot, Blau bleibt tiefblau).
+- Leuchtfarbe = `colors.glow` oder die kräftigste Akzentfarbe. Sie färbt Randlicht, Augen-Schimmer, Aura und Lichtpunkte.
+- Augen: Lid mindestens 0.3 (grimmiger Blick), Iris in Leuchtfarbe, Augen strahlen in die Umgebung. Lächeln wird zum kleinen Strich.
+- Aura um die Silhouette (blendet zum Bildrand aus), ca. 16 treibende Lichtpunkte (immer gleich pro Monster), härterer Kontrast, spitzere Ecken.
+- **Leuchtadern:** Teil `V(rolle, layer, punkte, breite0, breite1)` aus `kit.js` (Typ `vein`): ungeschattete Linie in Leuchtfarbe, die in den Körper strahlt – für Lava, Blitze, Risse, magische Adern. Bisher bei Glimmo, Zappel, Kiesel, Zackosaur, Donnerwyrm, Nachtfang, Schemi, Sturzaar.
+Das Leuchten wird in einem Viertel der Auflösung berechnet (schnell) und mit dem Bild zwischengespeichert.

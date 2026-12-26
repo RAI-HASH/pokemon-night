@@ -2,7 +2,7 @@
 // Die meisten sind in Seitenansicht gezeichnet und schauen nach links (Einzel-Auge: eyes(..., [x, y], { facing: -1 })).
 // Pokédex-Texte und der Grund für jedes Design: data/monsters/dex.js. Bausteine: kit.js
 
-import { E, P, T, eyes, mouth, dots, TT, PP } from './kit.js';
+import { E, P, T, V, eyes, mouth, dots, TT, PP } from './kit.js';
 
 const side = (kind, at, x = {}) => eyes(kind, at, { facing: -1, ...x });
 
@@ -12,6 +12,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#f08038', belly: '#ffe0a8', accent: '#ffd23c', accent2: '#d9402a', eye: '#0a0f24', rim: '#ffd070' },
     soft: true, tex: 'speckle',
     parts: [
+      V('body', 6, [[12.4, 28.4], [16, 26.2], [19.4, 28.8], [23, 26.4], [27, 28.6], [30.6, 30]], 0.9, 0.5), V('tail', 6, [[29, 31.4], [33, 33.6], [36.2, 31], [37, 26]], 0.8, 0.4),
       T('tail', 0, 'body', [[28, 31], [33, 34.4], [37, 31], [37.4, 25]], 7, 2.4),
       P('tail', 1, 'accent2', [[35.4, 26], [37.2, 14.6], [39.2, 26]]),
       P('tail', 2, 'accent', [[36.2, 25.6], [37.2, 18.6], [38.4, 25.6]], { ring: false, norim: true }),
@@ -96,6 +97,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#78d4f0', belly: '#f4fbff', accent: '#ffd23c', accent2: '#2a8ac0', eye: '#0a0f24', glow: '#fff3a0', rim: '#fff3a0' },
     soft: true, tex: 'speckle',
     parts: [
+      V('body', 6, [[13, 26], [20, 28.2], [27, 29.4]], 0.8, 0.5), V('body', 6, [[15, 28.4], [17, 31]], 0.5, 0.3),
       P('tail', 0, 'accent', [[27, 33], [32.4, 27.4], [30, 26], [35.6, 19], [33.2, 17.8], [39, 6.4], [34.4, 16.6], [37, 17.6], [31.4, 24.6], [33.6, 25.8], [28.6, 34]], { sharp: true, norim: true }),
       P('tail', 1, '#fffbe0', [[28.4, 32.6], [32.2, 28.2], [30.6, 27.2], [35, 20.6], [33.8, 19.8], [37.4, 10.6], [34.6, 18.4], [35.8, 19.4], [31.2, 25.6], [32.6, 26.4], [29.6, 32.8]], { sharp: true, ring: false, norim: true }),
       T('legs', 0, 'accent2', [[17, 33], [17, 36.6], [15.6, 38.4]], 3, 2), T('legs', 0, 'accent2', [[30, 34], [30.6, 37], [29.6, 38.4]], 3, 2),
@@ -116,6 +118,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#a39a8a', belly: '#e0d6c0', accent: '#6e6558', accent2: '#e8a040', eye: '#0a0f24', rim: '#ffe0b0' },
     soft: true, tex: 'stone',
     parts: [
+      V('body', 6, [[16, 17.6], [19, 21.6], [16.8, 25.6], [20, 29]], 0.8, 0.4), V('body', 6, [[27.4, 18.8], [25, 23], [28, 27]], 0.8, 0.4),
       T('tail', 1, 'body', [[34, 32], [37, 34], [38.4, 36.6]], 3.4, 0.8),
       E('legs', 1, 'accent', [19, 36, 3.6, 2.4]), E('legs', 1, 'accent', [24.6, 36, 3.6, 2.4]),
       E('legs', 2, 'body', [13.4, 35.4, 4.4, 3.2]), E('legs', 2, 'body', [29.6, 35.4, 4.4, 3.2]),
@@ -171,6 +174,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#6a5a9a', belly: '#9a88d0', accent: '#2a1f4a', accent2: '#ffe05a', eye: '#ffe05a', rim: '#b8a8ff' },
     soft: true, tex: 'speckle',
     parts: [
+      V('ears', 6, [[14.6, 20], [7, 14], [2.4, 10.4]], 0.6, 0.3), V('ears', 6, [[14.6, 25], [7, 28], [5, 31]], 0.6, 0.3),
       T('tail', 1, 'accent', [[20, 31], [22, 35], [25.6, 36.6]], 2, 0.5),
       ...PP('ears', 1, 'accent', [[15.6, 19], [1.4, 9], [3.6, 16.4], [0.8, 22.6], [6.4, 25.4], [4.4, 31.6], [11.4, 28.6], [15.4, 29]]),
       ...TT('ears', 2, 'body', [[15.4, 20], [6, 13], [1.6, 10]], 1, 0.4, { ring: false }),
@@ -232,6 +236,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#3a4468', belly: '#8a94c0', accent: '#e8e4ff', accent2: '#1e2440', eye: '#0a0f24', glow: '#ffe45a', rim: '#b8c8ff' },
     soft: true, tex: 'speckle', punch: 1.15,
     parts: [
+      V('body', 6, [[11, 25], [17, 23.6], [23, 25.4], [29, 24.6]], 0.8, 0.5), V('legs', 6, [[12, 30], [11.2, 34]], 0.6, 0.3), V('legs', 6, [[25, 31], [24.8, 35]], 0.6, 0.3),
       T('tail', 0, 'body', [[30, 27], [36, 27.4], [38.6, 33], [36.4, 38]], 5.8, 1.6), E('tail', 1, 'accent', [36.8, 36.8, 1.4, 2], { rot: 30, ring: false }),
       T('legs', 0, 'accent2', [[16, 30], [16.4, 35], [15, 38.6]], 3.4, 2), T('legs', 0, 'accent2', [[28, 30], [29, 35], [28.6, 38.6]], 3.4, 2),
       T('legs', 1, 'body', [[12, 29], [11, 34], [8.6, 38.6]], 4, 2.4), T('legs', 1, 'body', [[25, 30], [24.6, 35], [23, 38.6]], 4, 2.4),
@@ -295,6 +300,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#7a9a52', belly: '#d8e0a0', accent: '#e8742a', accent2: '#4a6a34', eye: '#0a0f24', rim: '#e8ffb0' },
     soft: true, tex: 'speckle',
     parts: [
+      V('body', 6, [[13, 25], [17.4, 23.6], [21, 26.4], [25.6, 24.4], [29, 27]], 0.9, 0.5), V('tail', 6, [[28.6, 28], [34, 29], [37.4, 25]], 0.8, 0.4),
       T('tail', 1, 'body', [[28, 28], [34, 29.4], [38, 25], [38.6, 19.4]], 9, 2.4),
       P('tail', 2, '#efe6c8', [[36.6, 21.4], [39.6, 16.6], [39.8, 22.6]]), P('tail', 2, '#efe6c8', [[35.6, 26.4], [39.4, 26.4], [36.4, 29.8]]),
       T('legs', 0, 'accent2', [[17, 31], [17.6, 35], [17, 38.6]], 5.4, 4.4), T('legs', 0, 'accent2', [[32, 31], [32.4, 35], [32, 38.6]], 5.4, 4.4),
@@ -315,6 +321,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#2f6fb8', belly: '#e8f0ff', accent: '#ffd23c', accent2: '#1a3f78', eye: '#0a0f24', glow: '#fff3a0', rim: '#a8d8ff' },
     soft: true, tex: 'speckle',
     parts: [
+      V('body', 6, [[10.4, 17], [7.4, 22], [10.6, 27.6], [20, 29.4], [29, 27]], 0.9, 0.5),
       T('tail', 1, 'body', [[32, 33], [36, 35], [38.6, 38.2]], 4, 0.8), P('tail', 2, 'accent', [[35.4, 35], [38.6, 32.4], [38, 37]]),
       T('legs', 1, 'accent2', [[12, 29.4], [10.4, 33.4], [8, 35.6]], 3, 1.6), T('legs', 1, 'accent2', [[24, 32], [24, 36], [22, 38]], 3, 1.6),
       ...[[8, 35.6], [22, 38]].map(([x, y]) => T('legs', 2, 'accent', [[x, y], [x - 1.8, y + 1.2]], 1, 0.2, { ring: false })),
@@ -356,6 +363,7 @@ export const LOOKS_TIERE = {
     colors: { body: '#7a5a3a', belly: '#f0e4c8', accent: '#e8b028', accent2: '#3a2a1c', eye: '#0a0f24', rim: '#ffe0a0' },
     soft: true, tex: 'speckle',
     parts: [
+      V('ears', 6, [[14, 18], [6, 10], [2, 7]], 0.6, 0.3), V('ears', 6, [[14, 22], [5, 20], [2, 17]], 0.6, 0.3),
       P('tail', 1, 'accent2', [[15.6, 30], [24.4, 30], [27, 38.6], [20, 36.6], [13, 38.6]]),
       ...PP('ears', 1, 'accent2', [[15, 17], [1, 6], [0.6, 14], [3, 15.4], [2.6, 22], [6, 22.6], [7, 28], [15, 25]]),
       ...PP('ears', 2, 'body', [[15.6, 17.6], [6, 11.4], [5.6, 16.4], [7.8, 17.4], [15, 23]]),

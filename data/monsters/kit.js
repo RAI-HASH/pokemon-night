@@ -7,6 +7,7 @@ export const P = (r, layer, col, pts, x = {}) => ({ r, t: 'p', layer, col, pts, 
 export const T = (r, layer, col, pts, w0, w1, x = {}) => ({ r, t: 'tube', layer, col, pts, w: [w0, w1], ...x });
 export const eyes = (kind, at, x = {}) => ({ r: 'head', t: 'eyes', layer: 8, kind, at, ...x });
 export const mouth = (kind, at) => ({ r: 'head', t: 'mouth', layer: 8, kind, at });
+export const V = (r, layer, pts, w0 = 0.9, w1 = 0.5, x = {}) => ({ r, t: 'vein', layer, col: 'glow', pts, w: [w0, w1], ...x });   // Leuchtader
 export const dots = (r, layer, col, pts, x = {}) => ({ r, t: 'dots', layer, col, pts, ...x });
 export const mx = (pts, c = 20) => pts.map(([x, y]) => [2 * c - x, y]);
 export const TT = (r, layer, col, pts, w0, w1, x = {}, c = 20) => [T(r, layer, col, pts, w0, w1, x), T(r, layer, col, mx(pts, c), w0, w1, x)];
