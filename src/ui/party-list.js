@@ -2,7 +2,7 @@
 // Mit index >= 0 ist eine Zeile markiert (Auswahl, z. B. beim Wechseln im Kampf).
 
 import { drawMonster } from '../monsters/sprite.js';
-import { nameOf, maxHp, typeOf } from '../monsters/monster.js';
+import { nameOf, maxHp, typeOf, lookOf } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import { drawFrame } from './list-box.js';
 
@@ -37,7 +37,7 @@ export function drawPartyList(ctx, W, H, T, { party, index = -1, title = 'TEAM',
       ctx.fillText('▶', x + 2, ry + rowH * 0.25);
     }
     ctx.globalAlpha = fainted ? 0.45 : 1;
-    drawMonster(ctx, m.species, x + pad + font * 0.6, ry, s, { t: time + i });
+    drawMonster(ctx, lookOf(m), x + pad + font * 0.6, ry, s, { t: time + i });
     ctx.globalAlpha = 1;
 
     const tx = x + pad + font * 0.6 + s + pad * 0.6;

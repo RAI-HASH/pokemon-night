@@ -10,6 +10,7 @@ import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
 import { PauseMenu } from '../ui/pause.js';
 import { Shop } from '../ui/shop.js';
+import { FusionMenu } from '../ui/fusion-menu.js';
 import { beep, jingle } from './audio.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
@@ -83,6 +84,7 @@ export class Game {
       getMoney: () => this.money,
       setMoney: (n) => { this.money = n; },
     });
+    this.fusionMenu = new FusionMenu({ getParty: () => this.party });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
       getPlaytime: () => this.playtime,
@@ -124,12 +126,35 @@ export class Game {
     }
     if (entry.give) this._giveStarter(entry.give);
     if (entry.nurse) this._talkToNurse();
+    if (entry.fusion) this._useAltar();
     if (entry.shop) {
       this.dialog.open(['Willkommen im Laden! Was darf es sein?'], () => this.shop.open(entry.shop, () => {
         this.dialog.open('Vielen Dank! Komm bald wieder!');
         this.save();
       }));
     }
+  }
+
+  // ---------------- Fusions-Altar ----------------
+
+  _useAltar() {
+    if (this.party.length < 2) {
+      this.dialog.open(['Ein uralter Kristall-Altar. Er summt leise ...', 'Du brauchst mindestens zwei Monster im Team, um sie zu verschmelzen.']);
+      return;
+    }
+    this.dialog.open(
+      ['Ein uralter Kristall-Altar. Er summt leise ...', 'Hier können zwei Monster für immer zu einem neuen Wesen verschmelzen.'],
+      () => this.fusionMenu.open((child) => {
+        if (!child) return;
+        const { parents, level } = child.custom.fusion;
+        this.dialog.open([
+          `${parents[0]} und ${parents[1]} sind verschmolzen!`,
+          `Neu: ${nameOf(child)} (Fusions-Stufe ${level}${level >= 3 ? ', Endstufe' : ''}).`,
+        ]);
+        beep(523, 0.15); beep(659, 0.15, 0.15); beep(784, 0.15, 0.3); beep(1047, 0.3, 0.45);
+        this.save();
+      }),
+    );
   }
 
   // ---------------- Pflegehaus ----------------
@@ -312,6 +337,8 @@ export class Game {
       this._updateFade(dt);
     } else if (this.heal) {
       this._updateHeal(dt);
+    } else if (this.fusionMenu.active) {
+      this.fusionMenu.update(dt, this.input);
     } else if (this.shop.active) {
       this.shop.update(this.input);
     } else if (this.pause.active) {
@@ -344,6 +371,7 @@ export class Game {
     }
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
+    this.fusionMenu.render(ctx, canvas.width, canvas.height, T);
     this.pause.render(ctx, canvas.width, canvas.height, T);
     if (this.fade) {                               // Überblendung
       const a = Math.min(1, this.fade.t / FADE_SECONDS);

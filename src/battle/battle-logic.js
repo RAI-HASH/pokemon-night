@@ -2,8 +2,7 @@
 // "rng" ist die Zufallsfunktion; in Tests setzen wir eine feste ein.
 
 import { EFFECT } from '../../data/types/types.js';
-import { MONSTERS } from '../../data/monsters/monsters.js';
-import { statsOf, typeOf, movesOf, maxHp } from '../monsters/monster.js';
+import { statsOf, typeOf, movesOf, maxHp, speciesOf } from '../monsters/monster.js';
 
 export function typeFactor(moveType, defenderType) {
   return EFFECT[moveType]?.[defenderType] ?? 1;
@@ -23,13 +22,13 @@ export function calcDamage(attacker, defender, move, rng = Math.random) {
 
 /** Erfahrung fürs Besiegen. */
 export function xpReward(enemy) {
-  return Math.max(1, Math.floor((MONSTERS[enemy.species].xpYield * enemy.level) / 7));
+  return Math.max(1, Math.floor((speciesOf(enemy).xpYield * enemy.level) / 7));
 }
 
 /** Wahrscheinlichkeit (0 bis 1), dass ein Fangstein klappt: je weniger KP, desto besser. */
 export function catchChance(enemy, bonus = 1) {
   const ratio = enemy.hp / maxHp(enemy);
-  const rate = MONSTERS[enemy.species].catchRate / 255;
+  const rate = speciesOf(enemy).catchRate / 255;
   return Math.min(0.95, Math.max(0.05, (1 - 0.7 * ratio) * rate * 1.5 * bonus));
 }
 

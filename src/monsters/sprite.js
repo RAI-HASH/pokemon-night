@@ -6,19 +6,13 @@
 // vergrößert auf den Bildschirm gestempelt.
 
 import { LOOKS } from '../../data/monsters/looks.js';
+import { mix } from './color.js';
 
 const N = 40;                 // Raster
 const OUT = '#1b1b2e';        // Umrissfarbe
 const cache = new Map();
 
 // ---------- Farben ----------
-const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const toHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-function mix(a, b, t) {
-  const A = toRgb(a);
-  const B = toRgb(b);
-  return toHex(A.map((v, i) => v + (B[i] - v) * t));
-}
 const tones = (c) => ({ light: mix(c, '#ffffff', 0.34), base: c, dark: mix(c, '#1b1b2e', 0.32) });
 
 // ---------- Formen ----------

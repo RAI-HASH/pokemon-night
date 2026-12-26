@@ -367,6 +367,23 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
       break;
     }
 
+    case 'altar': {
+      r(0, 0, 16, 16, '#4c4660');
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.5);
+      r(0, 0, 16, 16, `rgba(190,150,255,${0.06 + pulse * 0.14})`);   // violettes Leuchten
+      r(1, 9, 14, 7, OUT);
+      r(2, 10, 12, 5, '#8a88a4');
+      r(2, 10, 12, 1, '#c8c6e0');
+      r(3, 6, 10, 4, OUT);
+      r(4, 7, 8, 2, '#a8a6c4');
+      r(6, 0, 4, 8, OUT);                                           // großer Kristall
+      r(7, 1, 2, 6, '#d8b8ff');
+      r(7, 1, 1, 4, '#ffffff');
+      r(4, 3, 3, 5, OUT); r(5, 4, 1, 3, '#9a8cff');
+      r(10, 4, 3, 4, OUT); r(11, 5, 1, 2, '#7fe4ff');
+      break;
+    }
+
     case 'caveDoor':
       r(0, 0, 16, 16, '#5a5870');
       r(1, 2, 14, 14, OUT);

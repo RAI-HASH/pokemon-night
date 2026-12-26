@@ -14,7 +14,7 @@ import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
 import { STRUGGLE } from '../../data/moves/moves.js';
 import {
-  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy,
+  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy, lookOf,
 } from '../monsters/monster.js';
 import {
   calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove,
@@ -380,10 +380,10 @@ export class Battle {
     const es = Math.min(T * 3.8, areaH * 0.42);    // im Querformat ist weniger Höhe da -> kleiner
     const ps = Math.min(T * 4.4, areaH * 0.5);
     if (!this.enemyHidden && (this.enemy.hp > 0 || this.barE > 0.5)) {
-      drawMonster(ctx, this.enemy.species, ex - es / 2, ey - es * 0.85, es, { t: this.time });
+      drawMonster(ctx, lookOf(this.enemy), ex - es / 2, ey - es * 0.85, es, { t: this.time });
     }
     if (this.active.hp > 0 || this.barP > 0.5) {
-      drawMonster(ctx, this.active.species, px - ps / 2, py - ps * 0.85, ps, { back: true, t: this.time + 1 });
+      drawMonster(ctx, lookOf(this.active), px - ps / 2, py - ps * 0.85, ps, { back: true, t: this.time + 1 });
     }
 
     // Info-Kästen

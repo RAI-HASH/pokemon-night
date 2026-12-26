@@ -1,6 +1,9 @@
-// Ein Monster im Spiel ist ein kleines Objekt: { species, level, xp, hp }.
+// Ein Monster im Spiel ist ein kleines Objekt: { species, level, xp, hp, pp }.
 // Alles andere (Werte, Attacken, Name) wird aus den Daten in data/monsters/ berechnet.
 // So bleibt der Spielstand klein und Änderungen an den Daten wirken sofort.
+//
+// Ausnahme Fusion: Ein verschmolzenes Monster hat keine Art in monsters.js. Es trägt seine
+// Art-Daten selbst mit sich ("custom": Name, Typ, Werte, Attacken, Aussehen, Fusions-Stufe).
 
 import { MONSTERS } from '../../data/monsters/monsters.js';
 import { MOVES } from '../../data/moves/moves.js';
@@ -13,16 +16,25 @@ const calcStat = (base, level, isHp) =>
 /** Gesamte Erfahrung, die man für ein Level braucht. */
 export const xpForLevel = (level) => level ** 3;
 
+/** Die Art-Daten eines Monsters: eigene (Fusion) oder aus monsters.js. */
+export const speciesOf = (m) => m.custom ?? MONSTERS[m.species];
+
+/** Fusions-Stufe: 0 = normales Monster, 1 und 2 = fusioniert, 3 = Endstufe. */
+export const fusionLevel = (m) => m.custom?.fusion?.level ?? 0;
+
+/** Was drawMonster zum Zeichnen braucht: eigenes Aussehen (Fusion) oder die Art-ID. */
+export const lookOf = (m) => m.custom?.look ?? m.species;
+
 export function statsOf(m) {
-  const b = MONSTERS[m.species].base;
+  const b = speciesOf(m).base;
   const l = m.level;
   return { hp: calcStat(b.hp, l, true), atk: calcStat(b.atk, l), def: calcStat(b.def, l), spd: calcStat(b.spd, l) };
 }
 
 export const maxHp = (m) => statsOf(m).hp;
-export const nameOf = (m) => MONSTERS[m.species].name;
-export const typeOf = (m) => MONSTERS[m.species].type;
-export const movesOf = (m) => MONSTERS[m.species].moves.map((id) => MOVES[id]);
+export const nameOf = (m) => speciesOf(m).name;
+export const typeOf = (m) => speciesOf(m).type;
+export const movesOf = (m) => speciesOf(m).moves.map((id) => MOVES[id]);
 export const isAlive = (m) => m.hp > 0;
 
 export function createMonster(species, level) {

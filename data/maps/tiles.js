@@ -14,7 +14,7 @@
 //   E  Regal     p  Pflanze      X  Fußmatte am Ausgang (begehbar)
 // Wald und Höhle
 //   "  Waldboden     t  Kiefer      ^  Felswand     :  Höhlenboden (hier sind Monster)
-//   *  Kristall      A  Höhleneingang / -ausgang (begehbar)
+//   *  Kristall      A  Höhleneingang / -ausgang (begehbar)      V  Fusions-Altar
 
 export const TILE_INFO = {
   '.': { name: 'grass', solid: false },
@@ -53,4 +53,5 @@ export const TILE_INFO = {
   ':': { name: 'caveFloor', solid: false, encounter: true },
   '*': { name: 'crystal', solid: true },
   A: { name: 'caveDoor', solid: false },
+  V: { name: 'altar', solid: true },
 };
