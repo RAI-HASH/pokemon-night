@@ -94,7 +94,14 @@ function hudEnemy(ctx, b, T, x, y, w, h) {
   text(ctx, 'KP', x + pad, y + h - T * 0.72, { size: T * 0.36, color: '#9fb0e0' });
   hpBar(ctx, x + pad + T * 0.75, y + h - T * 0.72, w - pad * 2 - T * 0.55, T * 0.34, b.barE / maxHp(m));
   statusPill(ctx, m, x + pad * 0.6, y + h + T * 0.12, T * 0.34);
-  if (b.trainer) pill(ctx, x + w - T * 0.3, y + h + T * 0.12, `Trainer ${b.trainer.name}`, { size: T * 0.34, bg: '#6a4ab8', align: 'right' });
+  if (b.trainer) {                                           // lange Namen: Schrift verkleinern, damit die Plakette im Bild bleibt
+    const label = `Trainer ${b.trainer.name}`;
+    let ps = T * 0.34;
+    ctx.font = `bold ${ps}px ${FONT}`;
+    const maxW = x + w - T * 0.3 - T * 0.2;
+    while (ps > T * 0.2 && ctx.measureText(label).width + ps * 1.1 > maxW) { ps -= 1; ctx.font = `bold ${ps}px ${FONT}`; }
+    pill(ctx, x + w - T * 0.3, y + h + T * 0.12, label, { size: ps, bg: '#6a4ab8', align: 'right' });
+  }
 }
 
 function hudPlayer(ctx, b, T, x, y, w, h) {

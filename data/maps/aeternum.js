@@ -1,4 +1,5 @@
 // Aeternum: uralte Ruinenstadt, nur mit den drei Ruinenschlüsseln (Tor in Frostzinne). Pflegehaus, Laden, Nacht-Arena und ein Fusions-Altar.
+// Rechts neben der Arena: der Kampfturm (Endgame, Tür 22,4).
 // Im Norden (26,0) führt der Weg zum Nachtgipfel: Der Wächter lässt nur durch, wer das Nacht-Siegel trägt.
 // Alle Zeilen sind 32 Zeichen lang.
 
@@ -12,9 +13,9 @@ export default {
   rows: [
     '^^^^^^^^^^^^^^^^^^^^^^^^^^,^^^^^',
     '^.........................,....^',
-    '^..RRRR.BBBB..NNNNNN......,....^',
-    '^..rMrr.bCbb..nnOnnn......,....^',
-    '^..HHDH.HHDH..HHHDHH......,....^',
+    '^..RRRR.BBBB..NNNNNNYYYY..,....^',
+    '^..rMrr.bCbb..nnOnnnyyyy..,....^',
+    '^..HHDH.HHDH..HHHDHHHHDH..,....^',
     '^kkkk,kkkk,kkkkkk,kkkkkkkk,kkkk^',
     '^kkkk,kkkk,kkkkkk,kkkkkkkk,kkkk^',
     '^kkkk,kkkk,kkkkkk,kkkkkkkk,kkkk^',
@@ -43,6 +44,7 @@ export default {
     '10,4': { map: 'laden_ae', x: 4, y: 6, dir: 'up' },
     '17,4': { map: 'arena_nacht', x: 4, y: 7, dir: 'up' },
     '16,25': { map: 'frostzinne', x: 25, y: 1, dir: 'down' },
+    '22,4': { map: 'kampfturm', x: 4, y: 6, dir: 'up' },
     '26,0': { map: 'nachtgipfel', x: 12, y: 28, dir: 'up' },
   },
 

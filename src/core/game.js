@@ -21,9 +21,10 @@ import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
 import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
+import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
-import { ITEMS } from '../../data/items/items.js';
+import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
 import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 import { MAPS } from '../../data/maps/index.js';
@@ -187,6 +188,7 @@ export class Game {
       return;
     }
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
+    if (entry.tower) this._towerTalk();
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
@@ -214,6 +216,69 @@ export class Game {
       return;
     }
     this.dialog.open(q.ask);
+  }
+
+  // ---------------- Kampfturm (Endgame) ----------------
+
+  _towerTalk() {
+    const t = ensureTower(this.flags);
+    if (!this.flags.defeated[TOWER_CHAMPION_FLAG]) {
+      this.dialog.open(['Der Kampfturm ist nur für Champions.', 'Besiege erst den Champion in der Liga, dann darfst du dein Glück versuchen.']);
+      return;
+    }
+    const record = t.best ? `Deine beste Serie: ${t.best} von ${TOWER_ROUNDS} Kämpfen. Serien gewonnen: ${t.wins}.` : 'Du hast noch keine Serie gespielt.';
+    this.dialog.open([
+      `Bereit für ${TOWER_ROUNDS} Kämpfe am Stück? ${record}`,
+      'Dein Team wird jetzt gesund gepflegt. Zwischen den Kämpfen gibt es keine Pause!',
+    ], () => this._towerBegin());
+  }
+
+  _towerBegin() {
+    healAll(this.party);
+    this.tower = { round: 1 };
+    this._towerBattle();
+  }
+
+  _towerBattle() {
+    const round = this.tower.round;
+    const level = towerLevel(this.party, round);
+    const t = towerTrainer(round, level);
+    const [first, ...queue] = t.team.map((m) => createMonster(m.species, m.level));
+    this.battle = new Battle({
+      party: this.party,
+      items: this.items,
+      enemy: first,
+      onSeen: (m) => markSeen(this.flags, m),
+      ...this._battleEnv(),
+      trainer: { name: t.name, queue, reward: t.reward },
+      addCaught: () => 'party',
+      addMoney: (n) => { this.money += n; },
+      onEnd: (result) => this._towerEnd(result),
+    });
+  }
+
+  _towerEnd(result) {
+    this._endBattle(result);                                     // Niederlage: zurück ins Pflegehaus; Sieg: Entwicklungen prüfen
+    const t = ensureTower(this.flags);
+    const round = this.tower?.round ?? 0;
+    if (result !== 'win' || !round) { this.tower = null; return; }
+    t.best = Math.max(t.best, round);
+    if (round < TOWER_ROUNDS) {
+      this.tower.round++;
+      this.dialog.open([`Runde ${round} von ${TOWER_ROUNDS} geschafft!`, 'Der nächste Gegner betritt die Halle ...'], () => { this.towerNext = true; });
+      return;
+    }
+    const prize = towerPrize(towerLevel(this.party, TOWER_ROUNDS));
+    t.wins++;
+    this.money += prize.money;
+    const lines = [`Alle ${TOWER_ROUNDS} Kämpfe gewonnen! Das ist eine Serie für die Ruhmeshalle!`, `Du erhältst ${prize.money} ${MONEY_NAME}.`];
+    for (const [id, n] of Object.entries(prize.items)) {
+      this.items[id] = (this.items[id] ?? 0) + n;
+      lines.push(`Du bekommst ${n}× ${ITEMS[id].name}.`);
+    }
+    this.tower = null;
+    this.dialog.open(lines);
+    this.save();
   }
 
   /** Beerenbusch: pflücken, wenn Beeren dran sind. */
@@ -583,6 +648,10 @@ export class Game {
     this.beepAge += dt;
     this.envTimer = (this.envTimer ?? 0) + dt;
     if (this.envTimer >= 1) { this.envTimer = 0; this._refreshEnv(); }       // Uhr und Wetter einmal pro Sekunde ansehen
+    if (this.towerNext && !this.battle && !this.fade && !this.evolution.active && !this.dialog.active) {   // nächster Turm-Kampf
+      this.towerNext = false;
+      if (this.tower) this._towerBattle();
+    }
     if (this.battle) {
       this.battle.update(dt, this.input);
     } else if (this.fade) {
