@@ -5,8 +5,12 @@
 // Schreibweise "Name|Text": Im Spiel erscheint ein Namensschild über der Textbox (siehe ui/dialog.js).
 
 /** Rheas Team: ihr Start-Monster schlägt deins, dazu gemeinsame Begleiter. */
+// Rheas Start-Monster hat sich genauso entwickelt wie deins: ab Level 16 zweite, ab Level 36 dritte Stufe.
+const STUFEN = { glimmo: ['glimmo', 'flammolch', 'magmador'], tropfi: ['tropfi', 'flutlachs', 'tidenwal'], laubi: ['laubi', 'sprossbock', 'eichenkoenig'] };
+const stufe = (id, level) => STUFEN[id][level >= 36 ? 2 : level >= 16 ? 1 : 0];
+
 function rival(counterLevel, others) {
-  const mk = (counter) => [{ species: counter, level: counterLevel }, ...others.map(([species, level]) => ({ species, level }))];
+  const mk = (counter) => [{ species: stufe(counter, counterLevel), level: counterLevel }, ...others.map(([species, level]) => ({ species, level }))];
   return { glimmo: mk('tropfi'), tropfi: mk('laubi'), laubi: mk('glimmo') };
 }
 

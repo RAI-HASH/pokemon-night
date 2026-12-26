@@ -32,11 +32,14 @@ test('Rhea wählt immer das Monster, das gegen dein Start-Monster gewinnt, und w
   let last = 0;
   for (let i = 1; i <= 5; i++) {
     const t = TRAINERS_STORY[`rhea_${i}`];
-    for (const s of STARTERS) assert.equal(t.teamBy[s][0].species, counter[s], `rhea_${i} gegen ${s}`);
+    const root = (id) => (MONSTERS[id].evolvesFrom ? root(MONSTERS[id].evolvesFrom.id) : id);   // Rheas Monster darf schon entwickelt sein
+    for (const s of STARTERS) assert.equal(root(t.teamBy[s][0].species), counter[s], `rhea_${i} gegen ${s}`);
     const top = Math.max(...t.teamBy.glimmo.map((m) => m.level));
     assert.ok(top > last, `rhea_${i} muss stärker sein als der Kampf davor`);
     last = top;
     assert.equal(t.teamBy.glimmo.length, t.teamBy.tropfi.length);
+    if (i === 3) assert.equal(t.teamBy.glimmo[0].species, 'flutlachs', 'Rhea ist entwickelt (Stufe 2 ab Level 16)');
+    if (i === 4) assert.equal(t.teamBy.laubi[0].species, 'magmador', 'Stufe 3 ab Level 36');
   }
 });
 
