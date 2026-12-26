@@ -15,6 +15,23 @@ Eigene Monster, eigene Story.
 Hochformat ist das Hauptlayout, Querformat funktioniert auch.
 Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 Sekunden).
 
+## Spielablauf (aktueller Stand)
+
+1. Am Start stehen drei Podeste: Feuer, Wasser, Pflanze. Mit A nimmst du dein erstes Monster (endgültig!) und bekommst 5 Fangsteine.
+2. Im hohen Gras tauchen wilde Monster auf. Im Kampf: **Kampf** (Attacke wählen), **Fangen** (Fangstein werfen, geht besser bei wenig KP) oder **Flucht**.
+3. Siegen gibt Erfahrung und Level-Aufstiege. Verlierst du, wirst du im Dorf gesund gepflegt.
+4. Im Pflegehaus (Tür des Hauses) werden alle Monster geheilt. Das Team siehst du im START-Menü.
+
+Team, Box, Fangsteine und Fortschritt stehen im Spielstand und gehen nicht verloren.
+
+## Tests
+
+```bash
+npm test
+```
+
+Prüft die Kampf-Rechnung (Typen, Schaden, Fangen, Level-Aufstieg). Läuft im Terminal, ohne Browser.
+
 ## Offline und Icon
 
 - Offline-Modus: `public/sw.js` (Service Worker) speichert alle Spieldateien im Handy. Neue Dateien dort in `FILES` eintragen und `CACHE_VERSION` erhöhen.

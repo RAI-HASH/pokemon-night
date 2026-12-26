@@ -82,7 +82,7 @@ export class Dialog {
   }
 }
 
-function wrap(ctx, text, maxWidth) {
+export function wrap(ctx, text, maxWidth) {
   const lines = [];
   let line = '';
   for (const word of text.split(' ')) {

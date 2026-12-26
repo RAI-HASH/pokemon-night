@@ -15,4 +15,7 @@ const input = new Input({
 
 const game = new Game($('game'), $('screen'), input);
 game.start();
+
+// Nur zum Testen am Laptop: in der Browser-Konsole erreichbar als window.__game
+if (location.hostname === 'localhost') window.__game = game;
 registerOffline();

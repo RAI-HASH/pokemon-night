@@ -18,6 +18,8 @@ export class World {
     this.w = map.rows[0].length;
     this.h = map.rows.length;
     this.time = 0;
+    this.onInteract = () => {};   // wird vom Spiel gesetzt: A vor einem Feld mit Eintrag in map.interact
+    this.onStep = null;           // wird vom Spiel gesetzt: nach jedem Schritt; true = Schrittfolge stoppen
     this.p = {
       x: player.x, y: player.y, dir: player.dir,
       fromX: player.x, fromY: player.y,
@@ -35,7 +37,7 @@ export class World {
     return !t || t.solid;
   }
 
-  update(dt, input, dialog) {
+  update(dt, input) {
     const p = this.p;
     this.time += dt;
     if (p.turnTimer > 0) p.turnTimer -= dt;
@@ -43,9 +45,9 @@ export class World {
     // A = mit dem Feld vor dir interagieren
     if (!p.moving && input.consume('a')) {
       const [dx, dy] = VEC[p.dir];
-      const text = this.map.interact?.[`${p.x + dx},${p.y + dy}`];
-      if (text) {
-        dialog.open(text);
+      const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];
+      if (entry) {
+        this.onInteract(entry);
         return;
       }
     }
@@ -57,7 +59,7 @@ export class World {
       const need = 1 - p.progress;
       if (budget >= need) {
         budget -= need;
-        this._finishStep();
+        if (this._finishStep()) break;      // z. B. wildes Monster aufgetaucht
       } else {
         p.progress += budget;
         budget = 0;
@@ -93,6 +95,12 @@ export class World {
     p.fromX = p.x;
     p.fromY = p.y;
     p.stepCount++;
+    return this.onStep?.(p.x, p.y) ?? false;
+  }
+
+  /** Setzt die Figur sofort auf ein Feld (z. B. zurück zum Start nach einer Niederlage). */
+  teleport({ x, y, dir }) {
+    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0 });
   }
 
   /** Was gespeichert werden muss. */

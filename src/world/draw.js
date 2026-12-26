@@ -65,6 +65,27 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time) {
       r(3, 2, 10, 14, '#7a4a24');
       r(10, 9, 2, 2, '#f2d03c');
       break;
+    case 'tallgrass': {
+      r(0, 0, 16, 16, '#4f9a38');
+      const sway = Math.sin(time * 3 + tx * 1.7 + ty) > 0 ? 1 : 0;    // Gras wiegt sich leicht
+      for (const [gx, gy] of [[2, 4], [8, 3], [12, 5], [5, 9], [11, 11], [2, 13]]) {
+        r(gx + sway, gy, 1, 5, '#2f7d32');
+        r(gx + 1, gy + 1, 1, 4, '#6ac04a');
+        r(gx + 2 - sway, gy, 1, 5, '#2f7d32');
+      }
+      break;
+    }
+    case 'pedestal': {
+      grass();
+      r(3, 9, 10, 7, '#8a8a9c');
+      r(2, 7, 12, 3, '#c9c9d8');
+      // Farbe der Kugel je nach Spalte: Feuer (rot), Wasser (blau), Pflanze (grün)
+      const orb = { 14: '#f0803c', 15: '#4a90e2', 16: '#5cc05a' }[tx] ?? '#f2d03c';
+      r(5, 2, 6, 6, '#1b1b2e');
+      r(6, 3, 4, 4, orb);
+      r(6, 3, 1, 1, '#ffffff');
+      break;
+    }
     case 'sign':
       grass();
       r(7, 8, 2, 8, '#6b4423');
