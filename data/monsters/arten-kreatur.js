@@ -1,6 +1,6 @@
 // Entwicklungsstufen im Erwachsenen-Stil (Aussehen: looks-kreatur.js, Pokédex: dex.js).
 // evolvesFrom: { id, level }  = aus welchem Monster und ab welchem Level es sich entwickelt.
-// Der Entwicklungs-Vorgang selbst ist noch nicht im Spiel eingebaut (kommt in einer eigenen Runde).
+// Der Vorgang steht in src/monsters/evolution.js (Szene: src/ui/evolution-scene.js).
 // "unplaced" = noch in keiner Karte als wildes Monster eingetragen.
 
 export const ARTEN_KREATUR = {

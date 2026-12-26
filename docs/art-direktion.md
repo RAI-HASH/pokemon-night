@@ -53,7 +53,7 @@ Maßstab sind die acht Konzeptbilder des Spielers (Stabil/Ruhig, Schnell/Instink
 - Attacken-Animationen: jede Attacke mit eigener Animation
 - Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen): mehr Körperformen (Raubvogel, Schlange, Drache, Meerestier), Schatten-/Leuchteffekte, Posen statt immer Frontansicht, Entwicklungsreihen für die ersten Monster
 
-- Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
+- ~~Entwicklungs-Vorgang im Spiel~~ ist da (README Punkt 29). Offen: Entwicklungs-Stufen für die anderen Monster (brauchen neue Zeichnungen)
 - Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen
 - Alle Monster in die Karten verteilen (Wildnis, Arenen, Seltene)
 

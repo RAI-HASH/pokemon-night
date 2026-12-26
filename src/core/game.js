@@ -18,6 +18,7 @@ import { sceneFor } from '../battle/battle-scene.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
+import { EvolutionScene } from '../ui/evolution-scene.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import { ITEMS } from '../../data/items/items.js';
@@ -92,6 +93,7 @@ export class Game {
       getMoney: () => this.money,
       setMoney: (n) => { this.money = n; },
     });
+    this.evolution = new EvolutionScene();
     this.fusionMenu = new FusionMenu({ getParty: () => this.party });
     this.boxMenu = new BoxMenu({ getParty: () => this.party, getBox: () => this.box });
     this.pause = new PauseMenu({
@@ -482,6 +484,9 @@ export class Game {
       const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };      // zuletzt besuchtes Pflegehaus
       this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
       this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Pflegehaus gesund gepflegt.']);
+    } else {
+      // Hat ein Monster das Entwicklungs-Level erreicht? Dann folgt die Entwicklungs-Szene.
+      this.evolution.start(this.party, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() });
     }
     this.save();
   }
@@ -537,6 +542,8 @@ export class Game {
       this.battle.update(dt, this.input);
     } else if (this.fade) {
       this._updateFade(dt);
+    } else if (this.evolution.active) {
+      this.evolution.update(dt, this.input);
     } else if (this.heal) {
       this._updateHeal(dt);
     } else if (this.fusionMenu.active) {
@@ -563,6 +570,7 @@ export class Game {
       return;
     }
     this.world.render(ctx, canvas.width, canvas.height, T);
+    if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
       ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
       ctx.textAlign = 'center';
