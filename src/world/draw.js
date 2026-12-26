@@ -185,17 +185,42 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       }
       break;
 
-    case 'tallgrass': {
-      r(0, 0, 16, 16, '#3f8f34');
-      r(0, 11, 16, 5, '#2f7a2c');
-      const sway = Math.sin(time * 3 + tx * 1.7 + ty) > 0 ? 1 : 0;   // Gras wiegt sich leicht
-      for (const [gx, gy] of [[1, 3], [6, 2], [11, 4], [3, 8], [9, 9], [13, 10]]) {
-        r(gx + sway, gy, 1, 6, '#1f5a22');
-        r(gx + 1, gy - 1, 1, 7, '#7ad852');
-        r(gx + 2 - sway, gy, 1, 6, '#2f7a2c');
-        r(gx + 1, gy - 1, 1, 1, '#c8f6a0');
-      }
-      edges((n) => n !== 'tallgrass', 1, '#1f5a22');
+    case 'tallgrass': {                                              // hohes Gras: Büschel aus drei Halmen, versetzt wie Ziegel, nahtlos
+      r(0, 0, 16, 16, (tx + ty) % 2 ? '#2a7a2e' : '#2e822f');
+      r(0, 7, 16, 1, 'rgba(8,40,18,0.35)'); r(0, 15, 16, 1, 'rgba(8,40,18,0.35)');
+      const STAMP = [                                               // L hell, M mittel, D dunkel, . leer
+        '....L....',
+        '.L..L..L.',
+        '.L..M..M.',
+        '.M.LM.LM.',
+        '.MMLMMLM.',
+        '..MMMMM..',
+        '..DMMMD..',
+        '...DDD...',
+      ];
+      const COL = { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };
+      const stamp = (sx, sy, k) => {
+        const px = (x, y) => (x >= 0 && y >= 0 && x < 9 && y < 8) ? STAMP[y][x] : '.';
+        for (let y = -1; y <= 8; y++) for (let x = -1; x <= 9; x++) {   // Umriss: leere Nachbarn von Farbpixeln
+          if (px(x, y) !== '.') continue;
+          if (px(x - 1, y) !== '.' || px(x + 1, y) !== '.' || px(x, y - 1) !== '.' || px(x, y + 1) !== '.') r(sx + x, sy + y, 1, 1, '#154016');
+        }
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) {
+          const c = STAMP[y][x];
+          if (c === '.') continue;
+          const lean = y < 2 && k ? sway : 0;                        // Spitzen wiegen sich
+          r(sx + x + lean, sy + y, 1, 1, COL[c]);
+        }
+      };
+      const sway = Math.sin(time * 3 + tx * 1.7 + ty * 0.9) > 0.2 ? 1 : 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox, oy, T, T);
+      ctx.clip();
+      stamp(-0.5, -0.5, 1); stamp(7.5, -0.5, 1);                    // obere Reihe
+      stamp(-4.5, 7.5, 0); stamp(3.5, 7.5, 0); stamp(11.5, 7.5, 0); // untere Reihe, um halbe Breite versetzt
+      ctx.restore();
+      edges((n) => n !== 'tallgrass', 1, '#154016');
       break;
     }
 
