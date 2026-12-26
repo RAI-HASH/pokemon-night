@@ -10,6 +10,7 @@ import { isUsable, useItemOn } from '../systems/items/use-item.js';
 import { swapParty } from '../systems/team/team.js';
 import { drawMonsterReport } from './monster-report.js';
 import { nameOf } from '../monsters/monster.js';
+import { WorldMapView } from './world-map.js';
 
 
 export class PauseMenu {
@@ -21,7 +22,7 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {} }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf' }) {
     this.teamIndex = 0;              // Auswahl in der Team-Liste
     this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
     this.swapFrom = -1;              // Platz, der gerade getauscht wird
@@ -29,6 +30,12 @@ export class PauseMenu {
     this.questIndex = 0;
     this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
     this.dex = new DexView({ getFlags });
+    this.worldMap = new WorldMapView({           // Weltkarte: besuchte Orte, mit Flügelpass auch zum Hinfliegen
+      getVisited: () => getFlags().visited ?? {},
+      getHere,
+      getFlyTargets: () => this.getFlyTargets(),
+      onFly: (t) => { this.close(); this.onFly(t); },
+    });
     this.getAbilities = getAbilities;
     this.getFlyTargets = getFlyTargets;     // [{ id, name }] besuchte Städte (nur mit Flügelpass)
     this.onFly = onFly;
@@ -45,7 +52,7 @@ export class PauseMenu {
     this.getBadges = getBadges;
     this.badgeTotal = badgeTotal;
     this.active = false;
-    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'target' | 'skills' | 'fly' | 'dex'
+    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'target' | 'skills' | 'fly' | 'dex' | 'map'
     this.index = 0;
     this.message = '';
     this.time = 0;
@@ -53,7 +60,7 @@ export class PauseMenu {
 
   /** Menüpunkte: "Reisen" gibt es erst mit dem Flügelpass. */
   labels() {
-    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge'];
+    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern');
     return l;
@@ -85,6 +92,11 @@ export class PauseMenu {
 
     if (this.view === 'dex') {
       if (this.dex.update(input, d)) this.view = 'menu';
+      return;
+    }
+
+    if (this.view === 'map') {
+      if (this.worldMap.update(input, d)) this.view = 'menu';
       return;
     }
 
@@ -123,6 +135,7 @@ export class PauseMenu {
       if (choice === 'Beutel') { this.view = 'bag'; this.bagIndex = 0; this.message = ''; }
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Aufträge') { this.view = 'quests'; this.questIndex = 0; }
+      if (choice === 'Karte') { this.view = 'map'; this.worldMap.open(); }
       if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
@@ -161,6 +174,7 @@ export class PauseMenu {
     else if (this.view === 'quests') this._renderQuests(ctx, W, H, T);
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
     else if (this.view === 'dex') this.dex.render(ctx, W, H, T);
+    else if (this.view === 'map') this.worldMap.render(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
   }
 

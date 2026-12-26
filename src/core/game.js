@@ -33,6 +33,7 @@ import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets } from '../world/gates.js';
+import { istKartenOrt } from '../systems/weltkarte/weltkarte.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -82,7 +83,7 @@ export class Game {
     this.flags.badges ??= [];       // Orden
     this.flags.abilities ??= {};    // Fähigkeiten: { sichel: true, ... } (data/world/abilities.js)
     this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
-    this.flags.visited ??= {};      // besuchte Städte (Karten mit "fly"): { voltburg: true }
+    this.flags.visited ??= {};      // besuchte Orte (Städte, Dörfer, Routen; Weltkarte und Schnellreise): { voltburg: true }
     this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
@@ -111,6 +112,7 @@ export class Game {
       getMoney: () => this.money,
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
+      getHere: () => this.world.map.id,
       getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
       getQuests: () => questLog({ flags: this.flags, party: this.party, box: this.box, items: this.items }),
       onEvolve: (mon, to) => this.evolution.startForced(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() }),
@@ -134,8 +136,8 @@ export class Game {
   _hookWorld() {
     const w = this.world;
     const setMap = w.setMap.bind(w);                  // besuchte Städte merken (für die Schnellreise)
-    w.setMap = (map, pos) => { setMap(map, pos); if (map.fly) this.flags.visited[map.id] = true; };
-    if (w.map?.fly) this.flags.visited[w.map.id] = true;
+    w.setMap = (map, pos) => { setMap(map, pos); if (map.fly || istKartenOrt(map.id)) this.flags.visited[map.id] = true; };
+    if (w.map?.fly || istKartenOrt(w.map?.id)) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
     w.onStep = (x, y) => this._onStep(x, y);
     w.can = (id) => !!this.flags.abilities[id];
