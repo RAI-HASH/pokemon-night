@@ -71,7 +71,7 @@ Dann im Browser `http://localhost:8080/public/index.html` öffnen.
 | `src/ui/` | Menüs, Textboxen, HUD |
 | `data/` | Reine Spieldaten (Monster, Attacken, Typen, Items, Karten, Story, Arenen) |
 | `assets/` | Grafiken, Tilesets, Schriften, Musik, Soundeffekte |
-| `docs/` | Spielidee, Story, Monsterliste, Smaragd-Analyse, Fusions-Konzept |
+| `docs/` | Spielidee, Story, Monsterliste, Smaragd-Analyse, Fusions-Konzept, Welt-Layout (Karten-Netz mit Sperren und Rückwegen) |
 | `tools/` | Hilfsskripte (z. B. Sprites bauen) |
 | `tests/` | Tests |
 

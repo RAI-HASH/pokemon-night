@@ -1,0 +1,173 @@
+# Welt-Layout: ein Netz statt einer Kette
+
+**Ziel (von dir):** Die Karte soll wie bei Pokémon Smaragd gebaut sein. Nicht „jede Straße führt zur nächsten Stadt“,
+sondern ein verzweigtes Netz mit Kurven, Ecken, Kanten, Sackgassen und Rückwegen. Man muss zwischen Städten hin
+und her laufen: erst Stadt 5, dann zurück zu Stadt 3, dann Stadt 7, dann wieder Stadt 5.
+
+Grundlage: die Smaragd-Screenshots (Städte mit Pflegezentrum und Laden, Routen mit Gras und Wasser, Brücken, Insel
+mit Höhleneingang, Wüste mit Ruine, Kaufhaus mit Regalen) und allgemeines Wissen über den Aufbau von Smaragd.
+Wir übernehmen das **Bauprinzip**. Orte, Namen, Karten und Reihenfolge sind **eigen**.
+
+## 1. Was die Smaragd-Karte richtig macht
+
+| Prinzip | Wie es wirkt | Bei uns |
+|---|---|---|
+| **Knotenpunkte (Hubs)** | Eine Stadt hat 3 bis 4 Ausgänge. Man kommt mehrfach vorbei und wählt jedes Mal einen anderen. | Voltburg ist der Hub in der Mitte. |
+| **Sperren mit Schlüssel** | Büsche, Felsen, Wasser, Klippen, dunkle Höhlen. Man sieht den Weg, kommt aber noch nicht durch. | Fähigkeiten (siehe 3), jede von einem Arenaleiter oder aus einem Dungeon. |
+| **Wächter** | Ein Mensch versperrt den Weg, bis man etwas erledigt hat. | NPC mit Bedingung („Erst Arena 2 gewinnen!“). |
+| **Rückwege** | Der Schlüssel für Ort A liegt in Ort B, der Schlüssel für B in C. | Die Reisekette in Abschnitt 4. |
+| **Abkürzungen und Schleifen** | Später öffnet sich ein Weg, der zwei bekannte Städte direkt verbindet. | Einbahn-Türen, die nur von einer Seite aufgehen. |
+| **Sackgassen mit Belohnung** | Ein Abzweig endet an einem Gegenstand, einem seltenen Monster oder einem Geheimnis. | Pro Route mindestens ein Abzweig. |
+| **Schnellreise** | Nach dem Flug-Pass fliegt man zu jeder besuchten Stadt. | Flügelpass nach Arena 5. |
+| **Orte mit eigener Rolle** | Jede Stadt hat etwas Besonderes: Kaufhaus, Hafen, Mine, Spielhalle. | Siehe Abschnitt 5. |
+
+## 2. Die Orte
+
+Nummern gelten als Namen im Plan. Die Arena-Reihenfolge ist die **Stärke-Reihenfolge** (Wildmonster und Trainer
+auf den Wegen sind entsprechend stark). Die **Besuchs-Reihenfolge** ist anders, siehe Abschnitt 4.
+
+| Nr. | Ort | Besonderheit | Arena (Typ, Leiter-Level) |
+|---|---|---|---|
+| S1 | **Startdorf** (steht) | Heimat, Wohnhaus, Pflegehaus, Laden, Weg in den Flüsterwald | keine |
+| S2 | **Kristallstadt** (Route steht, wird zur Stadt) | Kristallmarkt, erste Arena | 1: Pflanze (Kira, steht), Lv 10 bis 12 |
+| S3 | **Salzbucht** | Hafen mit Fähre, Fischmarkt, Kampfschule | 2: Wasser, Lv 16 bis 18 |
+| S4 | **Voltburg** | **Hub in der Mitte**, Kraftwerk, Kaufhaus (3 Stockwerke), Spielhalle | 3: Elektro, Lv 22 bis 24 |
+| S5 | **Felsheim** | Bergwerk, Werkstatt (Crafting), Edelstein-Händler | 4: Gestein, Lv 28 |
+| S6 | **Windkamm** | Klippenstadt, Häuser auf Stelzen, Flugschule | 5: Flug, Lv 33 |
+| S7 | **Nebelmoor** | Sumpfstadt, Stege statt Straßen, Geisterturm | 6: Geist, Lv 38 |
+| S8 | **Aschendorf** | Vulkan, heiße Quellen, Schmiede | 7: Feuer, Lv 44 |
+| S9 | **Perlinsel** | Tropeninsel, nur per Boot, Tauchen | 8: Normal, Lv 50 |
+| S9b | **Frostzinne** | Berggipfel mit Schnee (neuer Typ „Eis“ später) | 9: Eis (neu), Lv 56 |
+| S10 | **Aeternum** | uralte Ruinenstadt, nur mit 3 Ruinenschlüsseln | 10: Nacht (neu), Lv 62 |
+| Liga | **Nachtgipfel** | 4 Liga-Trainer und der Champion | danach |
+
+Dazu kleine Orte ohne Arena: Pilzhain (Handwerker, Zutaten), Sandweiler (Wüstenruine), ein Leuchtturm,
+zwei Inseln, ein Geisterhaus. Das sind die Sackgassen mit Belohnung.
+
+## 3. Sperren und Fähigkeiten (die „Schlüssel“)
+
+Eigene Namen statt der bekannten Zauber. Jede Fähigkeit ist ein Gegenstand, der im Spielstand gemerkt wird.
+
+| Fähigkeit | Räumt aus dem Weg | Bekommt man |
+|---|---|---|
+| **Sichel** | dichte Büsche | Arena 1, Kristallstadt |
+| **Leuchtkristall** | dunkle Höhlen (Licht) | Ende der Kristallhöhle (nahe Startdorf) |
+| **Floß** | Wasserwege | Arena 2, Salzbucht |
+| **Kraftring** | schwere Felsbrocken verschieben | Arena 4, Felsheim |
+| **Kletterhaken** | Felswände und Klippen | Geisterturm, Nebelmoor |
+| **Flügelpass** | Schnellreise zu besuchten Städten | Arena 5, Windkamm |
+| **Taucherglocke** | Unterwasser-Stellen, Perlen | Perlinsel |
+| **Aschenschuhe** | Lavafelder | Arena 7, Aschendorf |
+| **Ruinenschlüssel 1, 2, 3** | Tor nach Aeternum | je ein Dungeon (Perlinsel-Tiefe, Frostzinne, Windkamm-Ruine) |
+
+Weitere Sperren ohne Gegenstand: **Wächter** (Story-Bedingung), **Einbahn-Türen** (gehen nur von einer Seite auf),
+**Brücke kaputt** (bis das Kraftwerk läuft).
+
+## 4. Reisekette: so läuft man hin und her
+
+Das ist die Antwort auf „Stadt 5, dann zurück zu Stadt 3, dann Stadt 7, dann Stadt 5“. Jeder Pfeil ist ein Grund, den
+Weg zu laufen. Die Zahlen sind die Orte aus Abschnitt 2.
+
+1. **S1 Startdorf** → Starter wählen → S2.
+2. **S2 Kristallstadt**: Arena 1 gewinnen. Belohnung: **Sichel**. Wächter öffnet den Weg nach Westen.
+3. **S3 Salzbucht**: Die Fähre ist kaputt, der Hafenmeister braucht einen Kristallkern. Der liegt tief in der Kristallhöhle, **zurück bei S1**.
+4. **Zurück nach S1** (Flüsterwald, die Büsche weichen jetzt der Sichel) → Kristallhöhle → **Leuchtkristall** und Kristallkern.
+5. **Wieder S3**: Kern abgeben, Arena 2 gewinnen. Belohnung: **Floß**.
+6. **S3 → S4 Voltburg** über das Wasser. Das Kraftwerk steht still, Arena 3 ist gesperrt. Ein Techniker schickt dich nach Westen.
+7. **S4 → S5 Felsheim**: Bergwerk (dunkel, geht dank Leuchtkristall). Dynamo-Teil holen. Arena 4 gewinnen. Belohnung: **Kraftring**.
+8. **Zurück nach S4**: Dynamo einbauen, Kraftwerk läuft, Arena 3 gewinnen. Die Brücke nach Osten wird repariert.
+9. **S4 → S6 Windkamm** (Felsbrocken auf dem Pfad weg mit dem Kraftring). Arena 5. Belohnung: **Flügelpass**.
+10. **Flug zurück nach S2** (Schnellreise!). Von dort Weg nach Osten: Flussroute mit Floß und Sichel → **S7 Nebelmoor**.
+11. **S7**: Arena 6. Im Geisterturm der **Kletterhaken**.
+12. **S7 → S8 Aschendorf** (Felswand nur mit Kletterhaken). Arena 7. Belohnung: **Aschenschuhe**.
+13. **S3 Hafen → S9 Perlinsel** (Fähre läuft jetzt wieder). Arena 8, **Taucherglocke**, Ruinenschlüssel 1 unter Wasser.
+14. **S9b Frostzinne** (von S6 aus über eine Klippe, die man erst jetzt erreicht): Arena 9, Ruinenschlüssel 2.
+15. **Windkamm-Ruine** (zurück bei S6): Ruinenschlüssel 3.
+16. **S10 Aeternum**: Arena 10, dann **Nachtgipfel** (Liga) über das Lavafeld mit den Aschenschuhen.
+
+Gezählte Wege zurück: S1 wird zweimal betreten (Start und Kern), S3 dreimal, S4 dreimal, S2 zweimal. Die Strecke geht
+also wirklich im Zickzack durch die Karte.
+
+### Schematische Karte (ohne Maßstab)
+
+```
+                         [S10 Aeternum] ·········· [Liga Nachtgipfel]
+                               ¦ (3 Schlüssel)           ¦ (Lava)
+   [S6 Windkamm] ─── Pfad ─── ¦ ─── [S9b Frostzinne]   [S8 Aschendorf]
+        │ Felsbrocken         ¦                              ║ Kletterhaken
+        │                     ¦                              ║
+   [S5 Felsheim] ─ Mine ─ [S4 VOLTBURG] ════ Brücke ════ [S7 Nebelmoor]
+        │                  ║    ║                              ║
+        │ Küstenpfad       ║    ║ Einbahn-Tür                  ║ Fluss + Floß
+        │                  ║    ╚══ Route 3 (Büsche) ══╗       ║
+   [S3 Salzbucht] ═ Wasser ╝                            ║       ║
+        │      ╲                                        ║       ║
+        │       ╲ Fähre ········ [S9 Perlinsel]         ║       ║
+   Route 2 (Wächter)                                    ║       ║
+        │                                               ║       ║
+   [S2 Kristallstadt] ───────────────────────────────── ╝ ──────╝
+        │
+   [S1 Startdorf] ── Flüsterwald ── Kristallhöhle
+```
+
+Linien: `─` freier Weg, `═` Weg mit Sperre, `·` besondere Verbindung (Fähre, Schlüssel, Lava).
+
+## 5. Gebäude und Läden pro Ort
+
+Alle Orte außer Mini-Dörfern haben **Pflegehaus** (grünes Dach, heilt, PC) und **Laden** (blaues Dach).
+Der Warenbestand wächst mit dem Fortschritt. Dazu Besonderes:
+
+| Gebäude | Wo | Zweck | Dach |
+|---|---|---|---|
+| Pflegehaus | jede Stadt | heilen (KP und PP), PC-Box | grün |
+| Laden | jede Stadt | Tränke, Bälle, später Heilmittel | blau |
+| Arena | S2 bis S10 | Leiter, Orden | violett |
+| Kaufhaus (3 Stockwerke) | S4 | Lehrbücher (Attacken beibringen), Ausrüstung, Geschenke | orange, groß |
+| Spielhalle | S4 | Minispiele um Münzen | rosa |
+| Werkstatt | S5 | Crafting (Bälle, Tränke, Ausrüstung aus Erzen) | braun |
+| Fischmarkt und Hafen | S3 | Zutaten, Fähre | türkis |
+| Kampfschule | S3 | Tipps zu Typen, Übungskämpfe | grau |
+| Flugschule | S6 | Flügelpass-Quest, Schnellreise-Auskunft | weiß |
+| Schmiede | S8 | Ausrüstung | rotbraun |
+| Fusions-Altar | Kristallhöhle (steht), Perlinsel-Tiefe, Aeternum | Monster verschmelzen | Stein |
+| Wohnhäuser | überall | Hinweise, Geschenke, kleine Aufgaben | gelb |
+
+## 6. Wie viel Karte ist das?
+
+Grob 10 Städte mit je 4 bis 6 Innenräumen, rund 15 Routen, rund 10 Dungeons. Das sind etwa **100 Karten**.
+Das ist ein Projekt über viele Runden, nicht über einen Abend. Wir bauen daher in Abschnitten, und nach jedem
+Abschnitt ist das Spiel spielbar.
+
+## 7. Technische Umsetzung (wie die Karten das können)
+
+1. **Welt-Daten** `data/world/world.js`: alle Orte und Verbindungen als Liste. Jede Verbindung kann eine Bedingung haben
+   (`requires: 'sichel'`, `requires: { defeated: 'kira' }` ...).
+2. **Fähigkeiten im Spielstand** (`flags.abilities`), Anzeige im Pause-Menü.
+3. **Sperr-Felder** in `data/maps/tiles.js`: Busch (Sichel), Felsbrocken (Kraftring), Klippe (Kletterhaken), Wasser
+   (Floß), dunkles Feld (Leuchtkristall), Lava (Aschenschuhe). Begehbar nur mit der passenden Fähigkeit.
+4. **Wächter-NPCs** mit Bedingung und zwei Texten (vorher, nachher).
+5. **Einbahn-Türen** (Warp nur von einer Seite).
+6. **Schnellreise-Menü** nach dem Flügelpass.
+7. **Test, der die Reisekette prüft** (`tests/welt.test.js`): Spielt den Plan am Computer durch. Alle Orte müssen erreichbar
+   sein, jede Fähigkeit muss in der richtigen Reihenfolge erhältlich sein, es darf keine Sackgasse ohne Ausweg geben
+   (Spiel unlösbar), und die Reisekette muss mindestens die Rückwege aus Abschnitt 4 enthalten.
+8. **Karten-Prüfer** für alle Karten (gibt es schon: Warps, feste Felder, Wege).
+
+## 8. Bauplan in Abschnitten
+
+| Abschnitt | Inhalt | Danach spielbar |
+|---|---|---|
+| A | Sperr-System (Fähigkeiten, Büsche, Wächter, Einbahn-Türen), Welt-Daten, Reise-Test | Kristallstadt zur Stadt ausbauen: Arena 1 öffnet den Weg nach Westen |
+| B | Route 2, **Salzbucht**, Hafen-Quest mit Rückweg in die Kristallhöhle, Arena 2 | S1 bis S3, erster Rückweg |
+| C | Floßroute, **Voltburg (Hub)**, Route nach Felsheim, Bergwerk, Dynamo, Arena 3 und 4 | S4 und S5, Hin und Her |
+| D | **Windkamm**, Kraftring-Pfad, Flügelpass und Schnellreise | S6, Schnellreise |
+| E | Nebelmoor, Geisterturm, Aschendorf | S7 und S8 |
+| F | Perlinsel, Tauchen, Frostzinne, Ruinen, Aeternum, Liga | Ende des Spiels |
+
+Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen braucht.
+
+## 9. Offene Fragen an dich
+
+- Passen die Namen und Typen der Arenen? (Der 9. und 10. Typ, **Eis** und **Nacht**, gibt es noch nicht.)
+- Soll Aeternum erst ganz am Ende frei sein (so oben) oder früher sichtbar, aber verschlossen?
+- Fähre als Reise (Bildschirm-Überblendung) oder zum Selberlaufen auf dem Wasser?
