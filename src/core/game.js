@@ -114,6 +114,7 @@ export class Game {
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
       getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
+      onEvolve: (mon, to) => this.evolution.startForced(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() }),
       getFlyTargets: () => (this.flags.abilities.fluegelpass
         ? Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name }))
         : []),

@@ -9,6 +9,7 @@ import { drawMonster } from '../monsters/sprite.js';
 import { MONSTERS } from '../monsters/registry.js';
 import { TYPES } from '../../data/types/types.js';
 import { DEX } from '../../data/monsters/dex.js';
+import { ITEMS } from '../../data/items/items.js';
 import { dexList, dexCounts, stateOf } from '../systems/dex/dex.js';
 import { abilityIdOf } from '../monsters/ability.js';
 import { ABILITIES } from '../../data/monsters/faehigkeiten.js';
@@ -141,7 +142,7 @@ export class DexView {
     if (st !== 'unknown') {
       const name = (mid) => (stateOf(flags, mid) === 'unknown' ? '???' : MONSTERS[mid].name);
       const parts = [];
-      if (sp.evolvesFrom?.id) parts.push(`Entwickelt sich aus ${name(sp.evolvesFrom.id)}`);
+      if (sp.evolvesFrom?.id) parts.push(`Entwickelt sich aus ${name(sp.evolvesFrom.id)}${sp.evolvesFrom.stone ? ` mit ${ITEMS[sp.evolvesFrom.stone].name}` : ''}`);
       if (sp.evolvesTo?.length) parts.push(`wird zu ${sp.evolvesTo.map(name).join(' oder ')}`);
       if (parts.length) text(ctx, parts.join(', '), x + pad, y + h - pad * 2.9, { size: Math.round(small * 0.85), color: C.inkSoft });
     }

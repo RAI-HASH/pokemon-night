@@ -30,6 +30,15 @@ export class EvolutionScene {
     return true;
   }
 
+  /** Entwicklung durch einen Stein: nur dieses eine Monster, ohne Abbrechen (der Stein ist schon verbraucht). */
+  startForced(mon, to, { onEvolved = () => {}, onDone = () => {} } = {}) {
+    this.queue = [{ mon, to, forced: true }];
+    this.onEvolved = onEvolved;
+    this.onDone = onDone;
+    this.active = true;
+    this._next();
+  }
+
   _next() {
     this.cur = this.queue.shift();
     if (!this.cur) {
@@ -43,7 +52,7 @@ export class EvolutionScene {
     this.newLook = to;
     this.phase = 'glow';
     this.t = 0;
-    this.lines = [`Nanu? ${this.oldName} verändert sich!`, '(B = abbrechen)'];
+    this.lines = [`Nanu? ${this.oldName} verändert sich!`, ...(this.cur.forced ? [] : ['(B = abbrechen)'])];
   }
 
   update(dt, input) {
@@ -51,7 +60,7 @@ export class EvolutionScene {
     this.t += dt;
     const { mon, to } = this.cur;
     if (this.phase === 'glow') {
-      if (input.consume('b')) {
+      if (input.consume('b') && !this.cur.forced) {
         declineEvolution(mon);
         this.phase = 'text';
         this.lines = [`${this.oldName} hat sich doch nicht verändert.`];

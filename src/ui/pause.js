@@ -18,7 +18,8 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}) }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), onEvolve = () => {} }) {
+    this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
     this.dex = new DexView({ getFlags });
     this.getAbilities = getAbilities;
     this.getFlyTargets = getFlyTargets;     // [{ id, name }] besuchte Städte (nur mit Flügelpass)
@@ -180,6 +181,12 @@ export class PauseMenu {
       if (r.ok) {
         const items = this.getItems();
         items[this.bagItem]--;
+        if (r.evolveTo) {                                        // Stein: Menü zu, Entwicklungs-Szene
+          this.view = 'bag';
+          this.close();
+          this.onEvolve(party[this.targetIndex], r.evolveTo);
+          return;
+        }
         if (!(items[this.bagItem] > 0)) this.view = 'bag';       // aufgebraucht: zurück in den Beutel
       }
     }

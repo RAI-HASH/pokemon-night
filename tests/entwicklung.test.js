@@ -14,7 +14,7 @@ const input = (...keys) => ({ consume: (k) => keys.includes(k) });
 test('Entwicklungs-Daten: Ziel und Quelle passen zusammen, Level sind sinnvoll und steigen', () => {
   let n = 0;
   for (const [id, sp] of Object.entries(MONSTERS)) {
-    if (!sp.evolvesFrom) continue;
+    if (!sp.evolvesFrom || sp.evolvesFrom.stone) continue;                // Stein-Entwicklungen: eigener Test unten
     n++;
     const from = MONSTERS[sp.evolvesFrom.id];
     assert.ok(from, `${id}: Vorstufe ${sp.evolvesFrom.id} fehlt`);

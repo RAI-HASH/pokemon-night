@@ -56,6 +56,7 @@ test('Entwicklungen verweisen auf echte Arten, nie im Kreis', () => {
     if (!sp.evolvesFrom) continue;
     const parent = MONSTERS[sp.evolvesFrom.id];
     assert.ok(parent, `${id}: Vorstufe fehlt`);
+    if (sp.evolvesFrom.stone) continue;                          // Stein-Entwicklung: kein Level
     assert.ok(parent.evolvesTo.includes(id));
     assert.ok(sp.evolvesFrom.level >= 16 && sp.evolvesFrom.level <= 100);
     const seen = new Set([id]);                                  // Kette nach oben darf nie im Kreis laufen

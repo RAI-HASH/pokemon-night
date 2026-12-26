@@ -18,6 +18,12 @@ export function evolutionFor(m) {
   return null;
 }
 
+/** Passt dieser Stein zu diesem Monster? Gibt die Ziel-Art zurück (id) oder null. Fusionen entwickeln sich nicht. */
+export function stoneTarget(m, stoneId) {
+  if (m.custom || m.hp == null) return null;
+  return (MONSTERS[m.species]?.evolvesTo ?? []).find((id) => MONSTERS[id]?.evolvesFrom?.stone === stoneId) ?? null;
+}
+
 /** Alle Monster im Team, die sich jetzt entwickeln können: [{ mon, to }]. */
 export function pendingEvolutions(party) {
   return party.map((mon) => ({ mon, to: evolutionFor(mon) })).filter((e) => e.to);

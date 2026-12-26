@@ -14,7 +14,7 @@ const side = (kind, at, x = {}) => eyes(kind, at, { facing: -1, ...x });
  * Formt ein Aussehen um: streckt/staucht um den Punkt (ax, ay). sx = breiter/schmaler, sy = höher/flacher.
  * Alle Teile (Ellipsen, Vielecke, Röhren, Punkte, Augen, Mund) werden mitgenommen.
  */
-function reshape(look, { sx = 1, sy = 1, ax = 20, ay = 39 }, { colors = {}, keep = () => true, extra = [], ...rest } = {}) {
+export function reshape(look, { sx = 1, sy = 1, ax = 20, ay = 39 }, { colors = {}, keep = () => true, extra = [], ...rest } = {}) {
   const X = (x) => ax + (x - ax) * sx;
   const Y = (y) => ay + (y - ay) * sy;
   const k = (sx + sy) / 2;
