@@ -51,6 +51,8 @@ import { ORTE } from './orte.js';
 import { baueOrte, findeAnschluss } from '../../src/world/ortbau.js';
 import { WILDNISSE } from './wildnis.js';
 import { baueWildnisse } from '../../src/world/wildnis.js';
+import { STRECKEN } from './strecken.js';
+import { verlaengereRouten } from '../../src/world/strecken.js';
 import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
@@ -72,11 +74,13 @@ export const MAPS = Object.fromEntries(
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
+// Alte Hauptrouten verlängern: alter Teil bleibt als Mitte, davor und dahinter neue Abschnitte (data/maps/strecken.js)
+export const STRECKEN_FEHLEND = verlaengereRouten(STRECKEN, MAPS);
 // Neue Dörfer und Städte (data/maps/orte.js, Bauplan: src/world/ortbau.js)
 export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
 
 // Auftraggeber der neuen Orte (Nebenquests) auf freie Plätze
-for (const o of ORTE) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id), ...RHEA_FIGUREN.filter((r) => r.ort === o.id)]));
+for (const o of ORTE) if (MAPS[o.id]) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id), ...RHEA_FIGUREN.filter((r) => r.ort === o.id)]));
 
 // Wildnis: lange Routen mit eigener Höhle am Ende (data/maps/wildnis.js, Bauplan: src/world/wildnis.js)
 export const WILDNIS_FEHLEND = baueWildnisse(WILDNISSE, MAPS, findeAnschluss);

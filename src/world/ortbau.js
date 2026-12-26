@@ -218,6 +218,26 @@ export function findeAnschluss(eltern, seite, spec, belegt) {
   if (seite === 's') for (let x = 3; x < w - 3; x++) if (randig(R[h - 1][x]) && [x - 1, x, x + 1].every((i) => okBoden(R[h - 2][i])) && !nah(x, h - 2, 4)) kand.push([x, h - 1, x, h - 2, 'up']);
   if (seite === 'w') for (let y = 3; y < h - 3; y++) if (randig(R[y][0]) && [y - 1, y, y + 1].every((j) => okBoden(R[j][1])) && !nah(1, y, 4)) kand.push([0, y, 1, y, 'right']);
   if (seite === 'e') for (let y = 3; y < h - 3; y++) if (randig(R[y][w - 1]) && [y - 1, y, y + 1].every((j) => okBoden(R[j][w - 2])) && !nah(w - 2, y, 4)) kand.push([w - 1, y, w - 2, y, 'left']);
+  if (!kand.length) {
+    // Dicker Rand (z. B. verlängerte Routen): bis zu 7 Felder tief nach Boden suchen; die Felder dazwischen werden zum Weg (6. Eintrag)
+    const at = (x, y) => R[y]?.[x] ?? '';
+    const [dx, dy, len, dir] = { n: [0, 1, w, 'down'], s: [0, -1, w, 'up'], w: [1, 0, h, 'right'], e: [-1, 0, h, 'left'] }[seite];
+    for (let i = 3; i < len - 3; i++) {
+      const [ex, ey] = { n: [i, 0], s: [i, h - 1], w: [0, i], e: [w - 1, i] }[seite];
+      if (!randig(at(ex, ey))) continue;
+      const gang = [];
+      for (let d = 1; d <= 7; d++) {
+        const [x, y] = [ex + dx * d, ey + dy * d];
+        const quer = dx ? [[x, y - 1], [x, y], [x, y + 1]] : [[x - 1, y], [x, y], [x + 1, y]];
+        if (quer.every(([a, b]) => okBoden(at(a, b)))) {
+          if (!nah(x, y, 4) && gang.length) kand.push([ex, ey, x, y, dir, gang.slice()]);
+          break;
+        }
+        if (!randig(at(x, y))) break;
+        gang.push([x, y]);
+      }
+    }
+  }
   if (!kand.length) return null;
   return kand[Math.floor(hash01(`${spec.id}a`, 7) * kand.length)];
 }
@@ -240,7 +260,7 @@ export function baueOrte(orte, maps) {
     belegt[spec.eltern].push([ex, ey]);
     // Eltern: Ausgang im Rand
     const rows = eltern.rows.map((r) => r);
-    rows[ey] = rows[ey].slice(0, ex) + ',' + rows[ey].slice(ex + 1);
+    for (const [gx, gy] of [[ex, ey], ...(stelle[5] ?? [])]) rows[gy] = rows[gy].slice(0, gx) + ',' + rows[gy].slice(gx + 1);
     maps[spec.eltern] = {
       ...eltern,
       rows,

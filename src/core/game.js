@@ -5,7 +5,7 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
-import { loadGame, saveGame, requestPersistentStorage } from './save.js';
+import { loadGame, saveGame, requestPersistentStorage, umrechnen } from './save.js';
 import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
 import { pill } from '../ui/theme.js';
@@ -69,7 +69,7 @@ export class Game {
   start() {
     const saved = loadGame();
     const map = MAPS[saved?.player?.map] ?? MAPS.startdorf;
-    const player = saved?.player ?? map.spawn;
+    const player = umrechnen(saved?.player, map) ?? map.spawn;
 
     // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
     this.party = saved?.party ?? [];

@@ -48,3 +48,14 @@ export async function requestPersistentStorage() {
     /* nicht schlimm, wenn der Browser es ablehnt */
   }
 }
+
+/**
+ * Rechnet den gespeicherten Platz auf die heutige Karte um. Verlängerte Routen (src/world/strecken.js) haben ein
+ * "layout" und einen "versatz": Wer auf der alten, kurzen Route gespeichert hat, steht danach an derselben Stelle im
+ * alten Teil, der jetzt in der Mitte liegt. Gibt null zurück, wenn kein Platz gespeichert ist.
+ */
+export function umrechnen(player, map) {
+  if (!player) return null;
+  if (!map?.versatz || (player.layout ?? 0) >= (map.layout ?? 0) || player.map !== map.id) return player;
+  return { ...player, x: player.x + map.versatz.dx, y: player.y + map.versatz.dy, layout: map.layout };
+}

@@ -81,9 +81,10 @@ function setzeSicher(g, start, cells) {
  * Gibt { rows, ausgang:[x,y], ankunft:[x,y,dir], hoehle:[x,y], vorHoehle:[x,y], npcs, interact, trainer:[{id,x,y,dir}] } zurück.
  */
 export function baueRoute(spec, ein) {
-  const gel = WILD_GELAENDE[spec.thema];
+  const gel = { ...WILD_GELAENDE[spec.thema], ...(spec.rand ? { rand: spec.rand } : {}) };   // rand: anderer Randbewuchs (z. B. wie die alte Route)
   const id = spec.id;
-  const WC = 28;                                  // Breite (quer zur Laufrichtung)
+  const WC = spec.breite ?? 28;                   // Breite (quer zur Laufrichtung)
+  const durch = spec.ende != null;                // Durchgang (Verlängerung einer alten Route) statt Höhle am Ende
   const LC = spec.laenge ?? 56;                   // Länge
   // Bauen in "Normallage": Eingang unten (v = LC-1), Höhle oben. Am Ende wird gedreht.
   const c = Array.from({ length: LC }, () => Array(WC).fill(gel.g));
@@ -100,19 +101,22 @@ export function baueRoute(spec, ein) {
   }
   for (let u = 0; u < WC; u++) { c[LC - 1][u] = gel.rand; }
 
-  // ---- Felswand mit Höhleneingang oben ----
-  for (let v = 0; v < 4; v++) for (let u = 0; u < WC; u++) c[v][u] = v === 0 ? gel.rand : gel.wand;
-  for (let u = 0; u < WC; u++) if (zufall(id, 'wand', u) < 0.4) c[4][u] = c[4][u] === gel.g ? gel.wand : c[4][u];   // Wand bröckelt unregelmäßig
-  const hoehleU = 9 + Math.floor(zufall(id, 'hu') * 10);
+  // ---- Felswand mit Höhleneingang oben (bei einem Durchgang: nur Rand, Öffnung bei "ende") ----
+  if (!durch) {
+    for (let v = 0; v < 4; v++) for (let u = 0; u < WC; u++) c[v][u] = v === 0 ? gel.rand : gel.wand;
+    for (let u = 0; u < WC; u++) if (zufall(id, 'wand', u) < 0.4) c[4][u] = c[4][u] === gel.g ? gel.wand : c[4][u];   // Wand bröckelt unregelmäßig
+  } else for (let u = 0; u < WC; u++) c[0][u] = gel.rand;
+  const hoehleU = durch ? spec.ende : 9 + Math.floor(zufall(id, 'hu') * 10);
+  const zielV = durch ? 0 : 4;
   // ---- Weg: von unten nach oben, Wegpunkte alle ~10 Felder, zwei Felder breit ----
-  const eingangU = 8 + Math.floor(zufall(id, 'eu') * 12);
+  const eingangU = 6 + Math.floor(zufall(id, 'eu') * (WC - 13));
   const punkte = [[eingangU, LC - 1]];
-  const schritte = Math.max(3, Math.round((LC - 10) / 10));
+  const schritte = Math.max(1, Math.round((LC - 10) / 10));
   for (let k = 1; k <= schritte; k++) {
-    const v = Math.round(LC - 1 - (k * (LC - 7)) / (schritte + 1));
+    const v = Math.round(LC - 1 - (k * (LC - 1 - zielV - 2)) / (schritte + 1));
     punkte.push([6 + Math.floor(zufall(id, 'wp', k) * (WC - 13)), v]);
   }
-  punkte.push([hoehleU, 4]);
+  punkte.push([hoehleU, zielV]);
   const wegFeld = (u, v) => { for (const du of [0, 1]) { set(u + du, v, gel.weg); weg.add(`${u + du},${v}`); } };
   for (let i = 0; i < punkte.length - 1; i++) {
     const [u0, v0] = punkte[i], [u1, v1] = punkte[i + 1];
@@ -123,9 +127,14 @@ export function baueRoute(spec, ein) {
   }
   c[LC - 1][eingangU + 1] = gel.rand;                              // Eingang ist ein Feld breit
   weg.delete(`${eingangU + 1},${LC - 1}`);
-  set(hoehleU, 3, 'A');
-  set(hoehleU + 1, 4, gel.g);
-  weg.add(`${hoehleU},3`);
+  if (durch) {                                                     // Öffnung ist ein Feld breit
+    c[0][hoehleU + 1] = gel.rand;
+    weg.delete(`${hoehleU + 1},0`);
+  } else {
+    set(hoehleU, 3, 'A');
+    set(hoehleU + 1, 4, gel.g);
+    weg.add(`${hoehleU},3`);
+  }
 
   // ---- Abschnitte ----
   const THEMEN = spec.abschnitte ?? ['gras', 'wald', 'see', 'gras', 'lichtung', 'felsen', 'gras', 'wald'];
@@ -133,14 +142,14 @@ export function baueRoute(spec, ein) {
     for (let v = cv - rv; v <= cv + rv; v++) for (let u = cu - ru; u <= cu + ru; u++) {
       const d = ((u - cu) / (ru + 0.5)) ** 2 + ((v - cv) / (rv + 0.5)) ** 2;
       const rauh = 0.75 + zufall(id, `b${cu}${cv}`, u * 97 + v) * 0.35;
-      if (d <= rauh && inC(u, v) && v > 4 && v < LC - 1) fn(u, v, d);
+      if (d <= rauh && inC(u, v) && v > (durch ? 1 : 4) && v < LC - 1) fn(u, v, d);
     }
   };
   const frei = (u, v) => inC(u, v) && c[v][u] === gel.g && !weg.has(`${u},${v}`);
   const verstecke = [];                                            // Kandidaten für Fundstücke (Sackgassen)
   const bandHoehe = 10;
   let band = 0;
-  for (let v0 = LC - 3; v0 > 7; v0 -= bandHoehe, band++) {
+  for (let v0 = LC - 3; v0 > (durch ? 4 : 7); v0 -= bandHoehe, band++) {
     const thema = THEMEN[band % THEMEN.length];
     const vMitte = v0 - Math.floor(bandHoehe / 2);
     const z = (n) => zufall(id, `ab${band}`, n);
@@ -178,8 +187,8 @@ export function baueRoute(spec, ein) {
   for (let v = 0; v < LC; v++) for (let u = 0; u < WC; u++) { const [x, y] = lage(u, v); g[y][x] = c[v][u]; }
   const [ax, ay] = lage(eingangU, LC - 1);
   const [ix, iy] = lage(eingangU, LC - 2);
-  const [hx, hy] = lage(hoehleU, 3);
-  const [vx, vy] = lage(hoehleU, 4);
+  const [hx, hy] = lage(hoehleU, durch ? 0 : 3);
+  const [vx, vy] = lage(hoehleU, durch ? 0 : 4);
   const DIR_REIN = { s: 'up', n: 'down', w: 'right', e: 'left' }[ein];
   const DIR_RAUS = { s: 'down', n: 'up', w: 'left', e: 'right' }[ein];
   const wegXY = new Set([...weg].map((k) => { const [u, v] = k.split(',').map(Number); return lage(u, v).join(','); }));
@@ -268,7 +277,7 @@ export function baueRoute(spec, ein) {
   const schildPos = [[1, 0], [-1, 0], [2, 0], [-2, 0], [0, -1]].map(([dx, dy]) => {
     const rx = { s: [dx, -2 + dy], n: [dx, 2 - dy], w: [2 - dy, dx], e: [-2 + dy, dx] }[ein];
     return [ix + rx[0], iy + rx[1]];
-  }).find(([x, y]) => g[y]?.[x] === gel.g && !wegXY.has(`${x},${y}`) && setzeSicher(g, start, [[x, y, 'S']]));
+  }).find(([x, y]) => spec.schild && g[y]?.[x] === gel.g && !wegXY.has(`${x},${y}`) && setzeSicher(g, start, [[x, y, 'S']]));
   if (schildPos) interact[`${schildPos[0]},${schildPos[1]}`] = spec.schild;
 
   return {
@@ -457,7 +466,7 @@ export function baueWildnisse(liste, maps, findeAnschluss) {
     const ein = GEGENSEITE[spec.seite];
     const { route, hoehle1, hoehle2, ausgang, ankunft } = baueWildnis(spec, ein);
     const rows = eltern.rows.slice();
-    rows[ey] = rows[ey].slice(0, ex) + ',' + rows[ey].slice(ex + 1);
+    for (const [gx, gy] of [[ex, ey], ...(stelle[5] ?? [])]) rows[gy] = rows[gy].slice(0, gx) + ',' + rows[gy].slice(gx + 1);
     maps[spec.eltern] = { ...eltern, rows, warps: { ...(eltern.warps ?? {}), [`${ex},${ey}`]: { map: spec.id, x: ankunft[0], y: ankunft[1], dir: ankunft[2] } } };
     const rRows = route.rows.slice();
     const weg = WILD_GELAENDE[spec.thema].weg;

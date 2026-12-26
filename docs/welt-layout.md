@@ -242,3 +242,26 @@ Sieben neue Gebiete, je eine lange Route und eine Höhle mit zwei Stockwerken, d
 
 Neues Gebiet: Eintrag in `data/maps/wildnis.js` und zwei Punkte in `data/world/weltkarte.js` (Route und Höhle). Der Test `tests/wildnis.test.js` prüft Türen, Erreichbarkeit, Trainer, Fundstücke und Stufen.
 
+## 8. Verlängerte Hauptrouten (Runde 7)
+
+Die sieben alten Hauptrouten waren 14 bis 26 Felder lang, die Smaragd-Vorbilder etwa 60 bis 100. Statt sie neu zu zeichnen,
+bleibt der alte Teil als Mitte stehen (`src/world/strecken.js`):
+
+1. Die Route hat genau zwei Hauptausgänge an gegenüberliegenden Rändern. Vor jeden kommt ein neuer Abschnitt
+   (Bauplan von `baueRoute` als „Durchgang“: Öffnung statt Höhle am Ende), quer wird auf 24 Felder verbreitert.
+2. Alles mit Koordinaten wird um `versatz` verschoben: Türen, Schilder, Funde, versteckte Funde, Figuren, Story-Szenen.
+3. Türen anderer Karten, die am alten Ausgang ankamen, kommen jetzt am neuen Ende an.
+4. Die Dörfer an den Routen werden erst danach angebaut (`baueOrte`); bei einem dicken Rand gräbt `findeAnschluss`
+   einen kurzen Weg bis zum Boden.
+5. Alte Spielstände: Die Karte hat `layout: 2` und `versatz`; `umrechnen()` in `src/core/save.js` verschiebt den
+   gespeicherten Platz, wenn er noch aus der Zeit vor der Verlängerung stammt.
+
+| Route | Größe | Gelände der neuen Abschnitte | Stufe neue Trainer |
+|---|---|---|---|
+| Route 2 | 76 × 24 | Wald | 9 |
+| Floßroute | 24 × 62 | Küste | 13 |
+| Route 3 | 78 × 24 | Fels | 19 |
+| Route 4 | 24 × 74 | Fels | 27 |
+| Route 5 | 82 × 24 | Moor | 35 |
+| Route 6 | 24 × 74 | Asche | 42 |
+| Frostpfad | 78 × 24 | Frost | 52 |

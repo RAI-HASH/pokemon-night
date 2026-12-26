@@ -146,7 +146,8 @@ test('Jede Sperre auf einer Karte lässt sich mit einer erreichbaren Fähigkeit 
 test('Die Büsche in Route 2 und im Wald sind erst mit der Sichel passierbar, dahinter liegen Fundstücke', () => {
   const none = explore({ winFights: false });
   const all = explore({ winFights: true });
-  const items = [['fluesterwald', '2,12'], ['route2', '17,2'], ['kristallhoehle', '14,1']];
+  const v = MAPS.route2.versatz ?? { dx: 0, dy: 0 };                    // Route 2 ist verlängert: der alte Teil liegt um 'versatz' verschoben
+  const items = [['fluesterwald', '2,12'], ['route2', `${17 + v.dx},${2 + v.dy}`], ['kristallhoehle', '14,1']];
   for (const [map, key] of items) {
     const [x, y] = key.split(',').map(Number);
     assert.ok(MAPS[map].interact[key].item, `${map} ${key} ist kein Fundstück`);

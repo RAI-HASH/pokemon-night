@@ -267,7 +267,7 @@ export class World {
   /** Was gespeichert werden muss. */
   snapshot() {
     const { x, y, dir } = this.p;     // bei laufendem Schritt: das Zielfeld
-    return { map: this.map.id, x, y, dir };
+    return { map: this.map.id, x, y, dir, ...(this.map.layout ? { layout: this.map.layout } : {}) };
   }
 
   render(ctx, W, H, T) {
