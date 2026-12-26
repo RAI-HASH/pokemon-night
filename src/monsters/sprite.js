@@ -8,6 +8,7 @@
 // Darstellungen auf halbe und viertel Größe vorgerechnet, damit es nie flimmert.
 
 import { LOOKS } from './registry.js';
+import { BILDER } from '../../data/monsters/bilder.js';
 import { mix, toRgb } from './color.js';
 
 const BASE = 40;              // Raster, in dem die Looks beschrieben sind
@@ -370,6 +371,36 @@ function buildImages(look, back) {
   return images;                       // groß -> klein
 }
 
+// ---------- Fertige Bilder (data/monsters/bilder.js) ----------
+const bilder = new Map();      // id -> Image (geladen) oder null (lädt noch / fehlt)
+function bildFor(id) {
+  if (!BILDER.includes(id)) return null;
+  if (!bilder.has(id)) {
+    bilder.set(id, null);
+    const img = new Image();
+    img.onload = () => bilder.set(id, img);
+    img.src = new URL(`../../assets/sprites/monsters/${id}.png`, import.meta.url).href;
+  }
+  return bilder.get(id);
+}
+
+/** Zeichnet das fertige Bild (gleiche Fußlinie und Größe wie die Code-Zeichnung). Gibt false zurück, wenn es keins gibt oder es noch lädt. */
+function drawBild(ctx, id, x, y, size, back, t) {
+  const img = bildFor(id);
+  if (!img) return false;
+  const bob = Math.round(Math.sin(t * 3) * 0.03 * size);
+  const k = Math.min(size / img.width, size / img.height);
+  const w = img.width * k;
+  const h = img.height * k;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.save();
+  if (back) { ctx.translate(Math.round(x + size), 0); ctx.scale(-1, 1); x = 0; }      // eigenes Monster im Kampf: schaut nach rechts
+  ctx.drawImage(img, Math.round(x + (size - w) / 2), Math.round(y + bob + size - h), Math.round(w), Math.round(h));
+  ctx.restore();
+  return true;
+}
+
 /**
  * Zeichnet ein Monster.
  * @param spec  Art-ID (z. B. 'glimmo') oder direkt ein Aussehen (für Fusionen)
@@ -377,6 +408,7 @@ function buildImages(look, back) {
  * @param opts  back: von hinten zeigen, t: Zeit für das sanfte Wippen
  */
 export function drawMonster(ctx, spec, x, y, size, { back = false, t = 0 } = {}) {
+  if (typeof spec === 'string' && drawBild(ctx, spec, x, y, size, back, t)) return;     // fertiges Bild hat Vorrang
   const look = typeof spec === 'string' ? LOOKS[spec] : spec;
   const key = `${typeof spec === 'string' ? spec : JSON.stringify(spec)}|${back}`;
   // Seitenansicht-Tiere (Einzel-Auge mit "facing") haben keine Rückseite: Beim eigenen Monster wird das Tier gespiegelt gezeigt, es schaut dann nach rechts zum Gegner.

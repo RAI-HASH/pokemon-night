@@ -88,3 +88,11 @@ Dateien: Aussehen `data/monsters/looks-tiere.js`, Werte `arten-tiere.js`, Pokéd
 **Seitenansicht:** Die Tiere schauen nach links und haben ein einzelnes Auge (`eyes(kind, [x, y], { facing: -1 })`). Das eigene Monster im Kampf wird gespiegelt gezeigt (schaut nach rechts zum Gegner), weil Seitenansichten keine Rückseite haben. Das macht `drawMonster` in `sprite.js` automatisch, sobald ein Auge ein `facing` hat.
 
 **Neue Tier-Monster bauen:** Zuerst überlegen, welches Tier es ist (Skelett: Wirbelsäule als `tube`, Beine als `tube`, Kopf als Ellipse), dann Gesicht und Details. Nie den Körper eines anderen Monsters kopieren und nur die Farbe ändern.
+
+## Fertige Monster-Bilder (statt Code-Zeichnung)
+
+Code-gezeichnete Formen erreichen die Qualität gemalter Konzeptbilder nur begrenzt. Darum kann jedes Monster ein fertiges Bild bekommen:
+1. PNG mit transparentem Hintergrund (Monster freigestellt, möglichst quadratisch, ca. 512×512, Blick nach links) nach `assets/sprites/monsters/<id>.png`.
+2. ID in `data/monsters/bilder.js` eintragen. Ohne Eintrag bleibt die Code-Zeichnung.
+3. Pfad in `public/sw.js` bei `FILES` eintragen, `CACHE_VERSION` erhöhen.
+Das Spiel nutzt das Bild automatisch überall (Kampf, Team, Box, Fusion). Das eigene Monster im Kampf wird gespiegelt. Ein Test prüft, dass Datei und Art existieren.
