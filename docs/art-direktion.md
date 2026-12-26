@@ -32,7 +32,7 @@ Maßstab sind die acht Konzeptbilder des Spielers (Stabil/Ruhig, Schnell/Instink
 - Augenart `glossy` (`s` = Größe, `lid` = wütender Lid-Schnitt 0 bis 1), Mund `dot`.
 - Look-Schalter `soft` (blaugrauer statt schwarzer Umriss, 19 statt 13 Helligkeitsstufen) und `tex: 'speckle'` (feine Körnung). Alle Monster laufen über `soft`.
 - Die zwölf Natur-Monster sind neu entworfen (`data/monsters/looks-natur.js`). Zunderfux, Klippkrab und Laternix sind die Jungtiere ihrer Reihen und entstehen mit `junior()` aus der Endform (kleiner, große Kinderaugen).
-- Noch im alten Stil: die 14 ersten Monster (Glimmo bis Quallo), sie bekommen den neuen Stil in der nächsten Runde.
+- Auch die 14 ersten Monster (Glimmo bis Quallo) sind neu gezeichnet (`data/monsters/looks-start.js`). Gemeinsame Bausteine in `data/monsters/kit.js`. Augen-Option `base` ändert die Augenfarbe (Schemi: gelb).
 
 ## Wie ein neues Monster entsteht
 
@@ -51,7 +51,7 @@ Maßstab sind die acht Konzeptbilder des Spielers (Stabil/Ruhig, Schnell/Instink
 
 - Alle anderen Menüs (Pause, Laden, Team, Box, Fusion, Titel) im neuen Design
 - Attacken-Animationen: jede Attacke mit eigener Animation
-- Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen): die 14 ersten Monster neu, mehr Körperformen, Schatten-/Leuchteffekte
+- Monster-Qualität weiter anheben (Ziel: wie von einem Spielestudio entworfen): mehr Körperformen (Raubvogel, Schlange, Drache, Meerestier), Schatten-/Leuchteffekte, Posen statt immer Frontansicht, Entwicklungsreihen für die ersten Monster
 
 - Entwicklungs-Vorgang im Spiel (`evolvesFrom` ist als Daten da, aber nichts löst die Entwicklung aus)
 - Weitere Baupläne: Flug-Raubvogel, Schlange, Insekt, Drache, Meerestier, Pflanzenwesen

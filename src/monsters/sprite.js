@@ -235,11 +235,12 @@ function drawEyes(g, part, colors) {
       const rx = 2.5 * s;
       const ry = 3.1 * s;
       const sign = left ? 1 : -1;                                    // Lid: nach innen geneigt (wütend); 0 = offen
-      const lidAt = (px) => y - ry * 0.62 + sign * (part.lid ?? 0) * ry * 0.7 * ((px - x) / rx);
+      const lid = part.lid ?? 0;
+      const lidAt = (px) => y - ry * (0.95 - 0.45 * lid) + sign * lid * ry * 0.6 * ((px - x) / rx);
       const shape = ellipse(x * K, y * K, rx * K, ry * K);
       const base = shape.inside;
-      if (part.lid) shape.inside = (px, py) => base(px, py) && py / K > lidAt(px / K);
-      g.paint(shape, '#0a0f24', { ring: true, shade: false });
+      if (part.lid > 0.05) shape.inside = (px, py) => base(px, py) && py / K > lidAt(px / K);
+      g.paint(shape, part.base ?? '#0a0f24', { ring: true, shade: false });
       g.paint({ ...ellipse(x * K, (y + ry * 0.38) * K, rx * 0.72 * K, ry * 0.5 * K), inside: (px, py) => shape.inside(px, py) && ((px / K - x) / (rx * 0.72)) ** 2 + ((py / K - y - ry * 0.38) / (ry * 0.5)) ** 2 <= 1 }, part.iris ?? '#27408a', { ring: false, shade: false });
       g.disc(x - rx * 0.28, y - ry * 0.12, rx * 0.3, rx * 0.3, '#ffffff');
       g.disc(x + rx * 0.34, y + ry * 0.38, rx * 0.13, rx * 0.13, '#cfe0ff');

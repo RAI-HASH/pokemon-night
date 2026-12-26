@@ -1,27 +1,11 @@
 // Aussehen der zwölf "Natur"-Monster, neu im Stil der Konzeptbilder: große glänzende Augen, weiche Farbverläufe,
 // klare Silhouetten, Leuchteffekte. Der Grund für jedes Design steht im Pokédex (data/monsters/dex.js).
 //
-// Helfer:  E = Ellipse   P = Vieleck   T = Röhre (geschwungen, wird dünner)   eyes/mouth = Gesicht   dots = Punkte
+// Helfer (E, P, T, eyes ...) stehen in kit.js.
 // Vorstufen (Zunderfux, Klippkrab, Laternix) entstehen aus ihrer Endform: verkleinert, ohne Hörner/Kristalle, mit großen Kinderaugen.
 
 import { LOOKS_KREATUR } from './looks-kreatur.js';
-
-const E = (r, layer, col, c, x = {}) => ({ r, t: 'e', layer, col, c, ...x });
-const P = (r, layer, col, pts, x = {}) => ({ r, t: 'p', layer, col, pts, ...x });
-const T = (r, layer, col, pts, w0, w1, x = {}) => ({ r, t: 'tube', layer, col, pts, w: [w0, w1], ...x });
-const eyes = (kind, at, x = {}) => ({ r: 'head', t: 'eyes', layer: 8, kind, at, ...x });
-const mouth = (kind, at) => ({ r: 'head', t: 'mouth', layer: 8, kind, at });
-const dots = (r, layer, col, pts, x = {}) => ({ r, t: 'dots', layer, col, pts, ...x });
-const mx = (pts, c = 20) => pts.map(([x, y]) => [2 * c - x, y]);
-/** Röhre und ihr Spiegelbild. */
-const TT = (r, layer, col, pts, w0, w1, x = {}, c = 20) => [T(r, layer, col, pts, w0, w1, x), T(r, layer, col, mx(pts, c), w0, w1, x)];
-const PP = (r, layer, col, pts, x = {}, c = 20) => [P(r, layer, col, pts, x), P(r, layer, col, mx(pts, c), x)];
-/** Strahlen im Halbkreis um einen Mittelpunkt (Stacheln, Blütenkronen). */
-const fan = (r, layer, col, [cx, cy], angles, inner, outer, w0, x = {}) => angles.map((deg) => {
-  const a = (deg * Math.PI) / 180;
-  const [ux, uy] = [Math.sin(a), -Math.cos(a)];
-  return T(r, layer, col, [[cx + ux * inner, cy + uy * inner], [cx + ux * (inner + outer) / 2, cy + uy * (inner + outer) / 2], [cx + ux * outer, cy + uy * outer]], w0, 0.25, x);
-});
+import { E, P, T, eyes, mouth, dots, TT, PP, fan } from './kit.js';
 
 /** Macht aus einer Endform die Vorstufe: kleiner (Boden bleibt unten), ohne bestimmte Teile, mit großen Kinderaugen. */
 function junior(look, s, { drop = () => false, eye, mouthAt, extra = [] }) {

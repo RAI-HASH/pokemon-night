@@ -5,11 +5,9 @@
 // Nicht eingetragene Monster bekommen den Standard (head 0.88, tall 1.12).
 
 export const PROPORTIONS = {
-  glimmo: { head: 0.86, tall: 1.14 }, tropfi: { head: 0.86, tall: 1.14 }, laubi: { head: 0.86, tall: 1.14 },
-  fluffo: { head: 0.88, tall: 1.12 }, zappel: { head: 0.86, tall: 1.14 },
-  ampero: false, kiesel: { head: 0.9, tall: 1.1 }, brockus: false,
-  pieps: { head: 0.9, tall: 1.1, ears: false }, wolkina: false, schemi: { head: 0.88, tall: 1.06 },
-  nebuli: false, moosling: { head: 0.92, tall: 1.08 }, quallo: false,
+  // die 14 ersten Monster (Konzeptbild-Stil) und die Natur-Monster sind schon so gezeichnet, wie sie sein sollen
+  glimmo: false, tropfi: false, laubi: false, fluffo: false, zappel: false, ampero: false, kiesel: false,
+  brockus: false, pieps: false, wolkina: false, schemi: false, nebuli: false, moosling: false, quallo: false,
   haselmon: false, funkwurm: false, tuempelo: false, klippkrab: false, laternix: false, hortino: false, zapfstein: false,
   kolibrix: false, zunderfux: false, distax: false, mondmotte: false, spuligel: false,
 };
