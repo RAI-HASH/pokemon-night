@@ -73,7 +73,7 @@ export const safaritor = {
     '4,0': { map: 'safari', x: 10, y: 14, dir: 'up', requires: { flag: 'safari_pass' }, lockedText: ['Halt! Erst an der Theke die Gebühr zahlen.'] },
   },
   npcs: [
-    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen am Safari-Tor!', 'Hinter mir liegt die Safari-Zone mit seltenen Monstern.', 'Gegen eine Gebühr bekommst du Safari-Steine und Zeit für eine Runde. Sprich mich an der Theke an!'] },
+    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen am Safari-Tor!', 'Hinter mir liegt die Safari-Zone mit seltenen Monstern.', 'Gegen eine Gebühr bekommst du Safari-Steine und Zeit für eine Runde.', 'Sprich mich an der Theke an!'] },
     { x: 2, y: 5, dir: 'right', look: 'granny', text: ['Ich habe hier schon ein Haselmon gesehen, so groß wie ein Fels!', 'Aber Vorsicht: Die Zeit läuft nur, wenn du dich bewegst.'] },
   ],
   interact: {

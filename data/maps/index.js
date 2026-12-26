@@ -51,7 +51,11 @@ import { ORTE } from './orte.js';
 import { baueOrte } from '../../src/world/ortbau.js';
 import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
+import { RHEA_SPUR } from '../story/rhea-spur.js';
 import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
+
+// Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
+const RHEA_FIGUREN = RHEA_SPUR.map((r) => ({ ort: r.ort, look: 'rhea', npc: { trainer: r.id, text: r.after, ...(r.from ? { from: r.from } : {}), ...(r.until ? { until: r.until } : {}) } }));
 
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
@@ -70,7 +74,7 @@ for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);
 export const ORTE_FEHLEND = baueOrte(ORTE, MAPS);
 
 // Auftraggeber der neuen Orte (Nebenquests) auf freie Plätze
-for (const o of ORTE) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id)]));
+for (const o of ORTE) MAPS[o.id] = mitWahrzeichen(platziereGeber(MAPS[o.id], [...ORT_GEBER.filter((g) => g.ort === o.id), ...CHRONISTEN.filter((c) => c.ort === o.id), ...RHEA_FIGUREN.filter((r) => r.ort === o.id)]));
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);

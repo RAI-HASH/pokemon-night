@@ -28,7 +28,7 @@ export function platziereGeber(map, geber) {
   const gewaehlt = verteile(plaetze, geber.length, 3);
   const neu = geber.slice(0, gewaehlt.length).map((g, i) => ({
     x: gewaehlt[i][0], y: gewaehlt[i][1], dir: 'down', look: g.look,
-    ...(g.chronik ? { chronik: g.chronik } : { questIds: g.quests }),
+    ...(g.npc ? g.npc : g.chronik ? { chronik: g.chronik } : { questIds: g.quests }),
   }));
   return { ...map, npcs: [...(map.npcs ?? []), ...neu] };
 }

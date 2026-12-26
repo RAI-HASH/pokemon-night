@@ -57,8 +57,8 @@ function kette(o, g, ersteProblem, nachher, spec, praefix) {
       const ids = was === 'trainer' ? [trainerId(o, 0)] : [trainerId(o, 0), trainerId(o, 1)];
       const namen = ids.map((i) => TRAINERS_ORTE[i].name).join(' und ');
       q = { ...basis, titel: ids.length > 1 ? 'Zwei Herausforderer' : 'Dorfstreit', kind: 'defeat', params: { trainers: ids }, problem,
-        wunsch: `${namen} fordert ständig Fremde heraus. Besiege ${ids.length > 1 ? 'beide' : 'ihn'}, dann herrscht Ruhe.`,
-        again: `${namen} wartet noch auf dich. Besiege ${ids.length > 1 ? 'beide' : 'ihn'} im Kampf.`, kurzHint: ids.length > 1 ? 'Beide Trainer besiegen' : 'Den Trainer besiegen' };
+        wunsch: ids.length > 1 ? `${namen} fordern ständig Fremde heraus. Besiege beide!` : `${namen} fordert ständig Fremde heraus. Besiege ihn, dann herrscht Ruhe.`,
+        again: ids.length > 1 ? `${namen} warten noch auf dich. Besiege beide im Kampf.` : `${namen} wartet noch auf dich. Besiege ihn im Kampf.`, kurzHint: ids.length > 1 ? 'Beide Trainer besiegen' : 'Den Trainer besiegen' };
     } else if (was.startsWith('team')) {
       const n = Number(was.slice(4) || 3);
       q = { ...basis, titel: 'Ein starkes Team', kind: 'party', params: { n, level: o.lv }, problem,

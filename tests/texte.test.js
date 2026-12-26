@@ -6,7 +6,7 @@ import { QUESTS } from '../src/systems/quests/quests.js';
 import { THEMEN } from '../data/story/dorfleben.js';
 import { World } from '../src/world/world.js';
 
-const MAX = 110;     // so viel passt sicher in drei Zeilen des Textfelds
+const MAX = 96;      // so viel passt sicher in drei Zeilen des Textfelds (ca. 33 Zeichen pro Zeile)
 
 /** Alle Textstücke eines Eintrags (String, Liste oder Objekt mit text/lines) einsammeln. */
 function zeilen(e, out = []) {

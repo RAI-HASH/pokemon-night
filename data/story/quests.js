@@ -32,7 +32,7 @@ export const QUESTS = [
   {
     id: 'beeren_1', title: 'Hannes Tee', kind: 'item', item: 'heilbeere', n: 3,
     hint: 'Hanne (Startdorf): 3 Heilbeeren',
-    ask: ['Hanne|Mein Beet ist leer, und mein Tee schmeckt ohne Heilbeeren nach Wasser.', 'Hanne|Bringst du mir 3 Heilbeeren? Sie wachsen an Büschen auf den Wegen und nach einer Weile wieder nach.'],
+    ask: ['Hanne|Mein Beet ist leer, und mein Tee schmeckt ohne Heilbeeren nach Wasser.', 'Hanne|Bringst du mir 3 Heilbeeren? Sie wachsen an Büschen auf den Wegen, immer wieder neu.'],
     again: ['Hanne|Noch keine 3 Heilbeeren? Such an den Büschen an den Wegen.'],
     done: ['Hanne|Heilbeeren! Der Tee wird heute wunderbar.', 'Hanne|Hier, für deine Mühe.'],
     reward: { money: 400, items: { kraftelixier: 2 } },
@@ -246,7 +246,7 @@ export const QUESTS = [
   // ---- Attacken-Meisterin Orlo (Voltburg): starke Attacken
   {
     id: 'kraft_60', title: 'Orlos Kraftprobe I', kind: 'power', power: 60, hint: 'Orlo (Voltburg): Attacke Stärke 60',
-    ask: ['Orlo|Ich sammle Attacken wie andere Münzen. Zeig mir ein Monster, das eine Attacke mit Stärke 60 kennt.'],
+    ask: ['Orlo|Ich sammle Attacken wie andere Münzen. Zeig mir ein Monster mit einer Attacke ab Stärke 60.'],
     again: ['Orlo|Stärke 60 oder mehr. Schau in den Attacken deiner Monster nach.'],
     done: ['Orlo|Stärke 60. Ein ordentlicher Start.', 'Orlo|Für die Reise.'],
     reward: { money: 1000, items: { kraftelixier: 3 } },
@@ -438,7 +438,7 @@ export const QUESTS = [
   },
   {
     id: 'entdecker_35', title: 'Wandas Karte III', kind: 'visited', n: 35, hint: 'Wanda (Startdorf): 35 Orte besuchen',
-    ask: ['Wanda|35 Orte. Ich weiß, das ist viel. Aber die Chronisten in den Dörfern erzählen dir unterwegs ein Stück Welt.'],
+    ask: ['Wanda|35 Orte, ich weiß, das ist viel. Die Chronisten erzählen dir unterwegs ein Stück Welt.'],
     again: ['Wanda|35 Orte. Die Wege führen oft zu Dörfern, die man leicht übersieht.'],
     done: ['Wanda|35! Du bist die größte Wanderin, die ich kenne.', 'Wanda|Das hier ist eine kleine Wegzehrung.'],
     reward: { money: 5000, items: { lebenssaft: 2, silberstein: 1 } },
@@ -452,7 +452,7 @@ export const QUESTS = [
   },
   {
     id: 'entdecker_59', title: 'Wandas Karte V', kind: 'visited', n: 59, hint: 'Wanda (Startdorf): alle 59 Orte besuchen',
-    ask: ['Wanda|Alle Orte. Jeden einzelnen Punkt der Karte. Dann ist sie vollständig, und ich kann endlich ausruhen.'],
+    ask: ['Wanda|Alle Orte, jeden Punkt der Karte. Dann ist sie vollständig, und ich kann endlich ausruhen.'],
     again: ['Wanda|Alle 59 Orte. Schau auf der Karte nach, wo noch ein graues Fragezeichen steht.'],
     done: ['Wanda|Alle 59! Die Karte ist fertig.', 'Wanda|Und du hast sie mit deinen Füßen gezeichnet. Danke!'],
     reward: { money: 20000, items: { goldstein: 3, lebenssaft: 5 } },

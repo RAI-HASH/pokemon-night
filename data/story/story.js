@@ -31,7 +31,7 @@ export const STORY_NPCS = {
         'Oda|Champion! Und doch kommst du zu einer alten Frau.',
         'Oda|Die Kristalle leuchten wieder, auch nachts. Das Dorf schläft ruhiger.',
         'Oda|Rhea wartet auf der Straße. Sie hält es kaum aus.',
-        'Oda|Und wenn du Zeit hast: Am Nachtgipfel hat sich eine Tür im Fels geöffnet. Ich glaube, er möchte dich sehen.',
+        'Oda|Und wenn du Zeit hast: Am Nachtgipfel hat sich eine Tür im Fels geöffnet.', 'Oda|Ich glaube, er möchte dich sehen.',
       ],
     },
     { x: 14, y: 8, dir: 'left', look: 'rhea', trainer: 'rhea_6', sight: 3, from: { defeated: 'aeon' }, text: T.rhea_6.after },

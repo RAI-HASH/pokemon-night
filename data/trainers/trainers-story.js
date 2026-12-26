@@ -14,7 +14,7 @@ function rival(counterLevel, others) {
   return { glimmo: mk('tropfi'), tropfi: mk('laubi'), laubi: mk('glimmo') };
 }
 
-function rhea(n, level, others, rest) {
+export function rhea(n, level, others, rest) {
   const teamBy = rival(level, others);
   return { name: 'Rhea', team: teamBy.glimmo, teamBy, ...rest };
 }

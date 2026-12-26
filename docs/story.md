@@ -83,6 +83,12 @@ Nach dem Sieg über Champion Aeon sagt jeder Chronist einen zusätzlichen Nachsp
 Ein Ort ist **komplett**, wenn alle Aufgaben, Trainer und Kapitel erledigt sind; die Weltkarte zeigt dann einen goldenen Stern.
 Tagsüber und nachts sagen die laufenden Einwohner verschiedene Sätze (`nacht` in `data/story/dorfleben.js`).
 
+## Rheas Spur (Runde 5)
+
+Rhea reist nach jedem Kampf mit dir weiter und übt in den Dörfern. Du triffst sie dort zwischen zwei Hauptkämpfen: Wiesenrain (nach Kampf 1), Kleefeld (nach 2), Heidehof (nach 3), Kohlenau (nach 4).
+Nach dem Rückkampf findest du sie in Raureifhof und Sternenruh. Jedes Mal gibt es einen freiwilligen Übungskampf mit etwas Geld und ein paar Sätzen, die ihre Entwicklung zeigen:
+erst Rivalin, dann Verbündete (Angst vor Aeternum), am Ende Freundin („Wir waren nie nur Rivalen.“).
+
 ## Technik (für Weiterbauen)
 
 - **Szenen:** `STORY_EVENTS` in `data/story/story.js`. Betritt man das Gebiet (`area`), läuft der Text einmal. Mit `battle` folgt ein Kampf.
