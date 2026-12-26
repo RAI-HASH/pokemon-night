@@ -12,11 +12,13 @@ export class Dialog {
     this.time = 0;
   }
 
-  open(text) {
+  /** Öffnet die Textbox. onClose läuft, sobald die letzte Seite weggeklickt wurde. */
+  open(text, onClose = null) {
     this.pages = Array.isArray(text) ? text : [text];
     this.page = 0;
     this.shown = 0;
     this.active = true;
+    this.onClose = onClose;
   }
 
   update(dt, input) {
@@ -33,6 +35,9 @@ export class Dialog {
         this.shown = 0;
       } else {
         this.active = false;                    // letzte Seite -> schließen
+        const done = this.onClose;
+        this.onClose = null;
+        done?.();
       }
     }
   }
@@ -42,7 +47,7 @@ export class Dialog {
     const margin = Math.round(T * 0.35);
     const pad = Math.round(T * 0.4);
     // Im Querformat liegen die Knöpfe über dem Bild -> Box links/rechts davon halten
-    const side = W > H ? Math.round(T * 3.6) : margin;
+    const side = W > H ? Math.round(Math.min(T * 3.6, W * 0.17)) : margin;
     const boxW = W - side * 2;
     const boxH = Math.round(T * 3);
     const x = side;

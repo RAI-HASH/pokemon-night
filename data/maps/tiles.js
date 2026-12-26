@@ -1,16 +1,56 @@
 // Welche Zeichen in einer Karte welches Feld ("Tile") bedeuten.
-// solid: true = man kann nicht drüberlaufen.
+// solid: true = man kann nicht drüberlaufen.  encounter: true = hier tauchen wilde Monster auf.
+//
+// Draußen
+//   .  Gras            ,  Weg             #  Baum (Rand)       ~  Wasser        -  Sand
+//   f  Blumen          G  hohes Gras      S  Schild            P  Podest (Start-Monster)
+// Häuser (4 Felder breit: oberste Dachreihe, untere Dachreihe, Wand mit Tür)
+//   R / r / M   rotes Dach (Pflegehaus): oben / unten / unten mit Mond-Zeichen
+//   B / b / C   blaues Dach (Laden):     oben / unten / unten mit Münz-Zeichen
+//   Y / y       gelbes Dach (Wohnhaus):  oben / unten
+//   H  Wand mit Fenster      D  Tür (begehbar, führt in den Innenraum)
+// Innenräume
+//   _  Boden     w  Innenwand    K  Theke     Z  Heilgerät    Q  Computer
+//   E  Regal     p  Pflanze      X  Fußmatte am Ausgang (begehbar)
+// Wald und Höhle
+//   "  Waldboden     t  Kiefer      ^  Felswand     :  Höhlenboden (hier sind Monster)
+//   *  Kristall      A  Höhleneingang / -ausgang (begehbar)
 
 export const TILE_INFO = {
   '.': { name: 'grass', solid: false },
   ',': { name: 'path', solid: false },
   '#': { name: 'tree', solid: true },
   '~': { name: 'water', solid: true },
+  '-': { name: 'sand', solid: false },
   f: { name: 'flower', solid: false },
-  R: { name: 'roof', solid: true },
-  H: { name: 'wall', solid: true },
-  D: { name: 'door', solid: true },
+  G: { name: 'tallgrass', solid: false, encounter: true },
   S: { name: 'sign', solid: true },
-  G: { name: 'tallgrass', solid: false, encounter: true },   // hohes Gras: hier tauchen wilde Monster auf
-  P: { name: 'pedestal', solid: true },                      // Podest mit Start-Monster
+  P: { name: 'pedestal', solid: true },
+
+  R: { name: 'roofRed', solid: true },
+  r: { name: 'eaveRed', solid: true },
+  M: { name: 'eaveRedMoon', solid: true },
+  B: { name: 'roofBlue', solid: true },
+  b: { name: 'eaveBlue', solid: true },
+  C: { name: 'eaveBlueCoin', solid: true },
+  Y: { name: 'roofYellow', solid: true },
+  y: { name: 'eaveYellow', solid: true },
+  H: { name: 'wall', solid: true },
+  D: { name: 'door', solid: false },
+
+  _: { name: 'floor', solid: false },
+  w: { name: 'innerWall', solid: true },
+  K: { name: 'counter', solid: true },
+  Z: { name: 'healer', solid: true },
+  Q: { name: 'computer', solid: true },
+  E: { name: 'shelf', solid: true },
+  p: { name: 'plant', solid: true },
+  X: { name: 'mat', solid: false },
+
+  '"': { name: 'forestFloor', solid: false },
+  t: { name: 'pine', solid: true },
+  '^': { name: 'rock', solid: true },
+  ':': { name: 'caveFloor', solid: false, encounter: true },
+  '*': { name: 'crystal', solid: true },
+  A: { name: 'caveDoor', solid: false },
 };

@@ -419,7 +419,7 @@ export class Battle {
   }
 
   _renderPanel(ctx, W, H, T, panelH) {
-    const side = W > H ? Math.round(T * 3.6) : Math.round(T * 0.3);   // Querformat: Platz für die Knöpfe
+    const side = W > H ? Math.round(Math.min(T * 3.6, W * 0.17)) : Math.round(T * 0.3);   // Querformat: Platz für die Knöpfe
     const x = side;
     const y = H - panelH + Math.round(T * 0.1);
     const w = W - side * 2;

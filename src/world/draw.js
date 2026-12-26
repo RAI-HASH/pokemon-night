@@ -1,122 +1,474 @@
-// Zeichnet Felder und den Spieler.
-// Platzhalter-Grafik aus Rechtecken. Später ersetzen wir das durch echte Pixel-Sprites aus assets/.
+// Zeichnet Felder, Spieler und Figuren im Pixel-Look (selbst gemalt, kein Original-Material).
 //
 // Jedes Feld wird auf einem 16x16-Raster gedacht; "u" rechnet das auf die echte Feldgröße um.
+// Der Stil: dunkle Umrisse, drei Farbtöne pro Fläche (hell, mittel, dunkel), Licht kommt von oben links.
 
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
+const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
 
-export function drawTile(ctx, name, ox, oy, T, tx, ty, time) {
+// Dachfarben: [hell, mittel, dunkel, ganz dunkel]
+const ROOFS = {
+  Red: ['#ec6b58', '#c8453a', '#8f2f28', '#5e1f1c'],
+  Blue: ['#7aa3f2', '#3d6fd0', '#27479a', '#182c64'],
+  Yellow: ['#f6d870', '#e0b030', '#a8801c', '#6e5210'],
+};
+
+export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}) {
   const u = T / 16;
   const r = (x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u));
   };
   const h = hash(tx, ty);
+  const pick = (n, shift) => (h >> shift) % n;
 
+  // ---------- Bausteine ----------
   const grass = () => {
-    r(0, 0, 16, 16, '#68b848');
-    if (h % 3 === 0) r(3 + ((h >> 4) % 9), 3 + ((h >> 8) % 9), 2, 1, '#4f9a38');
-    if (h % 5 === 0) r(2 + ((h >> 6) % 10), 9 + ((h >> 10) % 5), 1, 2, '#7fcf5a');
+    r(0, 0, 16, 16, '#6cc04a');
+    if ((tx + ty) % 2 === 0) r(0, 0, 16, 16, 'rgba(255,255,255,0.04)');
+    r(2 + pick(4, 2), 3 + pick(3, 5), 2, 1, '#4f9f38');            // dunkle Büschel
+    r(9 + pick(4, 7), 10 + pick(4, 9), 2, 1, '#4f9f38');
+    r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#8bdc66');           // helle Halme
+    if (h % 4 === 0) r(11, 3 + pick(4, 15), 1, 2, '#8bdc66');
+  };
+
+  const roof = (kind, lower, emblem) => {
+    const [hi, mid, dk, vdk] = ROOFS[kind];
+    r(0, 0, 16, 16, mid);
+    if (!lower) {
+      r(0, 0, 16, 2, hi);                                           // First: hell
+      r(0, 2, 16, 1, dk);
+      for (let i = 0; i < 2; i++) {                                 // Ziegelreihen
+        const yy = 5 + i * 5;
+        r(0, yy, 16, 1, dk);
+        for (let x = (i % 2) * 4; x < 16; x += 8) r(x, yy - 4 + (i ? 0 : 0), 1, 4, dk);
+      }
+      r(0, 14, 16, 2, dk);
+    } else {
+      r(0, 0, 16, 1, hi);
+      r(0, 4, 16, 1, dk);
+      for (let x = 2; x < 16; x += 8) r(x, 0, 1, 4, dk);
+      for (let x = 6; x < 16; x += 8) r(x, 5, 1, 4, dk);
+      r(0, 9, 16, 1, dk);
+      r(0, 10, 16, 3, vdk);                                         // Dachkante mit Schatten
+      r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');                          // Schatten auf der Wand
+      r(0, 12, 16, 1, OUT);
+    }
+    if (emblem === 'moon') {                                        // Mond-Zeichen (Pflegehaus)
+      r(3, -1, 10, 10, OUT);                                        // dunkles Schild
+      r(4, 0, 8, 8, vdk);
+      r(6, 1, 2, 1, '#fff6d8');                                     // Mondsichel
+      r(5, 2, 2, 4, '#fff6d8');
+      r(6, 6, 2, 1, '#fff6d8');
+      r(9, 3, 1, 1, '#ffe14a');                                     // Stern
+      r(10, 2, 1, 3, '#ffe14a');
+      r(9, 3, 3, 1, '#ffe14a');
+    }
+    if (emblem === 'coin') {                                        // Münz-Zeichen (Laden)
+      r(5, 1, 6, 7, '#f6d870');
+      r(6, 2, 4, 5, '#e0b030');
+      r(7, 3, 2, 3, '#fff6d8');
+      r(5, 0, 6, 1, OUT);
+      r(4, 1, 1, 7, OUT);
+      r(11, 1, 1, 7, OUT);
+      r(5, 8, 6, 1, OUT);
+    }
+  };
+
+  const ballShape = (bx, by, color) => {                            // kleiner Ball (3x3)
+    r(bx, by, 3, 3, OUT);
+    r(bx + 1, by, 1, 1, color);
+    r(bx, by + 1, 3, 1, color);
+    r(bx + 1, by + 2, 1, 1, '#f4f4f4');
+  };
+
+  const floorTile = () => {
+    const light = (tx + ty) % 2 === 0;
+    r(0, 0, 16, 16, light ? '#ece2cc' : '#ddd0b6');
+    r(0, 15, 16, 1, 'rgba(0,0,0,0.08)');
+    r(15, 0, 1, 16, 'rgba(0,0,0,0.08)');
   };
 
   switch (name) {
+    // ---------- draußen ----------
     case 'grass':
       grass();
       break;
+
     case 'path':
-      r(0, 0, 16, 16, '#d8c08a');
-      if (h % 2 === 0) r(2 + ((h >> 3) % 10), 2 + ((h >> 7) % 10), 2, 1, '#c4a870');
-      if (h % 3 === 0) r(8 + ((h >> 5) % 6), 10, 1, 1, '#b89a60');
+      r(0, 0, 16, 16, '#dcc48e');
+      r(0, 0, 16, 1, '#e8d4a2');
+      r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, '#c8ac74');
+      r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, '#c8ac74');
+      if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, '#a88c58');
       break;
-    case 'tree':
-      grass();
-      r(6, 10, 4, 6, '#6b4423');
-      r(2, 3, 12, 7, '#2f7d32');
-      r(4, 1, 8, 10, '#2f7d32');
-      r(5, 2, 4, 3, '#46a046');
+
+    case 'sand':
+      r(0, 0, 16, 16, '#f0dca0');
+      r(2 + pick(6, 3), 3 + pick(8, 6), 1, 1, '#d8c080');
+      r(9 + pick(5, 9), 9 + pick(5, 12), 2, 1, '#d8c080');
+      r(3 + pick(8, 13), 12, 1, 1, '#fff2c8');
       break;
+
+    case 'tree':                                                     // Rand-Baum: Kronen laufen ineinander
+      r(0, 0, 16, 16, '#2c6e2e');
+      r(0, 0, 16, 16, (tx + ty) % 2 ? '#2c6e2e' : '#32792f');
+      r(0, 9, 16, 7, '#1f5524');
+      for (let i = 0; i < 3; i++) {
+        const bx = (i * 6 + pick(3, 4)) % 12;
+        r(bx, 1 + (i % 2) * 5, 5, 5, '#46a046');
+        r(bx, 1 + (i % 2) * 5, 3, 2, '#6fcf62');
+        r(bx + 1, 5 + (i % 2) * 5, 4, 1, '#1f5524');
+      }
+      r(6, 12, 4, 4, '#5b3a1c');
+      r(6, 12, 1, 4, '#7a5028');
+      break;
+
     case 'water': {
       r(0, 0, 16, 16, '#3a7bd5');
-      const wave = Math.floor(time * 2 + tx + ty) % 2;      // Wellen bewegen sich
-      r(2 + wave * 4, 4, 5, 1, '#8ec0f5');
-      r(8 - wave * 4, 10, 5, 1, '#8ec0f5');
+      r(0, 8, 16, 8, '#2f68bd');                                     // tieferes Wasser unten
+      const wave = Math.floor(time * 2 + tx + ty) % 2;
+      r(1 + wave * 5, 3, 5, 1, '#9fcdf8');
+      r(9 - wave * 5, 6, 4, 1, '#7fb4ee');
+      r(2 + wave * 4, 11, 5, 1, '#5a97e0');
+      r(10 - wave * 3, 13, 4, 1, '#7fb4ee');
+      if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, '#ffffff');   // Glitzern
       break;
     }
+
     case 'flower':
       grass();
-      r(4, 5, 2, 2, '#e8506a');
-      r(10, 9, 2, 2, '#f2d03c');
-      r(5, 11, 2, 2, '#f2d03c');
+      for (const [fx2, fy2, c] of [[3, 4, '#f0587a'], [10, 8, '#ffe14a'], [5, 11, '#ffffff'], [12, 3, '#ffe14a']]) {
+        r(fx2, fy2, 2, 2, c);
+        r(fx2, fy2 + 2, 1, 2, '#3f8a30');
+        r(fx2 + 0, fy2, 1, 1, 'rgba(255,255,255,0.5)');
+      }
       break;
-    case 'roof':
-      r(0, 0, 16, 16, '#b5483a');
-      r(0, 4, 16, 1, '#8f3328');
-      r(0, 9, 16, 1, '#8f3328');
-      r(0, 14, 16, 2, '#8f3328');
-      break;
-    case 'wall':
-      r(0, 0, 16, 16, '#e8dcc0');
-      r(0, 15, 16, 1, '#cdbf9c');
-      r(5, 5, 6, 5, '#7fb5e0');          // Fenster
-      r(5, 7, 6, 1, '#e8dcc0');
-      break;
-    case 'door':
-      r(0, 0, 16, 16, '#e8dcc0');
-      r(3, 2, 10, 14, '#7a4a24');
-      r(10, 9, 2, 2, '#f2d03c');
-      break;
+
     case 'tallgrass': {
-      r(0, 0, 16, 16, '#4f9a38');
-      const sway = Math.sin(time * 3 + tx * 1.7 + ty) > 0 ? 1 : 0;    // Gras wiegt sich leicht
-      for (const [gx, gy] of [[2, 4], [8, 3], [12, 5], [5, 9], [11, 11], [2, 13]]) {
-        r(gx + sway, gy, 1, 5, '#2f7d32');
-        r(gx + 1, gy + 1, 1, 4, '#6ac04a');
-        r(gx + 2 - sway, gy, 1, 5, '#2f7d32');
+      r(0, 0, 16, 16, '#3f8f34');
+      r(0, 11, 16, 5, '#2f7a2c');
+      const sway = Math.sin(time * 3 + tx * 1.7 + ty) > 0 ? 1 : 0;   // Gras wiegt sich leicht
+      for (const [gx, gy] of [[1, 3], [6, 2], [11, 4], [3, 8], [9, 9], [13, 10]]) {
+        r(gx + sway, gy, 1, 6, '#1f5a22');
+        r(gx + 1, gy - 1, 1, 7, '#7ad852');
+        r(gx + 2 - sway, gy, 1, 6, '#2f7a2c');
+        r(gx + 1, gy - 1, 1, 1, '#c8f6a0');
       }
       break;
     }
-    case 'pedestal': {
-      grass();
-      r(3, 9, 10, 7, '#8a8a9c');
-      r(2, 7, 12, 3, '#c9c9d8');
-      // Farbe der Kugel je nach Spalte: Feuer (rot), Wasser (blau), Pflanze (grün)
-      const orb = { 14: '#f0803c', 15: '#4a90e2', 16: '#5cc05a' }[tx] ?? '#f2d03c';
-      r(5, 2, 6, 6, '#1b1b2e');
-      r(6, 3, 4, 4, orb);
-      r(6, 3, 1, 1, '#ffffff');
-      break;
-    }
+
     case 'sign':
       grass();
-      r(7, 8, 2, 8, '#6b4423');
-      r(2, 2, 12, 8, '#c89b5a');
+      r(7, 9, 2, 7, '#5b3a1c');
+      r(1, 1, 14, 9, OUT);
+      r(2, 2, 12, 7, '#d9a85f');
+      r(2, 2, 12, 1, '#efc98a');
       r(4, 4, 8, 1, '#8a6330');
       r(4, 6, 6, 1, '#8a6330');
       break;
+
+    case 'pedestal': {
+      grass();
+      r(2, 8, 12, 8, OUT);
+      r(3, 9, 10, 7, '#8a8a9c');
+      r(3, 9, 10, 1, '#b8b8c8');
+      r(2, 7, 12, 3, '#c9c9d8');
+      const orb = { 19: '#f0803c', 20: '#4a90e2', 21: '#5cc05a' }[tx] ?? '#f2d03c';
+      r(4, 1, 8, 8, OUT);
+      r(5, 2, 6, 6, orb);
+      r(5, 2, 2, 2, '#ffffff');
+      r(9, 5, 2, 3, 'rgba(0,0,0,0.25)');
+      break;
+    }
+
+    // ---------- Häuser ----------
+    case 'roofRed': roof('Red', false); break;
+    case 'eaveRed': roof('Red', true); break;
+    case 'eaveRedMoon': roof('Red', true, 'moon'); break;
+    case 'roofBlue': roof('Blue', false); break;
+    case 'eaveBlue': roof('Blue', true); break;
+    case 'eaveBlueCoin': roof('Blue', true, 'coin'); break;
+    case 'roofYellow': roof('Yellow', false); break;
+    case 'eaveYellow': roof('Yellow', true); break;
+
+    case 'wall':
+      r(0, 0, 16, 16, '#f2e8cc');
+      r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');                            // Schatten unter dem Dach
+      r(0, 13, 16, 3, '#b8aa88');                                    // Steinsockel
+      r(0, 13, 16, 1, '#d4c8a4');
+      r(3, 4, 10, 8, OUT);                                           // Fenster
+      r(4, 5, 8, 6, '#8fc4ee');
+      r(4, 5, 8, 2, '#c4e4fa');
+      r(7, 5, 2, 6, '#f2e8cc');
+      r(4, 8, 8, 1, '#f2e8cc');
+      break;
+
+    case 'door':
+      r(0, 0, 16, 16, '#f2e8cc');
+      r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');
+      r(0, 13, 16, 3, '#b8aa88');
+      r(2, 1, 12, 15, OUT);
+      r(3, 2, 10, 14, '#8a5a2e');
+      r(3, 2, 10, 2, '#a8723c');
+      r(4, 4, 3, 5, '#6e4622'); r(9, 4, 3, 5, '#6e4622');
+      r(4, 10, 3, 5, '#6e4622'); r(9, 10, 3, 5, '#6e4622');
+      r(10, 9, 2, 2, '#ffe14a');
+      r(0, 15, 16, 1, '#8a7a58');
+      break;
+
+    // ---------- Innenräume ----------
+    case 'floor':
+      floorTile();
+      break;
+
+    case 'innerWall':
+      r(0, 0, 16, 16, ty % 2 ? '#e8d4b0' : '#dcc29a');
+      if (ty % 2) {
+        r(0, 12, 16, 4, '#9a6a3e');                                  // Fußleiste
+        r(0, 12, 16, 1, '#c08a58');
+      } else {
+        r(0, 0, 16, 1, 'rgba(255,255,255,0.35)');
+      }
+      break;
+
+    case 'counter':
+      floorTile();
+      r(0, 3, 16, 3, OUT);
+      r(0, 4, 16, 2, '#e0a868');                                     // Platte (von oben)
+      r(0, 6, 16, 10, '#a86a38');                                    // Front
+      r(0, 6, 16, 2, '#c8884c');
+      r(0, 13, 16, 3, '#7a4a24');
+      r(4, 9, 8, 3, '#8a5530');
+      r(4, 9, 8, 1, '#c8884c');
+      break;
+
+    case 'healer': {
+      floorTile();
+      const st = fx.heal;                                            // { balls, glow, t }
+      r(1, 5, 14, 11, OUT);
+      r(2, 6, 12, 9, '#e6e6ee');
+      r(2, 6, 12, 2, '#ffffff');
+      r(2, 13, 12, 2, '#a8a8bc');
+      r(2, 1, 12, 6, OUT);
+      r(3, 2, 10, 4, st?.glow ? (Math.floor(time * 8) % 2 ? '#fff4a0' : '#ffd24a') : '#7e86a8');
+      for (let i = 0; i < 6; i++) {                                  // sechs Plätze für Bälle
+        const bx = 3 + (i % 3) * 3;
+        const by = i < 3 ? 2 : 4;
+        r(bx, by, 2, 1, '#2a2f4a');
+        if (st && i < st.balls) ballShape(bx - 0.5, by - 1, '#e85050');
+      }
+      r(4, 9, 3, 3, '#4a90e2'); r(9, 9, 3, 3, st?.glow ? '#ffe14a' : '#e85050');
+      break;
+    }
+
+    case 'computer':
+      floorTile();
+      r(2, 1, 12, 10, OUT);
+      r(3, 2, 10, 7, '#1c3a5c');
+      r(4, 3, 8, 5, '#58c8f0');
+      r(4, 3, 8, 1, '#c8f4ff');
+      r(5, 5, 4, 1, '#ffffff');
+      r(5, 6, 6, 1, '#ffffff');
+      r(6, 11, 4, 2, '#8a8a9c');
+      r(2, 13, 12, 3, OUT);
+      r(3, 13, 10, 2, '#c8c8d8');
+      break;
+
+    case 'shelf': {
+      floorTile();
+      r(0, 0, 16, 16, OUT);
+      r(1, 1, 14, 14, '#a8703c');
+      r(1, 1, 14, 1, '#d09858');
+      r(1, 7, 14, 1, '#6e4622');
+      r(1, 14, 14, 1, '#6e4622');
+      const cols = ['#e85050', '#4a90e2', '#5cc05a', '#ffe14a'];
+      for (let i = 0; i < 4; i++) {
+        r(2 + i * 3 + (tx % 2), 3, 2, 4, cols[(i + tx) % 4]);
+        r(2 + i * 3 + (tx % 2), 9, 2, 5, cols[(i + tx + 2) % 4]);
+      }
+      break;
+    }
+
+    case 'plant':
+      floorTile();
+      r(4, 9, 8, 7, OUT);
+      r(5, 10, 6, 5, '#c86a3c');
+      r(5, 10, 6, 1, '#e8905a');
+      r(3, 2, 10, 8, OUT);
+      r(4, 3, 8, 6, '#3f9a3a');
+      r(5, 3, 3, 2, '#7ad852');
+      r(8, 6, 3, 2, '#2f7a2c');
+      break;
+
+    case 'mat':
+      floorTile();
+      r(1, 2, 14, 12, OUT);
+      r(2, 3, 12, 10, '#d04848');
+      r(2, 3, 12, 1, '#f08080');
+      r(2, 12, 12, 1, '#a02828');
+      r(4, 6, 8, 1, '#ffe14a');
+      break;
+
+    // ---------- Wald und Höhle ----------
+    case 'forestFloor':
+      r(0, 0, 16, 16, '#3f8a3a');
+      r(0, 0, 16, 16, (tx + ty) % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.03)');
+      r(1 + pick(10, 3), 2 + pick(10, 6), 2, 1, '#b8742c');         // Laub
+      r(6 + pick(8, 9), 9 + pick(5, 12), 2, 1, '#d89040');
+      r(2 + pick(6, 14), 12, 3, 1, '#2f6e2c');                      // Moos
+      if (h % 5 === 0) r(10, 5, 1, 1, '#f0d060');
+      break;
+
+    case 'pine':
+      r(0, 0, 16, 16, '#3f8a3a');
+      r(7, 12, 2, 4, '#5b3a1c');
+      r(2, 8, 12, 5, OUT);
+      r(3, 9, 10, 3, '#2a6a3a');
+      r(3, 5, 10, 4, OUT);
+      r(4, 6, 8, 3, '#2f7a42');
+      r(5, 1, 6, 5, OUT);
+      r(6, 2, 4, 3, '#3c9650');
+      r(6, 2, 2, 2, '#6fcf8a');
+      r(3, 9, 10, 1, '#1f5030');
+      break;
+
+    case 'rock':
+      r(0, 0, 16, 16, '#5a5870');
+      r(0, 0, 16, 2, '#8a88a4');
+      r(1, 3 + pick(3, 3), 6, 3, '#6e6c88');
+      r(9, 8 + pick(3, 7), 6, 4, '#6e6c88');
+      r(2, 9, 5, 1, '#3e3c52');
+      r(10, 4, 1, 3, '#3e3c52');
+      r(0, 13, 16, 3, '#3e3c52');
+      r(3, 1, 1, 1, '#b8b6d0');
+      break;
+
+    case 'caveFloor':
+      r(0, 0, 16, 16, '#4c4660');
+      r(0, 0, 16, 16, (tx + ty) % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)');
+      r(2 + pick(8, 3), 3 + pick(8, 6), 3, 2, '#5e5878');
+      r(9 + pick(4, 9), 10 + pick(4, 12), 2, 1, '#3a3450');
+      if (h % 4 === 0) r(6, 7, 1, 1, '#7a7498');
+      break;
+
+    case 'crystal': {
+      r(0, 0, 16, 16, '#4c4660');
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2 + tx);
+      r(2, 12, 12, 3, OUT);
+      r(1, 1, 14, 14, `rgba(110,220,255,${0.08 + pulse * 0.12})`);  // Leuchten
+      r(6, 1, 4, 13, OUT);
+      r(7, 2, 2, 11, '#7fe4ff');
+      r(7, 2, 1, 7, '#e8fcff');
+      r(2, 6, 4, 8, OUT);
+      r(3, 7, 2, 6, '#58b8e8');
+      r(10, 8, 4, 6, OUT);
+      r(11, 9, 2, 4, '#9a8cff');
+      break;
+    }
+
+    case 'caveDoor':
+      r(0, 0, 16, 16, '#5a5870');
+      r(1, 2, 14, 14, OUT);
+      r(2, 3, 12, 13, '#0c0a14');
+      r(3, 2, 10, 2, '#8a88a4');
+      r(5, 5, 6, 11, '#181424');
+      break;
+
     default:
       r(0, 0, 16, 16, '#ff00ff');       // unbekanntes Feld = pink, fällt sofort auf
   }
 }
 
-export function drawPlayer(ctx, ox, oy, T, dir, stepCount, moving) {
+// ---------- Figuren ----------
+
+/** Aussehen der Figuren. hat = Kappe/Haube, apron = Schürze, glasses = Brille. */
+export const LOOKS = {
+  player: { hair: '#3a2a1a', skin: '#f2c9a0', top: '#d94a4a', bottom: '#2b3a67', shoe: '#222233', hat: '#f4f4f4' },
+  nurse: { hair: '#f08ab0', skin: '#f6d2b0', top: '#fdeef4', bottom: '#f6a8c4', shoe: '#c05878', hat: '#ffffff', bun: true },
+  clerk: { hair: '#5a3a22', skin: '#e8b890', top: '#4a7ad8', bottom: '#2a3a66', shoe: '#222233', hat: '#2f55b0', apron: '#f4f4f4' },
+  granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
+};
+
+export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) {
   const u = T / 16;
-  const r = (x, y, w, h, color) => {
+  const L = LOOKS[look] ?? LOOKS.player;
+  const rect = (x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u));
   };
-  const odd = moving && stepCount % 2 === 1;
-  const bob = moving && !odd ? 0 : 0;   // Platz für spätere Lauf-Animation
+  const odd = moving && step % 2 === 1;
+  const even = moving && !odd;
+  const legL = odd ? 2 : 3;
+  const legR = even ? 2 : 3;
+  const side = dir === 'left' || dir === 'right';
+  const flip = dir === 'right';
+  const fx = (x, w = 1) => (flip ? 16 - x - w : x);   // spiegelt Seitenansichten
 
-  r(4, 13, 8, 2, 'rgba(0,0,0,.25)');                  // Schatten
-  // Beine (beim Laufen abwechselnd kürzer)
-  r(5, 11, 2, odd ? 2 : 3, '#2b3a67');
-  r(9, 11, 2, moving && !odd ? 2 : 3, '#2b3a67');
-  r(4, 6 + bob, 8, 6, '#d94a4a');                      // Oberkörper
-  r(5, 1 + bob, 6, 6, '#f2c9a0');                      // Kopf
-  r(5, 1 + bob, 6, dir === 'up' ? 4 : 2, '#3a2a1a');   // Haare (von hinten mehr)
+  // Schatten
+  rect(4, 14, 8, 2, 'rgba(0,0,0,0.25)');
 
-  const eye = '#222';
-  if (dir === 'down') { r(6, 4, 1, 1, eye); r(9, 4, 1, 1, eye); }
-  if (dir === 'left') { r(5, 4, 1, 1, eye); }
-  if (dir === 'right') { r(10, 4, 1, 1, eye); }
+  // Umriss: alle Teile einen Pixel größer in dunkel
+  const parts = [];
+  parts.push([5, 11, 2, legL, L.bottom], [9, 11, 2, legR, L.bottom]);
+  parts.push([4, 6, 8, 6, L.top]);
+  parts.push([3, 7, 2, 4, L.top], [11, 7, 2, 4, L.top]);
+  parts.push([4, 1, 8, 7, L.skin]);
+  if (side) { parts.length = 0; parts.push([6, 11, 2, legL, L.bottom], [8, 11, 2, legR, L.bottom], [5, 6, 6, 6, L.top], [6, 7, 3, 4, L.top], [4, 1, 8, 7, L.skin]); }
+  for (const [x, y, w, h] of parts) rect(x - 1, y - 1, w + 2, h + 2, OUT);
+
+  // Beine, Schuhe
+  if (!side) {
+    rect(5, 11, 2, legL, L.bottom); rect(9, 11, 2, legR, L.bottom);
+    rect(5, 10 + legL, 2, 1, L.shoe); rect(9, 10 + legR, 2, 1, L.shoe);
+  } else {
+    rect(6, 11, 2, legL, L.bottom); rect(8, 11, 2, legR, L.bottom);
+    rect(fx(5, 3), 10 + legL, 3, 1, L.shoe); rect(fx(8, 3), 10 + legR, 3, 1, L.shoe);
+  }
+
+  // Oberkörper
+  if (!side) {
+    rect(4, 6, 8, 6, L.top);
+    rect(4, 6, 8, 1, 'rgba(255,255,255,0.25)');
+    rect(3, 7, 2, 4, L.top); rect(11, 7, 2, 4, L.top);
+    rect(3, 11, 2, 1, L.skin); rect(11, 11, 2, 1, L.skin);
+    if (L.apron && dir === 'down') { rect(5, 8, 6, 4, L.apron); rect(5, 8, 6, 1, 'rgba(0,0,0,0.12)'); }
+  } else {
+    rect(5, 6, 6, 6, L.top);
+    rect(5, 6, 6, 1, 'rgba(255,255,255,0.25)');
+    rect(fx(6, 3), 7, 3, 4, L.top);
+    rect(fx(7, 1), 11, 1, 1, L.skin);
+    if (L.apron) rect(fx(9, 2), 8, 2, 4, L.apron);
+  }
+
+  // Kopf
+  rect(4, 1, 8, 7, L.skin);
+  if (dir === 'down') {
+    rect(4, 1, 8, 3, L.hair); rect(4, 3, 1, 3, L.hair); rect(11, 3, 1, 3, L.hair);
+    rect(6, 5, 1, 2, OUT); rect(9, 5, 1, 2, OUT);
+    if (L.glasses) { rect(5, 5, 3, 1, '#8a8aa0'); rect(8, 5, 3, 1, '#8a8aa0'); }
+    rect(7, 7, 2, 1, '#d88c7c');
+  } else if (dir === 'up') {
+    rect(4, 1, 8, 7, L.hair);
+    rect(4, 7, 8, 1, 'rgba(0,0,0,0.2)');
+  } else {
+    rect(fx(4, 8), 1, 8, 3, L.hair);
+    rect(fx(8, 4), 3, 4, 5, L.hair);
+    rect(fx(5, 1), 5, 1, 2, OUT);
+    if (L.glasses) rect(fx(4, 3), 5, 3, 1, '#8a8aa0');
+  }
+  if (L.bun) {                                                         // Dutt / Haarknoten
+    rect(dir === 'down' || dir === 'up' ? 5 : fx(9, 2), 0, 2, 2, L.hair);
+    rect(dir === 'down' || dir === 'up' ? 9 : fx(9, 2), 0, 2, 2, L.hair);
+  }
+  if (L.hat) {                                                         // Kappe / Haube
+    rect(4, 0, 8, 2, OUT);
+    rect(5, 0, 6, 2, L.hat);
+    if (dir === 'down') rect(4, 2, 8, 1, L.hat);
+    if (side) rect(fx(3, 3), 2, 3, 1, L.hat);
+  }
+}
+
+export function drawPlayer(ctx, ox, oy, T, dir, stepCount, moving) {
+  drawPerson(ctx, ox, oy, T, dir, 'player', stepCount, moving);
 }

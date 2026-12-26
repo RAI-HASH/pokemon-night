@@ -35,7 +35,7 @@ export function catchChance(enemy, bonus = 1) {
 
 /** Geld fürs Besiegen eines wilden Monsters. */
 export function moneyReward(enemy) {
-  return enemy.level * 12;
+  return enemy.level * 20;
 }
 
 /** Flucht klappt immer, wenn man schneller ist, sonst mit 50 %. */

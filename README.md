@@ -17,12 +17,15 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 
 ## Spielablauf (aktueller Stand)
 
-1. Am Start stehen drei Podeste: Feuer, Wasser, Pflanze. Mit A nimmst du dein erstes Monster (endgültig!) und bekommst 5 Fangsteine.
-2. Im hohen Gras tauchen wilde Monster auf. Im Kampf: **Kampf** (Attacke wählen), **Fangen** (Fangstein werfen, geht besser bei wenig KP) oder **Flucht**.
-3. Siegen gibt Erfahrung und Level-Aufstiege. Verlierst du, wirst du im Dorf gesund gepflegt.
-4. Im Pflegehaus (Tür des Hauses) werden alle Monster geheilt. Das Team siehst du im START-Menü.
+1. Im Startdorf stehen drei Podeste: Feuer, Wasser, Pflanze. Mit A nimmst du dein erstes Monster (endgültig!) und bekommst 5 Fangsteine, 2 Heiltränke und 300 Münzen.
+2. Im hohen Gras, im Flüsterwald und in der Kristallhöhle tauchen wilde Monster auf.
+3. Im Kampf: **Kampf** (Attacke wählen, jede hat PP), **Beutel** (Tränke, Fangsteine), **Team** (Monster wechseln, kostet einen Zug) oder **Flucht**. Wird dein Monster besiegt, wählst du ein neues.
+4. Siegen gibt Erfahrung, Level-Aufstiege und Münzen. Verlierst du, wirst du im Pflegehaus gesund gepflegt.
+5. **Pflegehaus (rotes Dach):** Sprich mit der Schwester an der Theke. Die Bälle kommen ins Gerät, es piept dreimal, nach etwa 3 Sekunden sind KP **und** alle Attacken (PP) voll.
+6. **Laden (blaues Dach):** Tränke und Fangsteine kaufen. Mit links/rechts stellst du die Menge ein.
+7. START-Menü: Team, Beutel, Speichern.
 
-Team, Box, Fangsteine und Fortschritt stehen im Spielstand und gehen nicht verloren.
+Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 
 ## Tests
 
@@ -30,7 +33,7 @@ Team, Box, Fangsteine und Fortschritt stehen im Spielstand und gehen nicht verlo
 npm test
 ```
 
-Prüft die Kampf-Rechnung (Typen, Schaden, Fangen, Level-Aufstieg). Läuft im Terminal, ohne Browser.
+Prüft die Kampf-Rechnung und spielt Kämpfe durch (Wechsel, Beutel, PP, Fangen, Heilung). Läuft im Terminal, ohne Browser.
 
 ## Offline und Icon
 
@@ -62,7 +65,7 @@ Dann im Browser `http://localhost:8080/public/index.html` öffnen.
 | `src/ui/` | Menüs, Textboxen, HUD |
 | `data/` | Reine Spieldaten (Monster, Attacken, Typen, Items, Karten, Story, Arenen) |
 | `assets/` | Grafiken, Tilesets, Schriften, Musik, Soundeffekte |
-| `docs/` | Spielidee, Story, Monsterliste |
+| `docs/` | Spielidee, Story, Monsterliste, Smaragd-Analyse, Fusions-Konzept |
 | `tools/` | Hilfsskripte (z. B. Sprites bauen) |
 | `tests/` | Tests |
 

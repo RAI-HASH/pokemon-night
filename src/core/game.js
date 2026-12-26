@@ -9,13 +9,24 @@ import { loadGame, saveGame, requestPersistentStorage } from './save.js';
 import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
 import { PauseMenu } from '../ui/pause.js';
+import { Shop } from '../ui/shop.js';
+import { beep, jingle } from './audio.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import startdorf from '../../data/maps/startdorf.js';
+import fluesterwald from '../../data/maps/fluesterwald.js';
+import kristallhoehle from '../../data/maps/kristallhoehle.js';
+import { pflegehaus, laden, wohnhaus } from '../../data/maps/innen.js';
 
-const MAPS = { [startdorf.id]: startdorf };
+const MAPS = Object.fromEntries(
+  [startdorf, fluesterwald, kristallhoehle, pflegehaus, laden, wohnhaus].map((m) => [m.id, m]),
+);
+const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
+const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
+const HEAL_BEEPS = [1.3, 1.9, 2.5]; // Piep, Piep, Piep
+const HEAL_SECONDS = 3.0;           // nach so vielen Sekunden sind alle Monster fit
 const AUTOSAVE_SECONDS = 5;
 const TILES_ACROSS_PORTRAIT = 11;   // so viele Felder sieht man im Hochformat nebeneinander
 const TILES_HIGH_LANDSCAPE = 9;     // und so viele übereinander im Querformat
@@ -37,6 +48,9 @@ export class Game {
     this.lastFrame = 0;
     this.battle = null;
     this.safeSteps = 0;
+    this.fade = null;       // Überblendung beim Kartenwechsel
+    this.heal = null;       // läuft gerade die Heil-Animation im Pflegehaus?
+    this.beepAge = 99;      // Sekunden seit dem letzten Piep (für die "Piep!"-Anzeige)
   }
 
   start() {
@@ -58,12 +72,17 @@ export class Game {
 
     this.world = new World(map, player);
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
-    if (this.world.isBlocked(player.x, player.y)) this.world = new World(map, map.spawn);
+    if (this.world.isBlocked(player.x, player.y)) this.world = new World(startdorf, startdorf.spawn);
     this.world.onInteract = (entry) => this._interact(entry);
     this.world.onStep = (x, y) => this._onStep(x, y);
 
     this.playtime = saved?.playtime ?? 0;
     this.dialog = new Dialog();
+    this.shop = new Shop({
+      getItems: () => this.items,
+      getMoney: () => this.money,
+      setMoney: (n) => { this.money = n; },
+    });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
       getPlaytime: () => this.playtime,
@@ -104,9 +123,71 @@ export class Game {
       return;
     }
     if (entry.give) this._giveStarter(entry.give);
-    if (entry.heal) {
-      healAll(this.party);
-      this.dialog.open(entry.text);
+    if (entry.nurse) this._talkToNurse();
+    if (entry.shop) {
+      this.dialog.open(['Willkommen im Laden! Was darf es sein?'], () => this.shop.open(entry.shop, () => {
+        this.dialog.open('Vielen Dank! Komm bald wieder!');
+        this.save();
+      }));
+    }
+  }
+
+  // ---------------- Pflegehaus ----------------
+
+  _talkToNurse() {
+    if (this.party.length === 0) {
+      this.dialog.open(['Willkommen im Pflegehaus!', 'Du hast noch kein Monster. Hol dir erst eins im Dorf!']);
+      return;
+    }
+    this.dialog.open(
+      ['Willkommen im Pflegehaus!', 'Gib mir deine Monster, ich päppele sie wieder auf.'],
+      () => { this.heal = { t: 0 }; },
+    );
+  }
+
+  /** Läuft jeden Frame, solange die Heil-Animation läuft: Bälle rein, Piep Piep Piep, fertig. */
+  _updateHeal(dt) {
+    const h = this.heal;
+    const before = h.t;
+    h.t += dt;
+    const balls = Math.min(this.party.length, 6);
+    const placed = Math.min(balls, Math.floor(h.t / HEAL_BALL_SECONDS) + 1);
+    const glow = h.t > balls * HEAL_BALL_SECONDS + 0.1;
+    this.world.fx.heal = { balls: placed, glow };
+    for (const at of HEAL_BEEPS) {
+      if (before < at && h.t >= at) {
+        beep(988, 0.2);
+        this.beepAge = 0;
+      }
+    }
+    if (h.t >= HEAL_SECONDS) {
+      healAll(this.party);                         // KP voll UND alle Attacken (PP) wieder aufgeladen
+      this.world.fx.heal = null;
+      this.heal = null;
+      jingle();
+      this.dialog.open(['Fertig! Deine Monster sind wieder topfit.', 'Auf bald!']);
+      this.save();
+    }
+  }
+
+  // ---------------- Kartenwechsel ----------------
+
+  /** Blendet aus, wechselt die Karte und blendet wieder ein. */
+  _warp(target) {
+    this.fade = { t: 0, phase: 'out', target };
+  }
+
+  _updateFade(dt) {
+    const f = this.fade;
+    f.t += dt;
+    if (f.phase === 'out' && f.t >= FADE_SECONDS) {
+      const { map, x, y, dir } = f.target;
+      this.world.setMap(MAPS[map], { x, y, dir });
+      this.safeSteps = Math.max(this.safeSteps, 1);
+      f.phase = 'in';
+      f.t = 0;
+    } else if (f.phase === 'in' && f.t >= FADE_SECONDS) {
+      this.fade = null;
       this.save();
     }
   }
@@ -132,6 +213,11 @@ export class Game {
   /** Nach jedem Schritt. true = ein Kampf beginnt, die Figur bleibt stehen. */
   _onStep(x, y) {
     if (this.safeSteps > 0) this.safeSteps--;
+    const warp = this.world.map.warps?.[`${x},${y}`];
+    if (warp) {
+      this._warp(warp);
+      return true;
+    }
     const tile = this.world.tileAt(x, y);
     const table = this.world.map.encounters;
     if (!tile?.encounter || !table || this.safeSteps > 0) return false;
@@ -167,8 +253,8 @@ export class Game {
     this.safeSteps = SAFE_STEPS_AFTER_BATTLE;
     if (result === 'lose') {
       healAll(this.party);
-      this.world.teleport(this.world.map.spawn);
-      this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Dorf gesund gepflegt.']);
+      this.world.setMap(startdorf, startdorf.respawn);
+      this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Pflegehaus gesund gepflegt.']);
     }
     this.save();
   }
@@ -219,8 +305,15 @@ export class Game {
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
 
+    this.beepAge += dt;
     if (this.battle) {
       this.battle.update(dt, this.input);
+    } else if (this.fade) {
+      this._updateFade(dt);
+    } else if (this.heal) {
+      this._updateHeal(dt);
+    } else if (this.shop.active) {
+      this.shop.update(this.input);
     } else if (this.pause.active) {
       this.pause.update(this.input);
     } else if (this.dialog.active) {
@@ -239,7 +332,23 @@ export class Game {
       return;
     }
     this.world.render(ctx, canvas.width, canvas.height, T);
+    if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
+      ctx.font = `bold ${Math.round(T * 0.9)}px "Courier New", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#1d1a2e';
+      ctx.fillText('Piep!', canvas.width / 2 + 2, T * 1.2 + 2);
+      ctx.fillStyle = '#ffe14a';
+      ctx.fillText('Piep!', canvas.width / 2, T * 1.2);
+      ctx.textAlign = 'left';
+    }
     this.dialog.render(ctx, canvas.width, canvas.height, T);
+    this.shop.render(ctx, canvas.width, canvas.height, T);
     this.pause.render(ctx, canvas.width, canvas.height, T);
+    if (this.fade) {                               // Überblendung
+      const a = Math.min(1, this.fade.t / FADE_SECONDS);
+      ctx.fillStyle = `rgba(0,0,0,${this.fade.phase === 'out' ? a : 1 - a})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
   }
 }

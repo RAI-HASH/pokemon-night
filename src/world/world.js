@@ -4,20 +4,20 @@
 // weich von einem Feld zum nächsten ("progress" geht von 0 bis 1).
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
-import { drawTile, drawPlayer } from './draw.js';
+import { drawTile, drawPlayer, drawPerson } from './draw.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
 const RUN_SPEED = 8;      // mit B gehalten
 const TURN_DELAY = 0.1;   // kurz drehen, bevor man losläuft (Antippen = nur drehen)
 
+const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
 export class World {
   constructor(map, player) {
-    this.map = map;
-    this.rows = map.rows;
-    this.w = map.rows[0].length;
-    this.h = map.rows.length;
     this.time = 0;
+    this.fx = {};                 // Effekte, die das Spiel setzt (z. B. Heilgerät: { heal: { balls, glow } })
+    this._loadMap(map);
     this.onInteract = () => {};   // wird vom Spiel gesetzt: A vor einem Feld mit Eintrag in map.interact
     this.onStep = null;           // wird vom Spiel gesetzt: nach jedem Schritt; true = Schrittfolge stoppen
     this.p = {
@@ -27,6 +27,24 @@ export class World {
     };
   }
 
+  _loadMap(map) {
+    this.map = map;
+    this.rows = map.rows;
+    this.w = map.rows[0].length;
+    this.h = map.rows.length;
+    this.npcs = (map.npcs ?? []).map((n) => ({ ...n }));   // Kopie, damit sich Figuren drehen dürfen
+  }
+
+  /** Wechselt auf eine andere Karte und setzt die Figur dorthin. */
+  setMap(map, pos) {
+    this._loadMap(map);
+    this.teleport(pos);
+  }
+
+  npcAt(x, y) {
+    return this.npcs.find((n) => n.x === x && n.y === y) ?? null;
+  }
+
   tileAt(x, y) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
     return TILE_INFO[this.rows[y][x]] ?? null;
@@ -34,7 +52,7 @@ export class World {
 
   isBlocked(x, y) {
     const t = this.tileAt(x, y);
-    return !t || t.solid;
+    return !t || t.solid || !!this.npcAt(x, y);
   }
 
   update(dt, input) {
@@ -45,6 +63,12 @@ export class World {
     // A = mit dem Feld vor dir interagieren
     if (!p.moving && input.consume('a')) {
       const [dx, dy] = VEC[p.dir];
+      const npc = this.npcAt(p.x + dx, p.y + dy);
+      if (npc?.text) {
+        npc.dir = OPPOSITE[p.dir];            // die Figur dreht sich zu dir
+        this.onInteract(npc.text);
+        return;
+      }
       const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];
       if (entry) {
         this.onInteract(entry);
@@ -134,10 +158,24 @@ export class World {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const info = TILE_INFO[this.rows[ty][tx]];
-        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time);
+        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, this.fx);
       }
     }
 
-    drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY), T, p.dir, p.stepCount, p.moving);
+    // Figuren (hinter dem Spieler, wenn sie weiter oben stehen)
+    const people = this.npcs.map((n) => ({ y: n.y, draw: () => drawPerson(ctx, n.x * T - camX, n.y * T - camY, T, n.dir, n.look) }));
+    people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY), T, p.dir, p.stepCount, p.moving) });
+    people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+
+    // Höhle: dunkel, nur um die Figur ist es hell
+    if (this.map.cave) {
+      const cx = (rx + 0.5) * T - camX;
+      const cy = (ry + 0.5) * T - camY;
+      const g = ctx.createRadialGradient(cx, cy, T * 1.5, cx, cy, T * 6);
+      g.addColorStop(0, 'rgba(6,4,16,0)');
+      g.addColorStop(1, 'rgba(6,4,16,0.82)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
   }
 }
