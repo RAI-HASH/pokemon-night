@@ -20,6 +20,8 @@ export function drawAtmosphere(ctx, W, H, T, time, env) {
   if (env.weather === 'regen') drawRain(ctx, W, H, T, time);
   else if (env.weather === 'schnee') drawSnow(ctx, W, H, T, time);
   else if (env.weather === 'nebel') drawFog(ctx, W, H, T, time);
+  else if (env.weather === 'sand') drawSand(ctx, W, H, T, time);
+  else if (env.weather === 'asche') drawAsh(ctx, W, H, T, time);
 }
 
 function drawRain(ctx, W, H, T, time) {
@@ -66,5 +68,42 @@ function drawFog(ctx, W, H, T, time) {
     g.addColorStop(1, 'rgba(235,240,248,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - T * 4.5, y - T * 4.5, T * 9, T * 9);
+  }
+}
+
+function drawSand(ctx, W, H, T, time) {
+  ctx.fillStyle = 'rgba(214,170,90,0.34)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(236,205,140,0.85)';
+  const n = 150;
+  for (let i = 0; i < n; i++) {                        // Sandkörner wehen waagerecht und leicht abwärts
+    const speed = 5 + hash01('ss', i) * 5;
+    const x = ((hash01('sx', i) * (W + T * 2) + time * T * speed) % (W + T * 2)) - T;
+    const y = (hash01('sy', i) * H + Math.sin(time * 2 + i) * T * 0.3 + time * T * 0.6) % H;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(T * 0.16), Math.ceil(T * 0.07));
+  }
+  for (let i = 0; i < 3; i++) {                         // helle Schleier
+    const x = ((hash01('sv', i) * (W + T * 8) + time * T * 4) % (W + T * 8)) - T * 4;
+    const g = ctx.createLinearGradient(x, 0, x + T * 5, 0);
+    g.addColorStop(0, 'rgba(230,195,120,0)');
+    g.addColorStop(0.5, 'rgba(230,195,120,0.22)');
+    g.addColorStop(1, 'rgba(230,195,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, T * 5, H);
+  }
+}
+
+function drawAsh(ctx, W, H, T, time) {
+  ctx.fillStyle = 'rgba(70,60,60,0.22)';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {                        // graue Flocken sinken langsam, einzelne Funken glimmen
+    const speed = 0.7 + hash01('as', i) * 0.7;
+    const sway = Math.sin(time * 0.9 + i * 1.7) * T * 0.4;
+    const x = ((hash01('ax', i) * W + sway) % W + W) % W;
+    const y = (hash01('ay', i) * H + time * T * 1.3 * speed) % H;
+    const spark = i % 9 === 0;
+    ctx.fillStyle = spark ? 'rgba(255,150,60,0.9)' : 'rgba(205,200,200,0.75)';
+    const s = Math.ceil(T * (spark ? 0.07 : 0.06 + hash01('ar', i) * 0.05));
+    ctx.fillRect(Math.round(x), Math.round(y), s, s);
   }
 }

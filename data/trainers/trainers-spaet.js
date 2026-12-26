@@ -316,7 +316,7 @@ export const TRAINERS_SPAET = {
     name: 'Elite Sarik',
     team: [{ species: 'brandjaeger', level: 64 }, { species: 'glutalpha', level: 65 }, { species: 'zunderfux', level: 64 }, { species: 'glimmo', level: 65 }],
     reward: 9000,
-    intro: ['Willkommen in der Pokémon-Liga! Ich bin Sarik, Meister des Feuers!'],
+    intro: ['Willkommen in der Monster-Liga! Ich bin Sarik, Meister des Feuers!'],
     win: ['Meine Glut ist erloschen.'],
     after: ['Geh weiter. Wella wartet.'],
   },

@@ -29,13 +29,17 @@ export const CLIMATE = {
   nass: { klar: 30, regen: 40, nebel: 30 },
   trocken: { klar: 90, nebel: 10 },
   kalt: { klar: 45, schnee: 55 },
+  sandig: { klar: 50, sand: 50 },        // Wüsten- und Felsgegenden: Sandsturm
+  aschig: { klar: 55, asche: 45 },       // Vulkangegend: Aschefall
 };
 
-export const WEATHER_NAME = { klar: 'Klar', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee' };
+export const WEATHER_NAME = { klar: 'Klar', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', sand: 'Sandsturm', asche: 'Aschefall' };
 export const WEATHER_TEXT = {
   regen: 'Es regnet.',
   nebel: 'Dichter Nebel liegt in der Luft.',
   schnee: 'Es schneit.',
+  sand: 'Ein Sandsturm tobt.',
+  asche: 'Asche regnet vom Himmel.',
 };
 
 /** Wirkung aufs Kampf-Wetter: Faktor für den Schaden je Attacken-Typ. */
@@ -43,6 +47,8 @@ export const WEATHER_BOOST = {
   regen: { wasser: 1.3, feuer: 0.7 },
   schnee: { eis: 1.3, feuer: 0.8 },
   nebel: { geist: 1.3, nacht: 1.15 },
+  sand: { gestein: 1.3, flug: 0.8 },
+  asche: { feuer: 1.2, pflanze: 0.8, wasser: 0.9 },
 };
 
 export const weatherFactor = (weather, moveType) => WEATHER_BOOST[weather]?.[moveType] ?? 1;

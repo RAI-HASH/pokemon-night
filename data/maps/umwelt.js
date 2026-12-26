@@ -3,7 +3,8 @@
 // Klima: bestimmt, wie oft es regnet, nebelt oder schneit (Tabellen: src/systems/zeit/zeit.js). Ohne Eintrag: 'mild'.
 export const CLIMATE_OF = {
   salzbucht: 'nass', floszroute: 'nass', nebelmoor: 'nass', route5: 'nass',
-  felsheim: 'trocken', aschendorf: 'trocken', route6: 'trocken', route4: 'trocken',
+  felsheim: 'sandig', route4: 'sandig', route3: 'sandig',
+  aschendorf: 'aschig', route6: 'aschig',
   frostpfad: 'kalt', frostzinne: 'kalt', nachtgipfel: 'kalt',
 };
 

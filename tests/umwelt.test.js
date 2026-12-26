@@ -38,7 +38,13 @@ test('Wetter: Klima bestimmt die Möglichkeiten und die Verteilung stimmt grob',
   assert.deepEqual(Object.keys(kalt).sort(), ['klar', 'schnee']);
   const nass = count(MAPS.nebelmoor);
   assert.ok(nass.regen > nass.klar * 0.9 && nass.nebel > 600, JSON.stringify(nass));
-  const trocken = count(MAPS.felsheim);
+  const sandig = count(MAPS.felsheim);
+  assert.deepEqual(Object.keys(sandig).sort(), ['klar', 'sand']);
+  assert.ok(sandig.sand > 1200 && sandig.klar > 1200, JSON.stringify(sandig));
+  const aschig = count(MAPS.aschendorf);
+  assert.deepEqual(Object.keys(aschig).sort(), ['asche', 'klar']);
+  assert.ok(aschig.asche > 1000, JSON.stringify(aschig));
+  const trocken = count({ id: 'testkarte', climate: 'trocken' });
   assert.ok(!trocken.regen && !trocken.schnee && trocken.klar > 2500);
   for (const id of Object.keys(MAPS)) if (MAPS[id].climate) assert.ok(CLIMATE[MAPS[id].climate], id);
   assert.ok(hash01('a', 1) >= 0 && hash01('a', 1) < 1);
@@ -56,6 +62,17 @@ test('Kampf-Wetter: Regen stärkt Wasser und schwächt Feuer, Nebel stärkt Geis
   const fire = createMonster('glimmo', 30);
   assert.ok(calcDamage(fire, d, MOVES.funken, never, 'regen').damage < calcDamage(fire, d, MOVES.funken, never, 'klar').damage);
   assert.ok(calcDamage(createMonster('schemi', 30), d, MOVES.schreck, never, 'nebel').damage > calcDamage(createMonster('schemi', 30), d, MOVES.schreck, never, 'klar').damage);
+});
+
+test('Sandsturm und Aschefall: Kampf-Wirkung, Text und Zeichnung', () => {
+  assert.equal(weatherFactor('sand', 'gestein'), 1.3);
+  assert.equal(weatherFactor('sand', 'flug'), 0.8);
+  assert.equal(weatherFactor('asche', 'feuer'), 1.2);
+  assert.equal(weatherFactor('asche', 'pflanze'), 0.8);
+  const mk = (weather) => new Battle({ party: [createMonster('glimmo', 5)], items: {}, enemy: createMonster('fluffo', 3), weather, addCaught: () => 'party', addMoney() {}, onEnd() {} });
+  const texts = (b) => [...b.intro()].map((s) => s.text);
+  assert.ok(texts(mk('sand')).includes('Ein Sandsturm tobt.'));
+  assert.ok(texts(mk('asche')).includes('Asche regnet vom Himmel.'));
 });
 
 test('Kampf: Wettertext zu Beginn, nur wenn es etwas gibt', () => {

@@ -23,7 +23,7 @@ Jede Etappe folgt demselben Muster. Das macht das Spiel „rund“:
 | Wasser-Etappe mit Hafen | Fähre, Tauchen spät | Salzbucht, Floß, Wasser-Arena ✅ |
 | Elektro-Stadt mit Radweg/Stadt-Rätsel | Elektro | Voltburg + Kraftwerk-Quest ✅ |
 | Gebirge/Tunnel/Mine | Granitgrotte | Felsheim + Bergwerk ✅ |
-| Wüste, Asche, Wetter-Routen | Sandsturm, Aschefall, Regen | Aschendorf (Asche), Nebelmoor; **Sandsturm/Wetter-Route fehlt** |
+| Wüste, Asche, Wetter-Routen | Sandsturm, Aschefall, Regen | Aschendorf (Aschefall), Felsheim und Route 3/4 (Sandsturm), Nebelmoor (Nebel/Regen) ✅ |
 | Flug-Arena auf Baumhäusern | ja | Windkamm ✅ |
 | Geister-/Psycho-Ort | später | Geisterturm + Nebelmoor ✅ |
 | Unterwasser, Tauchen, Riff | spät | Perlinsel, Taucherglocke ✅ |
@@ -35,28 +35,27 @@ Jede Etappe folgt demselben Muster. Das macht das Spiel „rund“:
 **Ergebnis:** Reihenfolge und Anzahl stimmen schon gut mit dem Rhythmus überein. Die Karten selbst sind unser Entwurf
 und bleiben so.
 
-## 3. Was Smaragd hat und uns noch fehlt (nach Wirkung sortiert)
+## 3. Was Smaragd hat: Stand heute
 
-| # | Baustein | Warum er das „Smaragd-Gefühl“ ausmacht | Aufwand |
-|---|---|---|---|
-| 1 | **Rivale** mit 4 bis 5 Kämpfen entlang der Reise (Team wächst mit) | gibt der Reise einen roten Faden | mittel |
-| 2 | **Schurken-Team** mit Story-Szenen (Kraftwerk, Hafen, Gipfel) und Anführer-Kampf | gibt jedem Abschnitt ein Ziel außer „nächste Arena“ | mittel bis groß |
-| 3 | **Arena-Dreh** pro Arena (Trainer-Strecke, Rutschfelder, Schalter, Dunkelheit) | jede Arena fühlt sich anders an | mittel |
-| 4 | **Wetter-Routen** (Sandsturm, Regen, Aschefall) mit eigenen Wildmonstern | Abwechslung auf Strecken | klein bis mittel |
-| 5 | **Entwicklungen** der Monster (Level-Entwicklung) | Belohnung fürs Trainieren | groß (Sprites!) |
-| 6 | **Zustände** (Gift, Schlaf, Verbrennung) + Heilmittel | tiefere Kämpfe | mittel |
-| 7 | **Pokédex-Bildschirm** (Gesehen/Gefangen-Liste) | Sammel-Antrieb | mittel |
-| 8 | **Beeren / versteckte Gegenstände / Geheimbasis** | Entdecken abseits des Wegs | mittel |
-| 9 | **Wettbewerbe, Safari, Kampfzone** | Endgame | groß, später |
-| 10 | **Tag/Nacht** | passt zum Namen „Night“ | klein bis mittel |
+| # | Baustein | Stand |
+|---|---|---|
+| 1 | Rivale mit mehreren Kämpfen (Rhea) | ✅ gebaut, mit mitwachsenden Entwicklungen |
+| 2 | Schurken-Team mit Story-Szenen (Zirkel der Letzten Nacht) | ✅ gebaut |
+| 3 | Arena-Dreh pro Arena | ✅ 10 Arenen mit Rutschfeldern, Schaltern, Wind, Dunkelheit |
+| 4 | Wetter-Routen | ✅ Regen, Nebel, Schnee, Sandsturm, Aschefall mit Kampf-Wirkung |
+| 5 | Entwicklungen | ✅ Starter-Linien und einige Monster; für die übrigen fehlen noch Zeichnungen |
+| 6 | Zustände + Heilmittel + Status-Attacken | ✅ |
+| 7 | Monsterdex-Bildschirm | ✅ mit Fähigkeit und Entwicklungs-Verwandten |
+| 8 | Beeren | ✅ Büsche mit Nachwachsen; Geheimbasis und versteckte Gegenstände fehlen noch |
+| 9 | Kampfturm (Endgame) | ✅ Serie aus 5 Kämpfen; Wettbewerbe und Safari fehlen noch |
+| 10 | Tag/Nacht | ✅ nach der Uhr des Geräts, mit Nacht-Monstern |
+| 11 | Fähigkeiten der Monster | ✅ 10 Stück, nach Typ |
 
-## 4. Empfehlung für die Reihenfolge
+Noch offen: Stein-Entwicklungen (brauchen neue Monster-Zeichnungen), Geheimbasis, Wettbewerbe, Safari-Zone.
 
-1. Rivale + Schurken-Team (Story, `docs/story.md` ist noch fast leer, hier fehlt der rote Faden)
-2. Arena-Dreh für jede Arena
-3. Zustände + Heilmittel (macht die Kämpfe der Liga spannender)
-4. Pokédex-Bildschirm und Entwicklungen
-5. Wetter, Beeren, Tag/Nacht als Feinschliff
+## 4. Reihenfolge (erledigt)
+
+Rivale und Schurken-Team, Arena-Dreh, Zustände, Monsterdex und Entwicklungen, Wetter, Beeren, Tag/Nacht, Fähigkeiten, Kampfturm: alles in dieser Reihenfolge gebaut.
 
 Was nicht passiert: die Originalkarten nachzeichnen oder Original-Namen und -Monster nutzen. Das wäre eine
 Rechtsverletzung, und es passt auch nicht zu eurem Ziel „eigene Monster, eigene Story, für Erwachsene“.
