@@ -1,36 +1,46 @@
-// Der Kampf-Bildschirm: rundenbasiert, mit Kampf / Fangen / Flucht.
+// Der Kampf-Bildschirm: rundenbasiert mit Kampf / Beutel / Team / Flucht.
 //
 // So funktioniert der Ablauf: Jede Aktion ist ein "Drehbuch" (Generator-Funktion mit function*).
 // Jedes "yield" ist ein Schritt: eine Textzeile, die man mit A weiterklickt. Wenn ein Schritt
 // angezeigt wird, läuft sein "apply" (z. B. Schaden abziehen). Weil das Drehbuch Schritt für
 // Schritt abläuft, passt es sich von selbst an (z. B. wenn ein Monster mittendrin besiegt wird).
+// Ein Schritt { choose: 'party' } hält das Drehbuch an, bis du ein Monster gewählt hast.
 
 import { drawMonster } from '../monsters/sprite.js';
 import { wrap } from '../ui/dialog.js';
+import { drawFrame, drawListBox } from '../ui/list-box.js';
+import { drawPartyList } from '../ui/party-list.js';
 import { TYPES } from '../../data/types/types.js';
+import { ITEMS } from '../../data/items/items.js';
+import { STRUGGLE } from '../../data/moves/moves.js';
 import {
-  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress,
+  nameOf, typeOf, maxHp, statsOf, movesOf, isAlive, gainXp, xpProgress, ensurePP, hasPP, healBy,
 } from '../monsters/monster.js';
-import { calcDamage, xpReward, catchChance, fleeSucceeds, pickEnemyMove } from './battle-logic.js';
+import {
+  calcDamage, xpReward, moneyReward, catchChance, fleeSucceeds, pickEnemyMove,
+} from './battle-logic.js';
 
 const CHARS_PER_SECOND = 45;
-const MENU = ['Kampf', 'Fangen', 'Flucht'];
+const MENU = ['Kampf', 'Beutel', 'Team', 'Flucht'];     // 2 x 2 Felder
 
 export class Battle {
   /**
    * @param {object} o
-   * @param {object[]} o.party   dein Team (wird direkt verändert: KP, Erfahrung)
-   * @param {{stone:number}} o.items  deine Gegenstände (Fangsteine)
+   * @param {object[]} o.party   dein Team (wird direkt verändert: KP, PP, Erfahrung)
+   * @param {Object<string,number>} o.items  deine Gegenstände { id: Anzahl }
    * @param {object} o.enemy     das wilde Monster
    * @param {(m:object)=>'party'|'box'} o.addCaught  nimmt ein gefangenes Monster auf
+   * @param {(n:number)=>void} o.addMoney  gibt dir Münzen
    * @param {(result:string)=>void} o.onEnd  'win' | 'lose' | 'caught' | 'flee'
    */
-  constructor({ party, items, enemy, addCaught, onEnd }) {
+  constructor({ party, items, enemy, addCaught, addMoney, onEnd }) {
     this.party = party;
     this.items = items;
     this.enemy = enemy;
     this.addCaught = addCaught;
+    this.addMoney = addMoney;
     this.onEnd = onEnd;
+    party.forEach(ensurePP);
 
     this.active = party.find(isAlive);
     this.barP = this.active.hp;      // angezeigte KP (laufen den echten Werten hinterher)
@@ -40,9 +50,14 @@ export class Battle {
     this.fainted = false;
     this.time = 0;
 
-    this.phase = 'text';             // 'text' | 'menu' | 'moves'
+    this.phase = 'text';             // 'text' | 'menu' | 'moves' | 'bag' | 'party'
     this.menuIndex = 0;
     this.moveIndex = 0;
+    this.bagIndex = 0;
+    this.partyIndex = 0;
+    this.forced = false;             // Wechsel erzwungen (Monster besiegt): kein Abbrechen
+    this.hint = '';
+    this.hintTime = 0;
     this.text = '';
     this.shown = 0;
     this.script = this.intro();
@@ -56,22 +71,23 @@ export class Battle {
     yield { text: `Los, ${nameOf(this.active)}!` };
   }
 
-  *turn(playerMove) {
+  /** Du greifst an. choice = { move, index } (index -1 = Notwehr, kostet keine PP). */
+  *turn(choice) {
     this.fainted = false;
     const enemyMove = pickEnemyMove(this.enemy);
     const pSpd = statsOf(this.active).spd;
     const eSpd = statsOf(this.enemy).spd;
     const playerFirst = pSpd > eSpd || (pSpd === eSpd && Math.random() < 0.5);
     const order = playerFirst
-      ? [['player', playerMove], ['enemy', enemyMove]]
-      : [['enemy', enemyMove], ['player', playerMove]];
-    for (const [side, move] of order) {
-      yield* this.attack(side, move);
+      ? [['player', choice], ['enemy', { move: enemyMove, index: -1 }]]
+      : [['enemy', { move: enemyMove, index: -1 }], ['player', choice]];
+    for (const [side, c] of order) {
+      yield* this.attack(side, c.move, c.index);
       if (this.fainted || this.result) return;   // nach einem K.o. endet die Runde
     }
   }
 
-  *attack(side, move) {
+  *attack(side, move, index = -1) {
     const atk = side === 'player' ? this.active : this.enemy;
     const def = side === 'player' ? this.enemy : this.active;
     if (!isAlive(atk)) return;
@@ -80,7 +96,10 @@ export class Battle {
     const r = calcDamage(atk, def, move);
     yield {
       text: `${who} setzt ${move.name} ein!`,
-      apply: () => { def.hp = Math.max(0, def.hp - r.damage); },
+      apply: () => {
+        if (side === 'player' && index >= 0) atk.pp[index]--;
+        def.hp = Math.max(0, def.hp - r.damage);
+      },
     };
     if (r.crit) yield { text: 'Volltreffer!' };
     if (r.factor > 1) yield { text: 'Das war sehr effektiv!' };
@@ -90,36 +109,73 @@ export class Battle {
     yield* (side === 'player' ? this.enemyFainted() : this.playerFainted());
   }
 
+  /** Nach einer Aktion ohne Angriff (Wechsel, Gegenstand) ist der Gegner dran. */
+  *enemyTurn() {
+    this.fainted = false;
+    yield* this.attack('enemy', pickEnemyMove(this.enemy));
+  }
+
   *enemyFainted() {
     this.fainted = true;
     const p = this.active;
     const xp = xpReward(this.enemy);
+    const coins = moneyReward(this.enemy);
     let gained;
     yield { text: `Das wilde ${nameOf(this.enemy)} wurde besiegt!` };
     yield { text: `${nameOf(p)} erhält ${xp} Erfahrung!`, apply: () => { gained = gainXp(p, xp); } };
     if (gained.levelsGained) yield { text: `${nameOf(p)} erreicht Level ${p.level}!` };
+    yield { text: `Du findest ${coins} Münzen!`, apply: () => this.addMoney(coins) };
     this.result = 'win';
   }
 
   *playerFainted() {
     this.fainted = true;
     yield { text: `${nameOf(this.active)} wurde besiegt!` };
-    const next = this.party.find(isAlive);
-    if (!next) {
+    if (!this.party.some(isAlive)) {
       yield { text: 'Du hast keine einsatzfähigen Monster mehr!' };
       this.result = 'lose';
       return;
     }
+    const next = yield { choose: 'party' };           // hier wartet das Drehbuch auf deine Wahl
     yield {
       text: `Los, ${nameOf(next)}!`,
       apply: () => { this.active = next; this.barP = next.hp; },
     };
   }
 
-  *catching() {
+  *switching(target) {
+    yield { text: `Zurück, ${nameOf(this.active)}!` };
+    yield {
+      text: `Los, ${nameOf(target)}!`,
+      apply: () => { this.active = target; this.barP = target.hp; },
+    };
+    yield* this.enemyTurn();
+  }
+
+  *useItem(id) {
+    const item = ITEMS[id];
+    if (item.kind === 'ball') {
+      yield* this.catching(id);
+      return;
+    }
+    const m = this.active;
+    if (m.hp >= maxHp(m)) {                            // kostet keinen Zug
+      yield { text: `${nameOf(m)} hat schon volle KP.` };
+      return;
+    }
+    let healed = 0;
+    yield {
+      text: `Du setzt ${item.name} bei ${nameOf(m)} ein!`,
+      apply: () => { this.items[id]--; healed = healBy(m, item.heal); },
+    };
+    yield { text: `${nameOf(m)} erhält ${healed} KP zurück.` };
+    yield* this.enemyTurn();
+  }
+
+  *catching(ballId) {
     const e = this.enemy;
-    const success = Math.random() < catchChance(e);
-    yield { text: 'Du wirfst einen Fangstein!', apply: () => { this.items.stone--; } };
+    const success = Math.random() < catchChance(e, ITEMS[ballId].catchBonus);
+    yield { text: `Du wirfst einen ${ITEMS[ballId].name}!`, apply: () => { this.items[ballId]--; } };
     yield { text: 'Wackel ... wackel ...' };
     if (success) {
       let where;
@@ -132,7 +188,7 @@ export class Battle {
       return;
     }
     yield { text: 'Mist! Es hat sich befreit!' };
-    yield* this.attack('enemy', pickEnemyMove(e));
+    yield* this.enemyTurn();
   }
 
   *fleeing() {
@@ -142,7 +198,7 @@ export class Battle {
       return;
     }
     yield { text: 'Du kommst nicht weg!' };
-    yield* this.attack('enemy', pickEnemyMove(this.enemy));
+    yield* this.enemyTurn();
   }
 
   *message(text) {
@@ -156,14 +212,22 @@ export class Battle {
     this._nextStep();
   }
 
-  _nextStep() {
+  /** Nächster Schritt. "arg" ist die Antwort auf einen { choose }-Schritt. */
+  _nextStep(arg) {
     if (!this.script) return;       // Kampf ist schon zu Ende
     for (;;) {
-      const { value, done } = this.script.next();
+      const { value, done } = this.script.next(arg);
+      arg = undefined;
       if (done) {
         this.script = null;
         if (this.result) this.onEnd(this.result);
         else this.phase = 'menu';
+        return;
+      }
+      if (value.choose === 'party') {
+        this.phase = 'party';
+        this.forced = true;
+        this.partyIndex = Math.max(0, this.party.findIndex(isAlive));
         return;
       }
       value.apply?.();
@@ -176,8 +240,18 @@ export class Battle {
     }
   }
 
+  _showHint(text) {
+    this.hint = text;
+    this.hintTime = 1.4;
+  }
+
+  bagList() {
+    return Object.keys(ITEMS).filter((id) => (this.items[id] ?? 0) > 0);
+  }
+
   update(dt, input) {
     this.time += dt;
+    this.hintTime = Math.max(0, this.hintTime - dt);
     this.barP = approach(this.barP, this.active.hp, maxHp(this.active) * 1.2 * dt);
     this.barE = approach(this.barE, this.enemy.hp, maxHp(this.enemy) * 1.2 * dt);
 
@@ -192,32 +266,86 @@ export class Battle {
     }
 
     const d = input.consumeDirPress();
-    if (this.phase === 'menu') {
-      if (d === 'left' || d === 'up') this.menuIndex = (this.menuIndex + MENU.length - 1) % MENU.length;
-      if (d === 'right' || d === 'down') this.menuIndex = (this.menuIndex + 1) % MENU.length;
-      if (input.consume('a')) this._chooseMenu();
-    } else if (this.phase === 'moves') {
-      const n = movesOf(this.active).length;
-      let i = this.moveIndex;
-      if (d === 'left' && i % 2 === 1) i--;
-      if (d === 'right' && i % 2 === 0 && i + 1 < n) i++;
-      if (d === 'up' && i >= 2) i -= 2;
-      if (d === 'down' && i + 2 < n) i += 2;
-      this.moveIndex = i;
-      if (input.consume('b')) this.phase = 'menu';
-      else if (input.consume('a')) this._run(this.turn(movesOf(this.active)[this.moveIndex]));
+    if (this.phase === 'menu') this._updateMenu(d, input);
+    else if (this.phase === 'moves') this._updateMoves(d, input);
+    else if (this.phase === 'bag') this._updateBag(d, input);
+    else if (this.phase === 'party') this._updateParty(d, input);
+  }
+
+  _updateMenu(d, input) {
+    let i = this.menuIndex;
+    if (d === 'left' && i % 2 === 1) i--;
+    if (d === 'right' && i % 2 === 0) i++;
+    if (d === 'up' && i >= 2) i -= 2;
+    if (d === 'down' && i < 2) i += 2;
+    this.menuIndex = i;
+    if (!input.consume('a')) return;
+
+    if (i === 0) {                                     // Kampf
+      if (!hasPP(this.active)) {
+        this._run(this.turn({ move: STRUGGLE, index: -1 }));   // alle PP leer: Notwehr
+      } else {
+        this.phase = 'moves';
+        this.moveIndex = Math.max(0, this.active.pp.findIndex((p) => p > 0));
+      }
+    } else if (i === 1) {                              // Beutel
+      if (this.bagList().length === 0) this._showHint('Dein Beutel ist leer.');
+      else {
+        this.phase = 'bag';
+        this.bagIndex = 0;
+      }
+    } else if (i === 2) {                              // Team
+      this.phase = 'party';
+      this.forced = false;
+      this.partyIndex = Math.max(0, this.party.indexOf(this.active));
+    } else {
+      this._run(this.fleeing());
     }
   }
 
-  _chooseMenu() {
-    if (this.menuIndex === 0) {
-      this.phase = 'moves';
-      this.moveIndex = 0;
-    } else if (this.menuIndex === 1) {
-      if (this.items.stone > 0) this._run(this.catching());
-      else this._run(this.message('Du hast keine Fangsteine mehr!'));
+  _updateMoves(d, input) {
+    const n = movesOf(this.active).length;
+    let i = this.moveIndex;
+    if (d === 'left' && i % 2 === 1) i--;
+    if (d === 'right' && i % 2 === 0 && i + 1 < n) i++;
+    if (d === 'up' && i >= 2) i -= 2;
+    if (d === 'down' && i + 2 < n) i += 2;
+    this.moveIndex = i;
+    if (input.consume('b')) {
+      this.phase = 'menu';
+    } else if (input.consume('a')) {
+      if (this.active.pp[i] <= 0) this._showHint('Keine PP mehr!');
+      else this._run(this.turn({ move: movesOf(this.active)[i], index: i }));
+    }
+  }
+
+  _updateBag(d, input) {
+    const list = this.bagList();
+    if (list.length === 0) { this.phase = 'menu'; return; }
+    if (d === 'up') this.bagIndex = (this.bagIndex + list.length - 1) % list.length;
+    if (d === 'down') this.bagIndex = (this.bagIndex + 1) % list.length;
+    if (input.consume('b')) this.phase = 'menu';
+    else if (input.consume('a')) this._run(this.useItem(list[this.bagIndex]));
+  }
+
+  _updateParty(d, input) {
+    const n = this.party.length;
+    if (d === 'up') this.partyIndex = (this.partyIndex + n - 1) % n;
+    if (d === 'down') this.partyIndex = (this.partyIndex + 1) % n;
+    if (!this.forced && input.consume('b')) {
+      this.phase = 'menu';
+      return;
+    }
+    if (!input.consume('a')) return;
+
+    const target = this.party[this.partyIndex];
+    if (!isAlive(target)) this._showHint(`${nameOf(target)} ist besiegt!`);
+    else if (target === this.active) this._showHint(`${nameOf(target)} kämpft schon!`);
+    else if (this.forced) {
+      this.forced = false;
+      this._nextStep(target);                          // Drehbuch geht mit deiner Wahl weiter
     } else {
-      this._run(this.fleeing());
+      this._run(this.switching(target));
     }
   }
 
@@ -266,6 +394,28 @@ export class Battle {
     infoBox(ctx, T, right - boxW, areaH - T * 2.6, boxW, T * 2.3, this.active, this.barP, true);
 
     this._renderPanel(ctx, W, H, T, panelH);
+
+    if (this.phase === 'bag') this._renderBag(ctx, W, H, T);
+    if (this.phase === 'party') {
+      drawPartyList(ctx, W, H, T, {
+        party: this.party,
+        index: this.partyIndex,
+        title: this.forced ? 'WELCHES MONSTER KÄMPFT WEITER?' : 'TEAM',
+        footer: this.hintTime > 0 ? this.hint : this.forced ? 'A = wählen' : 'A = wechseln   B = zurück',
+        time: this.time,
+      });
+    }
+  }
+
+  _renderBag(ctx, W, H, T) {
+    const list = this.bagList();
+    const id = list[Math.min(this.bagIndex, list.length - 1)];
+    drawListBox(ctx, W, H, T, {
+      title: 'BEUTEL',
+      rows: list.map((k) => ({ label: ITEMS[k].name, right: `×${this.items[k]}` })),
+      index: this.bagIndex,
+      footer: this.hintTime > 0 ? this.hint : `${ITEMS[id].desc}  (B = zurück)`,
+    });
   }
 
   _renderPanel(ctx, W, H, T, panelH) {
@@ -277,12 +427,7 @@ export class Battle {
     const pad = Math.round(T * 0.4);
     const font = Math.round(T * 0.5);
 
-    ctx.fillStyle = '#f8f4e8';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#2b2b4a';
-    ctx.lineWidth = Math.max(2, Math.round(T * 0.12));
-    ctx.strokeRect(x, y, w, h);
-    ctx.textBaseline = 'top';
+    drawFrame(ctx, x, y, w, h, T);
     ctx.font = `bold ${font}px "Courier New", monospace`;
     ctx.fillStyle = '#1b1b2e';
 
@@ -303,37 +448,60 @@ export class Battle {
         ctx.lineTo(x + w - pad - s / 2, y + h - pad);
         ctx.fill();
       }
-    } else if (this.phase === 'menu') {
-      ctx.fillText(`Was soll ${nameOf(this.active)} tun?`, x + pad, y + pad);
-      const cell = (w - pad * 2) / MENU.length;
-      MENU.forEach((label, i) => {
-        const text = i === 1 ? `Fangen ×${this.items.stone}` : label;
-        const lx = x + pad + cell * i;
-        const ly = y + pad + font * 1.9;
-        if (i === this.menuIndex) {
-          ctx.fillStyle = '#d94a4a';
-          ctx.fillText('▶', lx, ly);
-        }
-        ctx.fillStyle = '#1b1b2e';
-        ctx.fillText(text, lx + font * 1.1, ly);
-      });
     } else if (this.phase === 'moves') {
-      const moves = movesOf(this.active);
-      const cell = (w - pad * 2) / 2;
-      moves.forEach((mv, i) => {
-        const lx = x + pad + cell * (i % 2);
-        const ly = y + pad + Math.floor(i / 2) * font * 2.0;
-        if (i === this.moveIndex) {
+      this._renderMoves(ctx, x, y, w, pad, font);
+    } else {
+      // Menü: links die Frage, rechts die vier Felder
+      const textW = w * 0.4;
+      const lines = wrap(ctx, `Was soll ${nameOf(this.active)} tun?`, textW - pad);
+      lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + i * font * 1.4));
+      const gx = x + textW;
+      const cell = (w - textW - pad) / 2;
+      MENU.forEach((label, i) => {
+        const lx = gx + cell * (i % 2);
+        const ly = y + pad + Math.floor(i / 2) * font * 1.9;
+        if (this.phase === 'menu' && i === this.menuIndex) {
           ctx.fillStyle = '#d94a4a';
           ctx.fillText('▶', lx, ly);
         }
         ctx.fillStyle = '#1b1b2e';
-        ctx.fillText(mv.name, lx + font * 1.1, ly);
-        ctx.font = `bold ${Math.round(font * 0.7)}px "Courier New", monospace`;
-        ctx.fillStyle = TYPES[mv.type].color;
-        ctx.fillText(TYPES[mv.type].name, lx + font * 1.1, ly + font * 1.05);
-        ctx.font = `bold ${font}px "Courier New", monospace`;
+        ctx.fillText(label, lx + font * 1.1, ly);
       });
+      if (this.hintTime > 0 && this.phase === 'menu') {
+        ctx.font = `bold ${Math.round(font * 0.75)}px "Courier New", monospace`;
+        ctx.fillStyle = '#d94a4a';
+        ctx.fillText(this.hint, x + pad, y + h - pad - font * 0.8);
+      }
+    }
+  }
+
+  _renderMoves(ctx, x, y, w, pad, font) {
+    const moves = movesOf(this.active);
+    const cell = (w - pad * 2) / 2;
+    moves.forEach((mv, i) => {
+      const lx = x + pad + cell * (i % 2);
+      const ly = y + pad * 0.8 + Math.floor(i / 2) * font * 2.0;
+      const empty = this.active.pp[i] <= 0;
+      if (i === this.moveIndex) {
+        ctx.fillStyle = '#d94a4a';
+        ctx.fillText('▶', lx, ly);
+      }
+      ctx.fillStyle = empty ? '#9a9aae' : '#1b1b2e';
+      ctx.fillText(mv.name, lx + font * 1.1, ly);
+      ctx.font = `bold ${Math.round(font * 0.7)}px "Courier New", monospace`;
+      ctx.fillStyle = TYPES[mv.type].color;
+      ctx.fillText(TYPES[mv.type].name, lx + font * 1.1, ly + font * 1.05);
+      ctx.fillStyle = empty ? '#d94a4a' : '#55556e';
+      ctx.fillText(`PP ${this.active.pp[i]}/${mv.pp}`, lx + font * 1.1 + font * 3.6, ly + font * 1.05);
+      ctx.font = `bold ${font}px "Courier New", monospace`;
+    });
+    if (this.hintTime > 0) {
+      ctx.font = `bold ${Math.round(font * 0.75)}px "Courier New", monospace`;
+      ctx.fillStyle = '#d94a4a';
+      ctx.textAlign = 'right';
+      ctx.fillText(this.hint, x + w - pad, y + pad * 0.8);
+      ctx.textAlign = 'left';
+      ctx.font = `bold ${font}px "Courier New", monospace`;
     }
   }
 }
@@ -355,13 +523,8 @@ function bar(ctx, x, y, w, h, frac, color) {
 function infoBox(ctx, T, x, y, w, h, mon, shownHp, own) {
   const pad = T * 0.3;
   const font = Math.round(T * 0.45);
-  ctx.fillStyle = '#f8f4e8';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#2b2b4a';
-  ctx.lineWidth = Math.max(2, Math.round(T * 0.1));
-  ctx.strokeRect(x, y, w, h);
+  drawFrame(ctx, x, y, w, h, T * 0.85);
 
-  ctx.textBaseline = 'top';
   ctx.font = `bold ${font}px "Courier New", monospace`;
   ctx.fillStyle = '#1b1b2e';
   ctx.fillText(nameOf(mon), x + pad, y + pad * 0.8);

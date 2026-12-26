@@ -11,7 +11,7 @@ import { Dialog } from '../ui/dialog.js';
 import { PauseMenu } from '../ui/pause.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
-import { createMonster, nameOf, typeOf, isAlive, healAll } from '../monsters/monster.js';
+import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP } from '../monsters/monster.js';
 import { TYPES } from '../../data/types/types.js';
 import startdorf from '../../data/maps/startdorf.js';
 
@@ -22,7 +22,8 @@ const TILES_HIGH_LANDSCAPE = 9;     // und so viele übereinander im Querformat
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
 const MAX_PARTY = 6;
-const START_STONES = 5;
+const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
+const START_MONEY = 300;
 
 export class Game {
   constructor(canvas, screenEl, input) {
@@ -46,8 +47,14 @@ export class Game {
     // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
     this.party = saved?.party ?? [];
     this.box = saved?.box ?? [];
-    this.items = saved?.items ?? { stone: 0 };
+    this.items = saved?.items ?? {};
+    if ('stone' in this.items) {                       // alter Spielstand: "stone" heißt jetzt "fangstein"
+      this.items.fangstein = (this.items.fangstein ?? 0) + this.items.stone;
+      delete this.items.stone;
+    }
+    this.money = saved?.money ?? 0;
     this.flags = saved?.flags ?? {};
+    [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
 
     this.world = new World(map, player);
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
@@ -62,6 +69,7 @@ export class Game {
       getPlaytime: () => this.playtime,
       getParty: () => this.party,
       getItems: () => this.items,
+      getMoney: () => this.money,
     });
 
     this._bindLifecycle();
@@ -82,6 +90,7 @@ export class Game {
       party: this.party,
       box: this.box,
       items: this.items,
+      money: this.money,
       flags: this.flags,
     });
   }
@@ -110,10 +119,11 @@ export class Game {
     const m = createMonster(species, 5);
     this.party.push(m);
     this.flags.starter = species;
-    this.items.stone = (this.items.stone ?? 0) + START_STONES;
+    for (const [id, n] of Object.entries(START_GIFT)) this.items[id] = (this.items[id] ?? 0) + n;
+    this.money += START_MONEY;
     this.dialog.open([
       `Du nimmst ${nameOf(m)} mit! Es ist ein ${TYPES[typeOf(m)].name}-Monster.`,
-      `Du bekommst außerdem ${START_STONES} Fangsteine.`,
+      `Du bekommst außerdem 5 Fangsteine, 2 Heiltränke und ${START_MONEY} Münzen.`,
       'Im hohen Gras warten wilde Monster. Viel Glück!',
     ]);
     this.save();
@@ -138,6 +148,7 @@ export class Game {
       items: this.items,
       enemy,
       addCaught: (m) => this._addCaught(m),
+      addMoney: (n) => { this.money += n; },
       onEnd: (result) => this._endBattle(result),
     });
   }

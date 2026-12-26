@@ -27,10 +27,15 @@ export function xpReward(enemy) {
 }
 
 /** Wahrscheinlichkeit (0 bis 1), dass ein Fangstein klappt: je weniger KP, desto besser. */
-export function catchChance(enemy) {
+export function catchChance(enemy, bonus = 1) {
   const ratio = enemy.hp / maxHp(enemy);
   const rate = MONSTERS[enemy.species].catchRate / 255;
-  return Math.min(0.95, Math.max(0.05, (1 - 0.7 * ratio) * rate * 1.5));
+  return Math.min(0.95, Math.max(0.05, (1 - 0.7 * ratio) * rate * 1.5 * bonus));
+}
+
+/** Geld fürs Besiegen eines wilden Monsters. */
+export function moneyReward(enemy) {
+  return enemy.level * 12;
 }
 
 /** Flucht klappt immer, wenn man schneller ist, sonst mit 50 %. */

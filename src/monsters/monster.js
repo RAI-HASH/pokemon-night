@@ -26,9 +26,26 @@ export const movesOf = (m) => MONSTERS[m.species].moves.map((id) => MOVES[id]);
 export const isAlive = (m) => m.hp > 0;
 
 export function createMonster(species, level) {
-  const m = { species, level, xp: xpForLevel(level), hp: 0 };
+  const m = { species, level, xp: xpForLevel(level), hp: 0, pp: [] };
   m.hp = maxHp(m);
+  m.pp = movesOf(m).map((mv) => mv.pp);
   return m;
+}
+
+/** Ältere Spielstände haben noch keine PP: hier werden sie nachgetragen. */
+export function ensurePP(m) {
+  const moves = movesOf(m);
+  if (!Array.isArray(m.pp) || m.pp.length !== moves.length) m.pp = moves.map((mv) => mv.pp);
+  return m;
+}
+
+export const hasPP = (m) => ensurePP(m).pp.some((p) => p > 0);
+
+/** Heilt um höchstens "amount" KP. Gibt zurück, wie viel wirklich geheilt wurde. */
+export function healBy(m, amount) {
+  const before = m.hp;
+  m.hp = Math.min(maxHp(m), m.hp + amount);
+  return m.hp - before;
 }
 
 /** Gibt Erfahrung. Liefert zurück, wie viele Level aufgestiegen wurden. */
@@ -51,6 +68,10 @@ export function xpProgress(m) {
   return Math.min(1, Math.max(0, (m.xp - from) / (xpForLevel(m.level + 1) - from)));
 }
 
+/** Volle Heilung: alle KP und alle PP (Attacken sind wieder aufgeladen). */
 export function healAll(party) {
-  for (const m of party) m.hp = maxHp(m);
+  for (const m of party) {
+    m.hp = maxHp(m);
+    m.pp = movesOf(m).map((mv) => mv.pp);
+  }
 }
