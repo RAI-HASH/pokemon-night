@@ -12,7 +12,7 @@ liegt öffentlich im Netz, deshalb kopieren wir davon nichts 1:1. Das passt auch
 |---|---|---|
 | Hall of Fame | Teams aus je 6 Monstern, jedes mit eigener Farbwelt und Silhouette | Jedes Monster hat eigene Farben und Form (siehe `data/monsters/looks.js`) |
 | Team-Menü | Aktives Monster groß links, die anderen als Balken rechts; Name, Level, KP-Balken, KP-Zahl; Text unten | `src/ui/party-list.js` (Zeilenliste mit Bild, Typ, Balken) |
-| PC-Box | Raster mit 30 Plätzen, Monster-Info daneben | ✅ als Liste (holen, einlagern, tauschen). Offen: Raster-Ansicht, Monster-Info, Boxen umbenennen |
+| PC-Box | Raster mit 30 Plätzen, Monster-Info daneben | ✅ Raster mit 6×5 Plätzen, Infofeld, Reiter, Banner, Zeiger, Tauschen. Offen: Boxen umbenennen, Hintergründe wechseln |
 | Kampf | Spieler von hinten unten links, Gegner oben rechts auf grüner Plattform, Info-Kästen mit Name/Level/KP, Menü „Was soll … tun?“ mit 4 Feldern | umgesetzt: Plattformen, Info-Kästen, 2×2-Menü (Kampf / Beutel / Team / Flucht) |
 | Pflegezentrum | Rotes Dach, Schwester hinter der Theke, Heilgerät, Computer, gekachelter Boden | umgesetzt: Pflegehaus mit grünem Dach (eigene Farbe, nicht rot), Mond-Zeichen, Schwester, Heilgerät |
 | Laden | Blaues Dach, Verkäufer hinter der Theke, Regale | umgesetzt: Laden mit blauem Dach, Münz-Zeichen, Kaufmenü |
