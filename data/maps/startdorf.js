@@ -5,6 +5,7 @@ export default {
   id: 'startdorf',
   name: 'Startdorf',
   spawn: { x: 11, y: 10, dir: 'up' },
+  fly: { x: 8, y: 5, dir: 'down' },
   respawn: { x: 8, y: 5, dir: 'down' },     // nach einer Niederlage: vor dem Pflegehaus
 
   rows: [

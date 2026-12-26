@@ -52,7 +52,7 @@ export class World {
 
   /** Figuren, die gerade da sind (Wächter gehen weg, wenn ihre Bedingung "until" erfüllt ist). */
   visibleNpcs() {
-    return this.npcs.filter((n) => !n.until || !this.check(n.until));
+    return this.npcs.filter((n) => (!n.until || !this.check(n.until)) && (!n.from || this.check(n.from)));
   }
 
   /** Wechselt auf eine andere Karte und setzt die Figur dorthin. */

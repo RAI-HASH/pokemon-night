@@ -15,7 +15,7 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
  * Läuft von Startdorf aus los. winFights: besiegt jeden Trainer, an den man herankommt (und bekommt seine Fähigkeit).
  * Gibt den Endstand zurück: erreichte Felder je Karte, Fähigkeiten, besiegte Trainer, gesetzte Merker.
  */
-function explore({ winFights }) {
+function explore({ winFights, without = null }) {
   const flags = { abilities: {}, defeated: {}, badges: [], set: {} };
   const have = {};                                                  // Gegenstände, die man auf dem Weg einsammeln konnte
   const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
@@ -27,7 +27,7 @@ function explore({ winFights }) {
     reached = {};
     for (const [id, m] of Object.entries(MAPS)) {
       const npcAt = new Map();
-      for (const n of m.npcs ?? []) if (!n.until || !meets(flags, n.until)) npcAt.set(`${n.x},${n.y}`, n);
+      for (const n of m.npcs ?? []) if ((!n.until || !meets(flags, n.until)) && (!n.from || meets(flags, n.from))) npcAt.set(`${n.x},${n.y}`, n);
       const walk = (x, y) => {
         const c = m.rows[y]?.[x];
         const t = TILE_INFO[c];
@@ -73,7 +73,7 @@ function explore({ winFights }) {
           flags.defeated[n.trainer] = true;
           const t = TRAINERS[n.trainer];
           if (t.badge) flags.badges.push(t.badge);
-          if (t.ability) flags.abilities[t.ability] = true;
+          if (t.ability && t.ability !== without) flags.abilities[t.ability] = true;
           changed = true;
         }
       }
@@ -174,8 +174,7 @@ test('Abschnitt C: Voltburg, Kraftwerk, Felsheim und Bergwerk hängen an den ric
   assert.ok(all.have.dynamoteil, 'Das Dynamo-Teil muss im Bergwerk zu holen sein');
   assert.ok(all.flags.set.kraftwerk_laeuft, 'Der Auftrag im Kraftwerk muss lösbar sein');
   for (const id of ['arena_elektro', 'arena_gestein']) assert.ok(all.reached[id].size > 0, `${id} muss erreichbar sein`);
-  assert.ok(all.flags.abilities.kraftring && all.flags.abilities.kletterhaken, 'Funka gibt den Kraftring, Granit den Kletterhaken');
-  assert.ok(all.have.voltburg_nord, 'Hinter dem Felsbrocken in Voltburg muss das Fundstück erreichbar sein');
+  assert.ok(all.flags.abilities.kraftring, 'Granit gibt den Kraftring');
   assert.ok(all.have.route3_nische, 'Die Nische hinter dem Busch auf Route 3 muss erreichbar sein');
 });
 
@@ -187,4 +186,25 @@ test('Ohne Auftrag bleiben Elektro-Arena, Brücke und Bergwerk zu', () => {
   const guards = MAPS.voltburg.npcs.filter((n) => n.until?.flag === 'kraftwerk_laeuft');
   assert.equal(guards.length, 2, 'Arena und Brücke brauchen je einen Wächter');
   assert.ok(MAPS.felsheim.warps['25,4'].requires.ability === 'leuchtkristall' && MAPS.felsheim.warps['25,4'].lockedText.length > 0);
+});
+
+test('Abschnitt D: Der Kraftring öffnet den Weg nach Windkamm, der Flügelpass kommt von Böe', () => {
+  const all = explore({ winFights: true });
+  assert.ok(all.reached.route4.size > 0 && all.reached.windkamm.size > 0, 'Route 4 und Windkamm müssen erreichbar sein');
+  assert.ok(all.reached.arena_flug.size > 0 && all.reached.flugschule.size > 0);
+  assert.ok(all.flags.abilities.fluegelpass, 'Böe gibt den Flügelpass');
+  assert.ok(all.have.route4_nische && all.have.route4_busch, 'Die Nischen auf Route 4 (Felsbrocken, Busch) müssen erreichbar sein');
+  // Ohne Kraftring bleibt der Ausgang aus Voltburg zu: der Felsbrocken sperrt den einzigen Weg
+  assert.equal(MAPS.voltburg.rows[3][17], 'o');
+  const noRing = explore({ winFights: true, without: 'kraftring' });
+  assert.equal(noRing.reached.route4.size, 0, 'Ohne Kraftring darf Route 4 nicht erreichbar sein');
+});
+
+test('Jede Stadt mit Schnellreise-Punkt hat dort ein begehbares Feld', () => {
+  const towns = Object.values(MAPS).filter((m) => m.fly);
+  assert.ok(towns.length >= 6, 'Mindestens sechs Städte');
+  for (const m of towns) {
+    const c = m.rows[m.fly.y]?.[m.fly.x];
+    assert.ok(c && !TILE_INFO[c].solid, `${m.id}: Schnellreise-Punkt liegt auf festem Feld`);
+  }
 });

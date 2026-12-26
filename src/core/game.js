@@ -74,6 +74,7 @@ export class Game {
     this.flags.badges ??= [];       // Orden
     this.flags.abilities ??= {};    // Fähigkeiten: { sichel: true, ... } (data/world/abilities.js)
     this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
+    this.flags.visited ??= {};      // besuchte Städte (Karten mit "fly"): { voltburg: true }
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
 
@@ -99,6 +100,10 @@ export class Game {
       getMoney: () => this.money,
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
+      getFlyTargets: () => (this.flags.abilities.fluegelpass
+        ? Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name }))
+        : []),
+      onFly: (t) => { const m = MAPS[t.id]; this._warp({ map: m.id, ...m.fly }); },
       getAbilities: () => Object.keys(ABILITIES).filter((id) => this.flags.abilities[id]).map((id) => ({ id, ...ABILITIES[id] })),
     });
 
@@ -114,6 +119,9 @@ export class Game {
   /** Verbindet die Welt mit dem Spiel: Ereignisse, Fähigkeiten, Bedingungen. */
   _hookWorld() {
     const w = this.world;
+    const setMap = w.setMap.bind(w);                  // besuchte Städte merken (für die Schnellreise)
+    w.setMap = (map, pos) => { setMap(map, pos); if (map.fly) this.flags.visited[map.id] = true; };
+    if (w.map?.fly) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
     w.onStep = (x, y) => this._onStep(x, y);
     w.can = (id) => !!this.flags.abilities[id];

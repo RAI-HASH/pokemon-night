@@ -9,7 +9,7 @@ export function sceneFor(mapId) {
   if (mapId === 'kristallhoehle') return 'hoehle';
   if (mapId.startsWith('arena')) return 'arena';
   if (mapId === 'bergwerk') return 'hoehle';
-  if (mapId === 'kristallstadt' || mapId === 'voltburg' || mapId === 'felsheim') return 'abend';
+  if (mapId === 'kristallstadt' || mapId === 'voltburg' || mapId === 'felsheim' || mapId === 'windkamm' || mapId === 'route4') return 'abend';
   return 'wiese';
 }
 

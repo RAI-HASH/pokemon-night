@@ -194,7 +194,14 @@ Reihenfolge ist fest, weil jeder Abschnitt die Fähigkeiten des vorherigen brauc
 **Abschnitt C ist gebaut.**
 - Salzbucht-Steg (Warp mit `requires: floss`) → `floszroute.js` (nur Wasserweg) → **Voltburg** (`voltburg.js`, Innenräume in `innen-voltburg.js`) → Route 3 → **Felsheim** (`felsheim.js`, `innen-felsheim.js`) → **Bergwerk** (`bergwerk.js`, Eingang nur mit Leuchtkristall).
 - Kette: Kristallkern (S1, Busch) → Leuchtkristall → Bergwerk → Dynamo-Teil → Kraftwerk läuft (`kraftwerk_laeuft`) → Elektro-Arena und Ost-Brücke offen.
-- Arena 3 Elektro (Funka, Funken-Siegel, **Kraftring**), Arena 4 Gestein (Granit, Fels-Siegel, **Kletterhaken**; noch keine Wand im Spiel, die ihn braucht).
+- Arena 3 Elektro (Funka, Funken-Siegel), Arena 4 Gestein (Granit, Fels-Siegel, **Kraftring** wie im Plan). Der Kletterhaken kommt erst im Geisterturm (Abschnitt E).
 - Test: `tests/welt.test.js` (Abschnitt C: Schlüsselkette, Wächter, Fundstücke nach `id`).
 
-**Als Nächstes: Abschnitt D** (Nebelmoor und Brücke nach Osten, Kletterwand mit dem Kletterhaken, Arena 5 und 6, weitere Fähigkeiten).
+**Abschnitt D ist gebaut.**
+- Voltburg-Nordausgang (Felsbrocken, Kraftring) → `route4.js` (Nischen hinter Felsbrocken und Busch) → **Windkamm** (`windkamm.js`, Innenräume in `innen-windkamm.js`: Pflegehaus, Laden, **Flugschule**, Flug-Arena).
+- Arena 5 Flug (Böe, Lv 31 bis 34, Wind-Siegel) gibt den **Flügelpass**.
+- **Schnellreise:** Städte tragen in der Karte `fly: { x, y, dir }`. Betritt man sie, steht `flags.visited[id]`. Mit Flügelpass zeigt das Pause-Menü "Reisen" und fliegt zu jeder besuchten Stadt (außer der aktuellen).
+- Neue NPC-Bedingung `from` (Gegenstück zu `until`): Figur erscheint erst, wenn die Bedingung gilt (Flugschul-Lehrer nach dem Sieg über Böe).
+- Tests: `tests/welt.test.js` (Abschnitt D, Ohne-Kraftring-Probe, Schnellreise-Punkte).
+
+**Als Nächstes: Abschnitt E** (Nebelmoor hinter der Ost-Brücke von Voltburg, Geisterturm mit dem **Kletterhaken**, Arena 6 Geist, Aschendorf mit Arena 7 Feuer und den **Aschenschuhen**).

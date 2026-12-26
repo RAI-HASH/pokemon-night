@@ -6,6 +6,7 @@ export default {
   id: 'felsheim',
   name: 'Felsheim',
   spawn: { x: 28, y: 11, dir: 'left' },
+  fly: { x: 5, y: 5, dir: 'down' },
   respawn: null,
 
   rows: [

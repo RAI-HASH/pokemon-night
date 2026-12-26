@@ -1,5 +1,5 @@
 // Voltburg: der Knotenpunkt in der Mitte der Karte. Im Süden kommt man per Floß an (Floßroute), im Westen geht es nach Felsheim (Route 3),
-// im Osten führt eine kaputte Brücke weiter (bis das Kraftwerk läuft), im Norden versperrt ein Felsbrocken den Weg (Kraftring).
+// im Osten führt eine kaputte Brücke weiter (bis das Kraftwerk läuft), im Norden versperrt ein Felsbrocken den Weg nach Windkamm (Kraftring).
 // Das Kraftwerk steht still: Der Techniker braucht ein Dynamo-Teil aus dem Bergwerk in Felsheim. Solange ist die Arena ohne Strom.
 // Alle Zeilen sind 34 Zeichen lang.
 
@@ -8,10 +8,11 @@ export default {
   name: 'Voltburg',
   spawn: { x: 17, y: 24, dir: 'up' },
   respawn: null,
+  fly: { x: 5, y: 5, dir: 'down' },
 
   rows: [
-    '##################################',
-    '#...............#T#..............#',
+    '#################,################',
+    '#...............#,#..............#',
     '#..RRRR.NNNNNN..#,#..YYYYYYBBBB..#',
     '#..rMrr.nnOnnn..#o#..yyyyyybCbb..#',
     '#..HHDH.HHHDHH..#,#..HHHDHHHHDH..#',
@@ -45,13 +46,13 @@ export default {
     '29,4': { map: 'laden_vb', x: 4, y: 6, dir: 'up' },
     '17,25': { map: 'floszroute', x: 11, y: 1, dir: 'down' },
     '0,13': { map: 'route3', x: 28, y: 7, dir: 'left' },
+    '17,0': { map: 'route4', x: 10, y: 24, dir: 'up' },     // hinter dem Felsbrocken (Kraftring): Weg nach Windkamm
   },
 
   interact: {
     '14,6': ['Voltburg', 'Norden: Arena. Mitte: Kraftwerk.', 'Westen: Felsheim. Osten: Brücke.'],
     '21,6': ['Kraftwerk Voltburg', 'Seit einer Woche außer Betrieb!', 'Ein Dynamo-Teil fehlt.'],
     '33,13': ['Brücke nach Osten', 'Dort liegt das Nebelmoor.', 'Der Weg dorthin kommt später.'],
-    '17,1': { item: 'kraftelixier', n: 2, id: 'voltburg_nord', leave: '.' },     // hinter dem Felsbrocken: Kraftring nötig
   },
 
   npcs: [

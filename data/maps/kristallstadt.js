@@ -6,6 +6,7 @@ export default {
   id: 'kristallstadt',
   name: 'Kristallstadt',
   spawn: { x: 14, y: 18, dir: 'up' },
+  fly: { x: 4, y: 5, dir: 'down' },
   respawn: null,
 
   rows: [
