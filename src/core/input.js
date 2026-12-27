@@ -84,7 +84,9 @@ export class Input {
 
   // ---------- Tastatur ----------
   _bindKeyboard() {
+    const tippt = (e) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);   // in einem Textfeld: Tasten gehören dem Feld
     window.addEventListener('keydown', (e) => {
+      if (tippt(e)) return;
       const target = KEYMAP[e.key.toLowerCase()];
       if (!target || e.repeat) return;
       e.preventDefault();
@@ -97,6 +99,7 @@ export class Input {
       }
     });
     window.addEventListener('keyup', (e) => {
+      if (tippt(e)) return;
       const target = KEYMAP[e.key.toLowerCase()];
       if (!target) return;
       if (DIRS.includes(target)) this.keyDirs = this.keyDirs.filter((d) => d !== target);

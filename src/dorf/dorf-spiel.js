@@ -1,0 +1,389 @@
+// Heimatdorf im laufenden Spiel: Menüs (Bautafel, Marktkiste, Haus, Gebäude, Portal), Bauen mit Vorschau,
+// kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
+
+import { MAPS } from '../../data/maps/index.js';
+import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START } from '../../data/dorf/bauplaene.js';
+import {
+  neuesDorf, dorfKarte, bauOrt, bauFehler, baue, reisseAb, flaeche, objektAuf, stufe, restMinuten, pflanze, ernte,
+  stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
+} from './dorf.js';
+import { pill } from '../ui/theme.js';
+import { MONEY_NAME } from '../../data/items/items.js';
+
+const M = 'M';                                   // kurz für Münzen in Listen
+const name = (id) => DORF_ITEMS[id]?.name ?? id;
+const kostenText = (k = {}) => Object.entries(k).map(([id, n]) => `${n} ${name(id)}`).join(', ');
+
+export class DorfSpiel {
+  constructor(game) {
+    this.g = game;
+    this.platz = null;          // Bauen: { art } oder { abriss: true }
+    this.meldungen = [];        // [{ text, t }]
+    this.takt = 0;
+    this.besuchDorf = null;     // Dorf des Freundes, das gerade besucht wird: { dorf, profil }
+  }
+
+  get dorf() { return this.g.flags.dorf; }
+
+  /** Dorf anlegen (falls noch keins da ist) und die Karte bauen. */
+  vorbereiten() {
+    this.g.flags.dorf ??= neuesDorf();
+    this.karteNeu();
+  }
+
+  /** Startpaket für ein neues Dorf (einmal). */
+  startpaket() {
+    if (this.g.flags.dorfStart) return;
+    this.g.flags.dorfStart = true;
+    this.g.money += DORF_START.muenzen;
+    for (const [id, n] of Object.entries(DORF_START.items)) this.g.items[id] = (this.g.items[id] ?? 0) + n;
+  }
+
+  /** Baut die Dorfkarte neu (nach dem Bauen, Abbauen ...). Steht man im Dorf, wird sie sofort ausgetauscht. */
+  karteNeu() {
+    const now = Date.now();
+    MAPS.heimatdorf = dorfKarte(this.dorf, this.g.flags.profil, { now });
+    if (this.besuchDorf) MAPS.freundesdorf = dorfKarte(this.besuchDorf.dorf, this.besuchDorf.profil, { id: 'freundesdorf', besuch: true, now });
+    const w = this.g.world;
+    if (w && MAPS[w.map.id]?.dorf) {
+      const p = { ...w.p };
+      w._loadMap(MAPS[w.map.id]);
+      Object.assign(w.p, p);
+    }
+    this._felderIndex();
+  }
+
+  _felderIndex() {
+    this.felder = new Map();
+    for (const [id, d] of [['heimatdorf', this.dorf], ['freundesdorf', this.besuchDorf?.dorf]]) {
+      for (const o of d?.objekte ?? []) if (o.art === 'feld') this.felder.set(`${id}:${o.x},${o.y}`, o);
+    }
+  }
+
+  /** Für das Zeichnen der Äcker (draw.js): Saat und Wachstum. */
+  feldAn(mapId, x, y) {
+    const o = this.felder?.get(`${mapId}:${x},${y}`);
+    return o ? { saat: o.saat, stufe: stufe(o) } : null;
+  }
+
+  meldung(text) {
+    this.meldungen.push({ text, t: 0 });
+    if (this.meldungen.length > 3) this.meldungen.shift();
+  }
+
+  /** Läuft jede Sekunde: Arbeiter arbeiten, nachgewachsenes Erz erscheint. */
+  update(dt) {
+    for (const m of this.meldungen) m.t += dt;
+    this.meldungen = this.meldungen.filter((m) => m.t < 2.6);
+    this.takt += dt;
+    if (this.takt < 1) return;
+    this.takt = 0;
+    const neu = arbeiterTick(this.dorf, this.g.items);
+    if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
+    const w = this.g.world;
+    if (w.map.dorf && w.map.rows.some((r) => r.includes('ë'))) {      // Erz nachgewachsen?
+      const d = w.map.besuch ? this.besuchDorf?.dorf : this.dorf;
+      const wieder = Object.keys(d?.erz ?? {}).some((k) => { const [x, y] = k.split(',').map(Number); return erzDa(d, x, y) && w.map.rows[y][x] === 'ë'; });
+      if (wieder) this.karteNeu();
+    }
+  }
+
+  // ---------------- A vor etwas im Dorf ----------------
+
+  interact(entry) {
+    const g = this.g;
+    if (entry.portal) return this._portal();
+    if (entry.besuch) return this._besuch(entry);
+    switch (entry.dorf) {
+      case 'haus': return this._haus();
+      case 'markt': return this._markt();
+      case 'bauen': return this._bauMenue();
+      case 'erz': {
+        const n = bauErzAb(this.dorf, entry.x, entry.y);
+        if (!n) return;
+        g.items.erz = (g.items.erz ?? 0) + n;
+        g.ton?.('treffer');
+        this.meldung(`+${n} Erz`);
+        this.karteNeu();
+        return;
+      }
+      case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
+      case 'gebaeude': return this._gebaeude(this.dorf.objekte.find((o) => o.id === entry.id));
+      default:
+    }
+  }
+
+  _menue(title, rows, onWahl, footer) {
+    this.g.auswahl.open({ title, rows: [...rows, { label: 'Zurück', zurueck: true }], footer, onWahl: (row) => { if (!row.zurueck) onWahl(row); } });
+  }
+
+  _portal() {
+    const g = this.g;
+    const hier = g.world.map.id;
+    const freund = g.online?.freund?.();
+    const rows = [];
+    if (hier !== 'startdorf') rows.push({ label: 'Spielwelt (Startdorf)', ziel: { map: 'startdorf', x: 20, y: 18, dir: 'down' } });
+    if (hier !== 'heimatdorf') rows.push({ label: `Mein Dorf: ${MAPS.heimatdorf.name}`, ziel: { map: 'heimatdorf', ...DORF_ANKUNFT } });
+    if (freund) rows.push({ label: `Dorf von ${freund.name}`, freund: true, disabled: hier === 'freundesdorf', grund: 'Hier bist du schon.' });
+    else rows.push({ label: 'Dorf deines Freundes', disabled: true, grund: 'Verbinde dich erst: Pause-Menü, „Zusammen spielen“.' });
+    this._menue('Portal: Wohin?', rows, (row) => {
+      g.ton?.('wirbel');
+      if (row.freund) { g.online.besucheFreund(); return; }
+      g.warp(row.ziel);
+    }, 'Das Portal verbindet die Welten.');
+  }
+
+  /** Im Dorf des Freundes: ansehen, aber nichts verändern. */
+  _besuch(entry) {
+    const g = this.g;
+    const d = this.besuchDorf?.dorf;
+    const wer = this.besuchDorf?.profil?.name ?? 'deinem Freund';
+    if (entry.dorf === 'feld' && d) {
+      const o = d.objekte.find((f) => f.id === entry.id);
+      const s = stufe(o);
+      g.dialog.open(s < 0 ? `Ein leerer Acker von ${wer}.` : s === 3 ? `Hier ist ${name(SAATEN[o.saat].wird)} reif. ${wer} kann ernten!` : `Hier wächst ${name(SAATEN[o.saat].wird)} (noch ${restMinuten(o)} Min.).`);
+      return;
+    }
+    if (entry.dorf === 'haus') { g.dialog.open(`Das Haus von ${wer}. Die Tür ist zu.`); return; }
+    if (entry.dorf === 'bauen') { g.online?.gaestebuch?.(); return; }
+    g.dialog.open(`Das gehört ${wer}.`);
+  }
+
+  _haus() {
+    const g = this.g;
+    this._menue('Dein Zuhause', [
+      { label: 'Ausruhen', was: 'ruhe' },
+      { label: 'Figur und Dorf ändern', was: 'profil' },
+    ], (row) => {
+      if (row.was === 'ruhe') {
+        g.abenteuer?.heilen();
+        g.jingle?.();
+        g.dialog.open('Du ruhst dich aus. Deine Herzen sind wieder voll!');
+        g.save();
+      }
+      if (row.was === 'profil') g.profilAendern();
+    }, `${g.flags.profil?.name ?? ''} · ${g.money} ${MONEY_NAME}`);
+  }
+
+  _markt() {
+    this._menue('Marktkiste', [
+      { label: 'Ernte verkaufen', was: 'verkaufen' },
+      { label: 'Saat kaufen', was: 'kaufen' },
+    ], (row) => (row.was === 'verkaufen' ? this._verkaufen() : this._saatKaufen()), `${this.g.money} ${MONEY_NAME}`);
+  }
+
+  _waren() {
+    return Object.entries(DORF_ITEMS).filter(([id, it]) => it.wert && (this.g.items[id] ?? 0) > 0).map(([id, it]) => ({ id, n: this.g.items[id], wert: it.wert }));
+  }
+
+  _verkaufen() {
+    const g = this.g;
+    const waren = this._waren();
+    if (!waren.length) { g.dialog.open(['Du hast nichts zum Verkaufen.', 'Ernte Felder, sammle Eier oder bau Erz ab!']); return; }
+    const summe = waren.reduce((s, w) => s + w.n * w.wert, 0);
+    const rows = [{ label: 'Alles verkaufen', right: `${summe} ${M}`, alles: true }, ...waren.map((w) => ({ label: `${name(w.id)} ×${w.n}`, right: `${w.n * w.wert} ${M}`, ware: w }))];
+    this._menue('Verkaufen', rows, (row) => {
+      const liste = row.alles ? waren : [row.ware];
+      let geld = 0;
+      for (const w of liste) { geld += w.n * w.wert; g.items[w.id] = 0; }
+      g.money += geld;
+      g.ton?.('fund');
+      this.meldung(`+${geld} ${MONEY_NAME}`);
+      if (!row.alles && this._waren().length) this._verkaufen();
+    }, `${g.money} ${MONEY_NAME}`);
+  }
+
+  _saatKaufen() {
+    const g = this.g;
+    const rows = Object.keys(SAATEN).map((id) => {
+      const preis = DORF_ITEMS[id].price * 5;
+      return { label: `${name(id)} ×5`, right: `${preis} ${M}`, id, preis, disabled: g.money < preis, grund: 'Nicht genug Münzen.' };
+    });
+    this._menue('Saat kaufen', rows, (row) => {
+      g.money -= row.preis;
+      g.items[row.id] = (g.items[row.id] ?? 0) + 5;
+      g.ton?.('fund');
+      this.meldung(`+5 ${name(row.id)}`);
+      this._saatKaufen();
+    }, `${g.money} ${MONEY_NAME} · ${DORF_ITEMS.saat_weizen.desc}`);
+  }
+
+  _bauMenue() {
+    const g = this.g;
+    const gruppen = ['Farm', 'Gebäude', 'Deko'];
+    this._menue('Bautafel', [...gruppen.map((gr) => ({ label: gr, gruppe: gr })), { label: 'Abreißen', abriss: true }], (row) => {
+      if (row.abriss) { this.platz = { abriss: true }; return; }
+      const rows = Object.entries(BAUPLAENE).filter(([, b]) => b.gruppe === row.gruppe).map(([art, b]) => {
+        const fehlt = this._fehlt(b);
+        const schon = EINMALIG.has(art) && this.dorf.objekte.some((o) => o.art === art);
+        return {
+          label: b.name, right: `${b.preis} ${M}`, art,
+          disabled: !!fehlt || schon, grund: schon ? `Du hast schon eine ${b.name}.` : `Dir fehlt: ${fehlt}`,
+          hinweis: [b.text, b.kosten ? `Braucht auch: ${kostenText(b.kosten)}` : ''].filter(Boolean).join(' ') || undefined,
+        };
+      });
+      this._menue(row.gruppe, rows, (r) => { this.platz = { art: r.art }; }, `${g.money} ${MONEY_NAME}`);
+    }, 'Wähle, was du bauen willst. Dann stellst du es mit A vor dich.');
+  }
+
+  /** Was fehlt zum Bauen? (null = alles da) */
+  _fehlt(b) {
+    const g = this.g;
+    const fehlt = [];
+    if (g.money < b.preis) fehlt.push(`${b.preis - g.money} ${MONEY_NAME}`);
+    for (const [id, n] of Object.entries(b.kosten ?? {})) if ((g.items[id] ?? 0) < n) fehlt.push(`${n - (g.items[id] ?? 0)} ${name(id)}`);
+    return fehlt.length ? fehlt.join(', ') : null;
+  }
+
+  _feld(o) {
+    const g = this.g;
+    if (!o) return;
+    const s = stufe(o);
+    if (s === 3) {
+      const e = ernte(o);
+      g.items[e.item] = (g.items[e.item] ?? 0) + e.menge;
+      g.ton?.('fund');
+      this.meldung(`+${e.menge} ${name(e.item)}`);
+      return;
+    }
+    if (s >= 0) { g.dialog.open(`${name(SAATEN[o.saat].wird)} wächst noch. Noch etwa ${restMinuten(o)} Minuten.`); return; }
+    const saaten = Object.keys(SAATEN).filter((id) => (g.items[id] ?? 0) > 0);
+    if (!saaten.length) { g.dialog.open(['Ein leerer Acker.', 'Du hast keine Saat. Kauf welche an der Marktkiste!']); return; }
+    this._menue('Was säst du?', saaten.map((id) => ({ label: name(id), right: `×${g.items[id]}`, id })), (row) => {
+      g.items[row.id] -= 1;
+      pflanze(o, row.id);
+      g.ton?.('gras');
+      this.meldung(`${name(row.id)} gesät`);
+    }, `Reif nach ${SAATEN[saaten[0]].dauer} Minuten (wächst auch, wenn das Spiel zu ist).`);
+  }
+
+  _gebaeude(o) {
+    const g = this.g;
+    if (!o) return;
+    const b = BAUPLAENE[o.art];
+    if (TIERE[o.art]) {
+      const e = stallAbholen(o);
+      if (e.menge) { g.items[e.item] = (g.items[e.item] ?? 0) + e.menge; g.ton?.('fund'); this.meldung(`+${e.menge} ${name(e.item)}`); }
+      else g.dialog.open(`Noch nichts da. Alle ${TIERE[o.art].alle} Minuten gibt es ${name(TIERE[o.art].ware)}.`);
+      return;
+    }
+    const rows = [];
+    for (const [id, r] of Object.entries(REZEPTE)) {
+      if (r.ort !== o.art) continue;
+      const fehlt = Object.entries(r.aus).filter(([i, n]) => (g.items[i] ?? 0) < n).map(([i, n]) => `${n - (g.items[i] ?? 0)} ${name(i)}`).join(', ');
+      rows.push({ label: r.name, rezept: id, disabled: !kannHerstellen(g.items, id), grund: `Dir fehlt: ${fehlt}`, hinweis: `Braucht: ${kostenText(r.aus)}` });
+    }
+    if (o.art === 'schmiede') {
+      const s = naechstesSchwert(this.dorf);
+      if (s) {
+        const fehlt = this._fehlt({ preis: s.preis, kosten: s.kosten });
+        rows.push({ label: s.name, right: `${s.preis} ${M}`, schwert: s, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Braucht: ${s.preis} ${MONEY_NAME} und ${kostenText(s.kosten)}` });
+      }
+    }
+    for (const [wer, a] of Object.entries(ARBEITER)) {
+      if (a.ort !== o.art) continue;
+      if (this.dorf.arbeiter[wer]) rows.push({ label: `${a.name} arbeitet`, info: a.text, hinweis: a.text });
+      else rows.push({ label: `${a.name} einstellen`, right: `${a.preis} ${M}`, einstellen: wer, disabled: g.money < a.preis, grund: 'Nicht genug Münzen.', hinweis: a.text });
+    }
+    this._menue(b.name, rows, (row) => {
+      if (row.rezept) {
+        stelleHer(g.items, row.rezept);
+        g.ton?.('fund');
+        this.meldung(`+1 ${name(REZEPTE[row.rezept].macht)}`);
+        this._gebaeude(o);
+      }
+      if (row.schwert) {
+        g.money -= row.schwert.preis;
+        for (const [id, n] of Object.entries(row.schwert.kosten)) g.items[id] -= n;
+        this.dorf.schwert = row.schwert.stufe;
+        g.jingle?.();
+        g.dialog.open([`Klong! Klong! Dein ${row.schwert.name} ist fertig!`, `Ein Schlag macht jetzt ${row.schwert.schaden} Schaden statt 1.`]);
+        g.save();
+      }
+      if (row.einstellen) {
+        const a = ARBEITER[row.einstellen];
+        g.money -= a.preis;
+        this.dorf.arbeiter[row.einstellen] = { seit: Date.now() };
+        this.karteNeu();
+        g.jingle?.();
+        g.dialog.open([`Du hast einen ${a.name} eingestellt!`, a.text]);
+        g.save();
+      }
+      if (row.info) g.dialog.open(row.info);
+    }, `${g.money} ${MONEY_NAME}`);
+  }
+
+  // ---------------- Bauen mit Vorschau ----------------
+
+  /** Ziel der Vorschau: wo käme der Bauplan hin, was würde abgerissen? */
+  _ziel() {
+    const p = this.g.world.p;
+    if (this.platz.abriss) {
+      const [x, y] = this.g.world.vorne();
+      const o = objektAuf(this.dorf, x, y);
+      return { o, felder: o ? flaeche(o.art, o.x, o.y) : [[x, y]], fehler: o ? null : 'Hier steht nichts zum Abreißen.' };
+    }
+    const { x, y } = bauOrt(this.platz.art, p.x, p.y, p.dir);
+    const fehler = bauFehler(this.dorf, this.platz.art, x, y, { spieler: p, figuren: this.g.world.visibleNpcs() }) ?? this._fehlt(BAUPLAENE[this.platz.art]);
+    return { x, y, felder: flaeche(this.platz.art, x, y), fehler };
+  }
+
+  /** Während des Bauens: Laufen geht weiter, A baut, B hört auf. */
+  updatePlatz(dt, input) {
+    const g = this.g;
+    if (input.consume('b') || input.consume('start')) { this.platz = null; return; }
+    if (input.consume('a')) {
+      const z = this._ziel();
+      if (z.fehler) { this.meldung(z.fehler); g.ton?.('aua'); }
+      else if (this.platz.abriss) {
+        const geld = reisseAb(this.dorf, z.o);
+        g.money += geld;
+        this.meldung(geld ? `Abgerissen (+${geld} ${M})` : 'Abgerissen');
+        this.karteNeu();
+      } else {
+        const b = BAUPLAENE[this.platz.art];
+        g.money -= b.preis;
+        for (const [id, n] of Object.entries(b.kosten ?? {})) g.items[id] -= n;
+        baue(this.dorf, this.platz.art, z.x, z.y);
+        g.ton?.('fund');
+        this.meldung(`${b.name} gebaut!`);
+        this.karteNeu();
+        if (b.haus || this._fehlt(b)) this.platz = null;                // Gebäude: fertig. Kleines: weiterbauen, solange das Geld reicht
+        g.save();
+      }
+    }
+    g.world.update(dt, input);
+  }
+
+  render(ctx, W, H, T) {
+    const w = this.g.world;
+    if (this.platz && w.kamera && w.map.id === 'heimatdorf') {
+      const { camX, camY, T: t } = w.kamera;
+      const z = this._ziel();
+      const puls = 0.35 + 0.15 * Math.sin(performance.now() / 160);
+      ctx.fillStyle = z.fehler ? `rgba(230,60,60,${puls})` : this.platz.abriss ? `rgba(240,160,40,${puls})` : `rgba(80,230,110,${puls})`;
+      for (const [x, y] of z.felder) ctx.fillRect(x * t - camX, y * t - camY, t, t);
+      ctx.strokeStyle = z.fehler ? '#ffb0b0' : '#ffffff';
+      ctx.lineWidth = 2;
+      const xs = z.felder.map((f) => f[0]), ys = z.felder.map((f) => f[1]);
+      ctx.strokeRect(Math.min(...xs) * t - camX + 1, Math.min(...ys) * t - camY + 1, (Math.max(...xs) - Math.min(...xs) + 1) * t - 2, (Math.max(...ys) - Math.min(...ys) + 1) * t - 2);
+      const was = this.platz.abriss ? 'Abreißen' : `${BAUPLAENE[this.platz.art].name} (${BAUPLAENE[this.platz.art].preis} ${M})`;
+      pill(ctx, T * 0.3, H - T * 1.1, `${was} · A: ${this.platz.abriss ? 'weg' : 'bauen'} · B: fertig`, { size: Math.round(T * 0.38), bg: '#2b2f4a' });
+    }
+    let y = T * 1.25;                                                   // Meldungen oben in der Mitte
+    for (const m of this.meldungen) {
+      const a = Math.min(1, (2.6 - m.t) / 0.4);
+      ctx.globalAlpha = a;
+      ctx.font = `bold ${Math.round(T * 0.42)}px "Trebuchet MS", Arial, sans-serif`;
+      const breite = ctx.measureText(m.text).width;
+      pill(ctx, (W - breite) / 2 - T * 0.3, y - m.t * T * 0.15, m.text, { size: Math.round(T * 0.42), bg: '#2f7d32' });
+      ctx.globalAlpha = 1;
+      y += T * 0.75;
+    }
+  }
+}
+
+/** Ist dieser Arbeiter schon eingestellt und hat er sein Gebäude? (für Tests und Anzeigen) */
+export function arbeitetSchon(dorf, wer) {
+  return !!dorf.arbeiter?.[wer] && !!arbeitsplatz(dorf, wer);
+}

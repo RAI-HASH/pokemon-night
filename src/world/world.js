@@ -10,6 +10,7 @@ import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
 import { ringOffen } from './platz.js';
+import { zeichneTier } from '../dorf/tierbild.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
@@ -334,6 +335,7 @@ export class World {
     const [wx, wy] = this.abenteuer?.wackel(T) ?? [0, 0];              // Boss-Treffer: Bild wackelt
     camX = Math.round(camX) + wx;
     camY = Math.round(camY) + wy;
+    this.kamera = { camX, camY, T };                                   // für Anzeigen über der Welt (z. B. Bauvorschau im Dorf)
 
     ctx.fillStyle = '#0b0b14';
     ctx.fillRect(0, 0, W, H);
@@ -379,7 +381,9 @@ export class World {
     const people = this.visibleNpcs().map((n) => {
       const nx = n.moving ? n.fromX + (n.x - n.fromX) * n.wp : n.x;
       const ny = n.moving ? n.fromY + (n.y - n.fromY) * n.wp : n.y;
-      return { y: ny, draw: () => drawPerson(ctx, Math.round(nx * T - camX), Math.round(ny * T - camY), T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
+      const bx = Math.round(nx * T - camX), by = Math.round(ny * T - camY);
+      if (n.tier) return { y: ny, draw: () => zeichneTier(ctx, bx, by, T, n.tier, n.dir, Math.floor(this.time * 6), !!n.moving) };   // Tiere im Heimatdorf
+      return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
     });
     const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung
     if (hop) { ctx.fillStyle = 'rgba(10,20,10,0.3)'; ctx.fillRect(Math.round(rx * T - camX + T * 0.2), Math.round(ry * T - camY + T * 0.78), Math.round(T * 0.6), Math.round(T * 0.18)); }
@@ -392,6 +396,7 @@ export class World {
       }
     }
     if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
+    if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
     if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 

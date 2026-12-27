@@ -20,7 +20,19 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
   const pad = Math.round(T * 0.4);
   const w = Math.min(W - T * 0.6, T * 9.5);
   const headH = Math.round(font * 1.9);
-  const footH = footer ? Math.round(font * 2.2) : 0;
+  const fs = Math.round(font * 0.78);                 // Hinweis unten: bricht in bis zu 2 Zeilen um
+  let zeilen = [];
+  if (footer) {
+    ctx.font = `bold ${fs}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
+    const max = w - pad * 2;
+    for (const wort of String(footer).split(' ')) {
+      const z = zeilen.length ? `${zeilen[zeilen.length - 1]} ${wort}` : wort;
+      if (zeilen.length && ctx.measureText(z).width <= max) zeilen[zeilen.length - 1] = z;
+      else zeilen.push(wort);
+    }
+    if (zeilen.length > 2) zeilen = [zeilen[0], `${zeilen.slice(1).join(' ')}`];
+  }
+  const footH = footer ? Math.round(fs * (zeilen.length * 1.3 + 1.1)) : 0;
   const maxRows = Math.max(2, Math.floor((H - T * 1.2 - headH - footH - pad * 2) / rowH));
   const visible = Math.min(rows.length, maxRows);
   const h = pad * 2 + headH + visible * rowH + footH;
@@ -55,6 +67,6 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
   if (footer) {
     ctx.fillStyle = 'rgba(43,47,74,0.25)';
     ctx.fillRect(x + pad, y + h - footH - pad * 0.1, w - pad * 2, 1.5);
-    text(ctx, footer, x + pad, y + h - pad - font * 0.95, { size: Math.round(font * 0.78), color: C.inkSoft });
+    zeilen.forEach((z, i) => text(ctx, z, x + pad, y + h - footH + fs * 0.55 + i * fs * 1.3 - pad * 0.1, { size: fs, color: C.inkSoft }));
   }
 }

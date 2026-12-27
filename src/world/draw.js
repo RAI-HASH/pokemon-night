@@ -23,6 +23,9 @@ const ROOFS = {
   Blue: ['#7aa3f2', '#3d6fd0', '#27479a', '#182c64'],
   Yellow: ['#f6d870', '#e0b030', '#a8801c', '#6e5210'],
   Purple: ['#c4a4f8', '#7a52c8', '#4e2f94', '#2e1a5e'],
+  Red: ['#f49a8a', '#d0503a', '#983424', '#5a1c14'],
+  Brown: ['#d8b088', '#9a6a3e', '#6a4424', '#3e2614'],
+  Stone: ['#c8c8d4', '#8a8a9c', '#5e5e70', '#363644'],
 };
 
 /** So viele Kunstpixel ragt eine Baumkrone über ihr Feld nach oben (nur wenn die Welt die Kronen extra malt). */
@@ -100,6 +103,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(11, 1, 1, 7, OUT);
       r(5, 8, 6, 1, OUT);
     }
+    if (['ei', 'milch', 'weizen', 'brot', 'amboss'].includes(emblem)) {   // Schild mit Zeichen (Dorfgebäude)
+      r(3, -1, 10, 10, OUT);
+      r(4, 0, 8, 8, '#f4ead0');
+      if (emblem === 'ei') { r(6, 1, 4, 6, '#ffffff'); r(5, 2, 6, 4, '#ffffff'); r(9, 3, 1, 3, '#d8d0c0'); r(6, 2, 1, 1, '#ffffff'); }
+      if (emblem === 'milch') { r(6, 2, 4, 5, '#d8dce8'); r(7, 1, 2, 1, '#a8acb8'); r(6, 4, 4, 1, '#4a7ad8'); }
+      if (emblem === 'weizen') { for (const x of [5, 7, 9]) { r(x + 1, 3, 1, 5, '#a8801c'); r(x, 1, 3, 3, '#e8c040'); } }
+      if (emblem === 'brot') { r(5, 3, 7, 3, '#c8843a'); r(6, 2, 5, 1, '#e0a050'); r(7, 3, 1, 1, '#f4d090'); r(9, 3, 1, 1, '#f4d090'); }
+      if (emblem === 'amboss') { r(4, 2, 8, 2, '#4a4a58'); r(6, 4, 4, 2, '#4a4a58'); r(5, 6, 6, 1, '#4a4a58'); r(5, 2, 5, 1, '#8a8a9c'); }
+    }
   };
 
   const ballShape = (bx, by, color) => {                            // kleiner Ball (3x3)
@@ -111,7 +123,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
   // ---- Nachbar-Logik: Kanten, Schatten, Umrisse ----
   const isRoof = (n) => !!n && (n.startsWith('roof') || n.startsWith('eave'));
-  const isWall = (n) => n === 'wall' || n === 'door';
+  const isWall = (n) => n === 'wall' || n === 'door' || n === 'dorfTuer';
   const isBuilding = (n) => isRoof(n) || isWall(n);
   const LAND = ['grass', 'flower', 'tallgrass', 'forestFloor', 'tree', 'sand', 'pine', 'sign', 'pedestal', 'ledge', 'fence'];
   const isLand = (n) => LAND.includes(n);
@@ -1038,6 +1050,153 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(0, 0, 16, 2, '#e8c040');
       break;
 
+    // ---------- Heimatdorf (src/dorf/dorf.js) ----------
+    case 'roofRed': roof('Red', false); break;
+    case 'eaveRed': roof('Red', true); break;
+    case 'eaveRedEi': roof('Red', true, 'ei'); break;
+    case 'eaveRedWeizen': roof('Red', true, 'weizen'); break;
+    case 'roofBrown': roof('Brown', false); break;
+    case 'eaveBrown': roof('Brown', true); break;
+    case 'eaveBrownMilch': roof('Brown', true, 'milch'); break;
+    case 'eaveYellowBrot': roof('Yellow', true, 'brot'); break;
+    case 'roofStone': roof('Stone', false); break;
+    case 'eaveStone': roof('Stone', true); break;
+    case 'eaveStoneAmboss': roof('Stone', true, 'amboss'); break;
+
+    case 'dorfTuer':                                                 // Tür eines Dorfgebäudes (A öffnet das Menü)
+      r(0, 0, 16, 16, '#f2e8cc');
+      r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');
+      r(0, 13, 16, 3, '#b8aa88');
+      r(2, 1, 12, 15, OUT);
+      r(3, 2, 10, 14, '#9a6232');
+      r(3, 2, 10, 2, '#b87c40');
+      for (let x = 5; x < 13; x += 3) r(x, 4, 1, 12, '#7a4a22');
+      r(10, 9, 2, 2, '#ffe14a');
+      r(0, 15, 16, 1, '#8a7a58');
+      outline((n) => !isBuilding(n));
+      break;
+
+    case 'acker': {                                                  // Acker: Erde mit Furchen, darauf wächst die Saat
+      ground();
+      r(0, 1, 16, 15, '#5a3a22');
+      r(1, 2, 14, 13, '#7a5232');
+      for (let y = 4; y < 15; y += 4) { r(1, y, 14, 1, '#5e3c20'); r(1, y + 1, 14, 1, '#8e6440'); }
+      const f = fx.feld?.(tx, ty);
+      if (f && f.stufe >= 0) {
+        const wachs = f.stufe;                                       // 0 klein, 1 mittel, 2 groß, 3 reif
+        const pflanzen = [[4, 6], [11, 6], [4, 12], [11, 12]];
+        const wind = Math.round(Math.sin(time * 2 + tx + ty) * 0.6);
+        for (const [px, py] of pflanzen) {
+          if (wachs === 0) { r(px, py, 1, 2, '#6ad050'); r(px - 1, py, 1, 1, '#8be86e'); continue; }
+          if (f.saat === 'saat_weizen') {
+            const hoch = wachs === 1 ? 4 : 6;
+            const farbe = wachs === 3 ? '#e8c040' : '#7ac850';
+            r(px + wind, py - hoch + 2, 1, hoch, farbe); r(px - 1, py - hoch + 3, 1, hoch - 1, farbe); r(px + 1, py - hoch + 3, 1, hoch - 1, farbe);
+            if (wachs === 3) { r(px - 1 + wind, py - hoch + 1, 3, 2, '#f6d870'); r(px + wind, py - hoch, 1, 1, '#fff2b0'); }
+          } else if (f.saat === 'saat_karotte') {
+            const g = wachs === 1 ? 2 : 3;
+            r(px - 1, py - g, 1, g, '#3fae4a'); r(px + 1, py - g, 1, g, '#3fae4a'); r(px, py - g - 1, 1, g + 1, '#6ad050');
+            if (wachs === 3) { r(px - 1, py + 1, 3, 2, '#f08a30'); r(px, py + 1, 1, 1, '#ffb060'); }
+          } else if (f.saat === 'saat_erdbeere') {
+            const g = wachs === 1 ? 2 : 3;
+            r(px - g + 1, py - g + 1, g * 2 - 1, g, '#3fa84a'); r(px - g + 2, py - g, g * 2 - 3, 1, '#6bd070');
+            if (wachs === 3) { r(px - 2, py, 2, 2, '#e0394a'); r(px + 1, py - 1, 2, 2, '#e0394a'); r(px - 2, py, 1, 1, '#ffb0b8'); }
+          } else {                                                     // Kürbis
+            r(px - 1, py - 1, 3, 1, '#3fae4a'); r(px - 2, py, 1, 1, '#3fae4a');
+            if (wachs >= 2) { const s = wachs === 3 ? 3 : 2; r(px - s + 1, py - s + 2, s * 2, s, wachs === 3 ? '#f08a20' : '#a8c850'); r(px, py - s + 2, 1, s, wachs === 3 ? '#c8601a' : '#88a838'); }
+          }
+        }
+        if (wachs === 3) {                                             // reif: Glitzern
+          const a = 0.5 + 0.5 * Math.sin(time * 5 + tx * 2);
+          r(13, 1, 1, 3, `rgba(255,255,220,${a})`); r(12, 2, 3, 1, `rgba(255,255,220,${a})`);
+        }
+      }
+      break;
+    }
+
+    case 'beetRot': case 'beetGelb': case 'beetBlau': case 'beetRosa': {   // Blumenbeet mit Holzrand
+      ground();
+      const farbe = { beetRot: ['#e0394a', '#ff8a96'], beetGelb: ['#f0c030', '#fff0a0'], beetBlau: ['#4a6ae8', '#a8c0ff'], beetRosa: ['#e070a8', '#ffc0e0'] }[name];
+      r(1, 3, 14, 12, OUT); r(2, 4, 12, 10, '#6e4626'); r(2, 4, 12, 1, '#8e6440');
+      for (const [bx, by] of [[3, 5], [8, 5], [5, 8], [10, 8], [3, 11], [8, 11]]) {
+        r(bx + 1, by + 2, 1, 2, '#3fae4a');
+        r(bx, by, 3, 2, farbe[0]); r(bx + 1, by, 1, 1, farbe[1]);
+      }
+      break;
+    }
+
+    case 'laterne': {                                                // Laterne: leuchtet abends
+      ground();
+      r(6, 14, 4, 2, 'rgba(0,0,0,0.25)');
+      r(7, 5, 2, 10, OUT); r(7, 6, 1, 9, '#5a5a68');
+      r(4, 0, 8, 7, OUT); r(5, 1, 6, 5, '#ffe490'); r(6, 2, 4, 3, '#fff8d0');
+      r(4, 0, 8, 1, '#3a3a48'); r(6, 6, 4, 1, '#3a3a48');
+      const nacht = fx.phase === 'nacht' || fx.phase === 'abend';
+      if (nacht) { ctx.fillStyle = 'rgba(255,220,120,0.22)'; ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 3 * u, 9 * u, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    }
+
+    case 'bank': {                                                   // Holzbank
+      ground();
+      r(1, 12, 14, 2, 'rgba(0,0,0,0.22)');
+      r(1, 3, 14, 5, OUT); r(2, 4, 12, 3, '#b07a40'); r(2, 4, 12, 1, '#d09a58');
+      r(1, 8, 14, 3, OUT); r(2, 8, 12, 2, '#9a6232');
+      r(2, 10, 2, 3, OUT); r(12, 10, 2, 3, OUT);
+      break;
+    }
+
+    case 'brunnen': {                                                // Brunnen: Steinring, Wasser, kleines Dach
+      ground();
+      r(2, 13, 12, 3, 'rgba(0,0,0,0.25)');
+      r(1, 7, 14, 8, OUT); r(2, 8, 12, 6, '#a8a8b8'); r(2, 8, 12, 1, '#d0d0dc');
+      for (let x = 3; x < 14; x += 4) r(x, 11, 1, 3, '#7a7a8a');
+      r(4, 9, 8, 2, '#3a7bd5'); r(5, 9, 3, 1, '#8ac4ff');
+      r(2, 1, 1, 7, OUT); r(13, 1, 1, 7, OUT);
+      r(1, 0, 14, 3, OUT); r(2, 1, 12, 1, '#c0503a');
+      r(7, 3, 2, 3, '#8a5a2e');
+      break;
+    }
+
+    case 'erz': case 'geroell': {                                    // Steinbruch: Erzfelsen oder Geröll (abgebaut, wächst nach)
+      r(0, 0, 16, 16, '#d8c090');
+      r(2 + pick(6, 3), 3 + pick(8, 6), 2, 1, '#b8a070');
+      r(9 + pick(5, 9), 11, 2, 1, '#b8a070');
+      if (name === 'geroell') { r(4, 9, 3, 2, '#8a8a98'); r(9, 6, 2, 2, '#9a9aa8'); r(10, 11, 2, 1, '#7a7a88'); break; }
+      r(2, 13, 12, 3, 'rgba(0,0,0,0.25)');
+      r(1, 3, 14, 12, OUT); r(2, 4, 12, 10, '#8a8a9a'); r(3, 4, 9, 3, '#a8a8b8'); r(2, 11, 12, 3, '#6a6a7a');
+      const funkel = 0.6 + 0.4 * Math.sin(time * 3 + tx * 5);
+      for (const [ex, ey] of [[4, 7], [9, 5], [7, 10], [11, 9]]) { r(ex, ey, 2, 2, '#c87a2a'); r(ex, ey, 1, 1, `rgba(255,210,140,${funkel})`); }
+      break;
+    }
+
+    case 'portal': {                                                 // Portal: Steinbogen mit wirbelndem Licht
+      ground();
+      r(1, 14, 14, 2, 'rgba(0,0,0,0.3)');
+      r(0, 0, 16, 16, OUT);
+      r(1, 1, 14, 15, '#8a8aa0'); r(1, 1, 14, 2, '#b8b8cc');
+      for (let y = 4; y < 16; y += 4) { r(1, y, 3, 1, '#6a6a80'); r(12, y, 3, 1, '#6a6a80'); }
+      r(4, 3, 8, 13, '#2a1a4a');
+      for (let i = 0; i < 9; i++) {                                  // Wirbel
+        const w = time * 3 + i * 0.7;
+        const rr2 = 1 + (i % 4);
+        const px = 8 + Math.cos(w) * rr2 * 0.9;
+        const py = 9 + Math.sin(w) * rr2 * 1.4;
+        r(px - 0.5, py - 0.5, 1.5, 1.5, ['#c49cff', '#8af0ff', '#ffffff', '#e070ff'][i % 4]);
+      }
+      r(6, 3, 4, 1, '#e8c040'); r(7, 2, 2, 1, '#fff2a0');
+      break;
+    }
+
+    case 'marktkiste': {                                             // Marktkiste: hier verkaufst du deine Ernte
+      ground();
+      r(1, 13, 14, 3, 'rgba(0,0,0,0.25)');
+      r(1, 4, 14, 11, OUT); r(2, 5, 12, 9, '#c08a48'); r(2, 5, 12, 1, '#e0aa68');
+      r(2, 9, 12, 1, '#8e5e2a'); r(5, 5, 1, 9, '#8e5e2a'); r(10, 5, 1, 9, '#8e5e2a');
+      r(3, 1, 4, 4, '#e8c040'); r(4, 2, 2, 2, '#fff2a0');            // Ernte schaut oben raus
+      r(8, 2, 3, 3, '#e0394a'); r(11, 1, 3, 4, '#f08a30');
+      break;
+    }
+
     default:
       r(0, 0, 16, 16, '#ff00ff');       // unbekanntes Feld = pink, fällt sofort auf
   }
@@ -1137,6 +1296,15 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
     rect(fx(8, 4), 3, 4, 5, L.hair);
     rect(fx(5, 1), 5, 1, 2, OUT);
     if (L.glasses) rect(fx(4, 3), 5, 3, 1, '#8a8aa0');
+  }
+  if (L.lang) {                                                        // lange Haare (Spielerin)
+    if (dir === 'down') { rect(3, 2, 1, 8, L.hair); rect(12, 2, 1, 8, L.hair); rect(4, 6, 1, 3, L.hair); rect(11, 6, 1, 3, L.hair); }
+    else if (dir === 'up') { rect(3, 1, 10, 9, L.hair); rect(4, 9, 8, 1, 'rgba(0,0,0,0.18)'); }
+    else { rect(fx(9, 4), 3, 4, 7, L.hair); rect(fx(12, 1), 4, 1, 5, L.hair); }
+    if (L.schleife) {                                                  // Haarschleife
+      const sx = dir === 'down' || dir === 'up' ? 9 : fx(10, 3);
+      rect(sx, 0, 3, 2, L.schleife); rect(sx + 1, 0, 1, 2, 'rgba(255,255,255,0.35)');
+    }
   }
   if (L.bun) {                                                         // Dutt / Haarknoten
     rect(dir === 'down' || dir === 'up' ? 5 : fx(9, 2), 0, 2, 2, L.hair);

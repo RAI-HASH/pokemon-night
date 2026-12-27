@@ -113,5 +113,31 @@ export const TILE_INFO = {
   // Dungeons (Abenteuer-Modus, z. B. data/maps/wurzeltempel.js)
   '!': { name: 'chest', solid: true },                         // Truhe (A öffnet sie)
   '&': { name: 'chestOpen', solid: true },                     // offene Truhe (zeigt die Welt statt '!', wenn sie geleert ist)
-  '+': { name: 'lockedDoor', solid: true },                    // verschlossene Tür: A mit einem kleinen Schlüssel öffnet sie                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
+  '+': { name: 'lockedDoor', solid: true },
+  // Heimatdorf (src/dorf/dorf.js, data/dorf/bauplaene.js)
+  'Ω': { name: 'portal', solid: true },                        // Portal zwischen Dörfern und Spielwelt (A)
+  'κ': { name: 'marktkiste', solid: true },                    // Marktkiste: Ernte verkaufen, Saat kaufen
+  'Ð': { name: 'dorfTuer', solid: true },                      // Tür eines Dorfgebäudes (A öffnet das Menü)
+  'ä': { name: 'acker', solid: true },                         // Acker (A: säen, ernten)
+  'ö': { name: 'beetRot', solid: true },
+  'ü': { name: 'beetGelb', solid: true },
+  'ß': { name: 'beetBlau', solid: true },
+  'é': { name: 'beetRosa', solid: true },
+  'è': { name: 'tree', solid: true },                          // gepflanzter Baum
+  'à': { name: 'laterne', solid: true },
+  'ç': { name: 'bank', solid: true },
+  'ñ': { name: 'brunnen', solid: true },
+  'ê': { name: 'erz', solid: true },                           // Erzfelsen (A: abbauen)
+  'ë': { name: 'geroell', solid: false },                      // abgebauter Erzfelsen, wächst nach
+  'Ŕ': { name: 'roofRed', solid: true },
+  'ŕ': { name: 'eaveRed', solid: true },
+  'Ƀ': { name: 'roofBrown', solid: true },
+  'ƀ': { name: 'eaveBrown', solid: true },
+  'Ś': { name: 'roofStone', solid: true },
+  'ś': { name: 'eaveStone', solid: true },
+  'ǝ': { name: 'eaveRedEi', solid: true },
+  'ǜ': { name: 'eaveBrownMilch', solid: true },
+  'ǚ': { name: 'eaveRedWeizen', solid: true },
+  'ǘ': { name: 'eaveYellowBrot', solid: true },
+  'ǖ': { name: 'eaveStoneAmboss', solid: true },                    // verschlossene Tür: A mit einem kleinen Schlüssel öffnet sie                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
 };

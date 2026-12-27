@@ -7,6 +7,8 @@
 // kind 'key':   Auftrags-Gegenstand, nicht benutzbar, nicht käuflich
 // price:        Preis im Laden (in Münzen)
 
+import { DORF_ITEMS } from '../dorf/bauplaene.js';
+
 export const ITEMS = {
   heiltrank: { name: 'Heiltrank', kind: 'heal', heal: 20, price: 100, desc: 'Gibt 20 KP zurück.' },
   kraftelixier: { name: 'Kraftelixier', kind: 'heal', heal: 60, price: 300, desc: 'Gibt 60 KP zurück.' },
@@ -33,5 +35,7 @@ export const ITEMS = {
   windstein: { name: 'Windstein', kind: 'stone', price: 1500, desc: 'Ein Stein, der leise pfeift. Lässt Pieps sich entwickeln.' },
   goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
 };
+
+Object.assign(ITEMS, DORF_ITEMS);   // Saat, Ernte, Erz ... aus dem Heimatdorf (data/dorf/bauplaene.js)
 
 export const MONEY_NAME = 'Münzen';

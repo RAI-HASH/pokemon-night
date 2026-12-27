@@ -38,6 +38,10 @@ import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
 import { sprichUndBuche } from '../systems/chronik/chronik.js';
 import { OrtsBanner } from '../ui/ortsbanner.js';
+import { Auswahl } from '../ui/auswahl.js';
+import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
+import { DorfSpiel } from '../dorf/dorf-spiel.js';
+import { dorfKarte, neuesDorf, schwertBonus, DORF_TUER } from '../dorf/dorf.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -88,7 +92,8 @@ export class Game {
 
   start() {
     const saved = loadGame();
-    const map = MAPS[saved?.player?.map] ?? MAPS.startdorf;
+    MAPS.heimatdorf = dorfKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // Heimatdorf (src/dorf/): Karte aus dem gespeicherten Dorf
+    const map = MAPS[saved?.player?.map] ?? (saved?.player?.map === 'freundesdorf' || !saved ? MAPS.heimatdorf : MAPS.startdorf);
     const player = umrechnen(saved?.player, map) ?? map.spawn;
 
     // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
@@ -109,6 +114,14 @@ export class Game {
     this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     this.flags.schluessel ??= {};   // kleine Schlüssel je Dungeon: { wurzeltempel: 1 }
+    this.dorf = new DorfSpiel(this);   // Heimatdorf: bauen, Farm, Tiere, Erz (src/dorf/)
+    this.dorf.vorbereiten();
+    if (this.flags.profil) profilAnwenden(this.flags.profil);   // Aussehen der eigenen Figur
+    this.auswahl = new Auswahl();
+    this.ton = (art) => ABENTEUER_TOENE[art]?.();
+    this.jingle = jingle;
+    this.warp = (t) => this._warp(t);
+    this.online = null;             // Zusammen spielen (src/online/), wenn verbunden
     this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
       flags: this.flags,
       onGeld: (n) => { this.money += n; },
@@ -122,6 +135,7 @@ export class Game {
         this.dialog.open(ganz ? ['Ein Herzteil!', `Vier Teile ergeben ein neues Herz! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`] : `Ein Herzteil! (${teile} von 4)`);
         this.save();
       };
+      this.abenteuer.staerke = () => schwertBonus(this.flags.dorf);   // besseres Schwert aus der Schmiede
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
     }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
@@ -148,6 +162,7 @@ export class Game {
     this.pause = new PauseMenu({
       onSave: () => this.save(),
       onNeuBetreten: () => this._neuBetreten(),
+      onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
       getPlaytime: () => this.playtime,
       getParty: () => this.party,
       getItems: () => this.items,
@@ -170,6 +185,7 @@ export class Game {
     new ResizeObserver(() => this._resize()).observe(this.screenEl);
     this._resize();
     requestPersistentStorage();
+    if (!this.flags.profil) this._profilNeu(!saved);      // noch keine Figur: erst erstellen
 
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this._frame(t));
@@ -197,6 +213,7 @@ export class Game {
     w.fx.abilities = new Proxy({}, { get: (_, id) => (typeof id === 'string' ? w.can(id) : undefined) });   // Zeichnen: Sperre sieht offen aus, wenn sie gerade wirklich offen ist (auch im Abenteuer)
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
+    w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
     const setMap2 = w.setMap;
     w.setMap = (map, pos) => {
       const from = w.map?.id;
@@ -222,6 +239,7 @@ export class Game {
 
   _refreshEnv() {
     this.world.env = this.env();
+    this.world.fx.phase = this.world.env.phase;   // z. B. Laternen leuchten abends
   }
 
   /** Für den Kampf: im Freien gelten Tageszeit und Wetter, drinnen nicht. */
@@ -258,6 +276,7 @@ export class Game {
       this.dialog.open(entry);
       return;
     }
+    if (entry.dorf || entry.portal) { this.dorf.interact(entry); return; }   // Heimatdorf und Portale
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
     if (entry.safari) this._safariTalk();
@@ -817,6 +836,39 @@ export class Game {
   }
 
   /** Abenteuer: alle Herzen weg. Aufwachen im zuletzt besuchten Pflegehaus. */
+  /** Neue Figur erstellen (beim ersten Start oder bei alten Spielständen ohne Figur). */
+  _profilNeu(neuesSpiel) {
+    this.profilOffen = true;
+    zeigeProfil(null, (p) => {
+      this.profilOffen = false;
+      this.flags.profil = p;
+      profilAnwenden(p);
+      this.dorf.startpaket();
+      this.dorf.karteNeu();
+      if (neuesSpiel) this.world.setMap(MAPS.heimatdorf, { x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' });
+      this.dialog.open(neuesSpiel || this.world.map.id === 'heimatdorf'
+        ? [`Willkommen in ${p.dorfname}, ${p.name}!`, 'Das ist dein eigenes Dorf. Noch ist es ziemlich leer ...',
+          'An der Bautafel baust du Äcker, Ställe, eine Bäckerei, eine Schmiede und viel Deko.',
+          'In der Marktkiste verkaufst du deine Ernte und kaufst Saat. Vor deinem Haus liegen schon vier Äcker.',
+          'Im Steinbruch unten rechts baust du mit A Erz ab.', 'Das Portal bringt dich in die Spielwelt. Dort warten Abenteuer!']
+        : [`Hallo ${p.name}! Neu: Du hast ein eigenes Heimatdorf, ${p.dorfname}!`, 'Das Portal unten rechts in Startdorf bringt dich hin.', 'Oder im Pause-Menü: „Nach Hause“.']);
+      this.save();
+    });
+  }
+
+  /** Figur und Dorf ändern (im eigenen Haus). */
+  profilAendern() {
+    this.profilOffen = true;
+    zeigeProfil(this.flags.profil, (p) => {
+      this.profilOffen = false;
+      this.flags.profil = p;
+      profilAnwenden(p);
+      this.dorf.karteNeu();
+      this.save();
+      this.dialog.open('Gespeichert! So siehst du jetzt aus.');
+    });
+  }
+
   _zusammenbruch() {
     const hier = this.world.map;
     if (hier.wiederbeginn) {                                           // im Dungeon: zurück zum Eingang (Boss und Türen bleiben, wie sie sind)
@@ -918,15 +970,22 @@ export class Game {
       this.boxMenu.update(dt, this.input);
     } else if (this.shop.active) {
       this.shop.update(this.input);
+    } else if (this.profilOffen) {
+      // Figur wird gerade erstellt (HTML-Fenster)
+    } else if (this.auswahl.active) {
+      this.auswahl.update(this.input);
     } else if (this.pause.active) {
       this.pause.update(this.input);
     } else if (this.dialog.active) {
       this.dialog.update(dt, this.input);
+    } else if (this.dorf.platz) {
+      this.dorf.updatePlatz(dt, this.input);                // Bauen im Heimatdorf: Vorschau vor dir
     } else if (this.input.consume('start')) {
       this.pause.open();
     } else {
       this.world.update(dt, this.input);
     }
+    this.dorf.update(dt);
   }
 
   _render() {
@@ -953,7 +1012,9 @@ export class Game {
     }
     if (this.abenteuer) this.abenteuer.hud(ctx, canvas.width, canvas.height, T, this.world.map.dungeon ? (this.flags.schluessel[this.world.map.id] ?? 0) : null);   // Herzen oben links
     this.banner.render(ctx, canvas.width, canvas.height, T);
+    this.dorf.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);
+    this.auswahl.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
     this.fusionMenu.render(ctx, canvas.width, canvas.height, T);
     this.boxMenu.render(ctx, canvas.width, canvas.height, T);

@@ -369,7 +369,7 @@ export class Abenteuer {
       const [gx, gy] = this._mitte(g);
       if (!trifft(gx, gy, g.boss ? 0.5 : 0.25)) continue;
       s.getroffen.add(g);
-      this._gegnerGetroffen(world, g, wirbel ? 2 : 1, gx - px, gy - py);
+      this._gegnerGetroffen(world, g, (wirbel ? 2 : 1) + (this.staerke?.() ?? 0), gx - px, gy - py);   // staerke: besseres Schwert aus der Schmiede
     }
     for (const kg of this.kugeln) {
       if (!kg.weg && trifft(kg.fx + 0.5, kg.fy + 0.6, 0.2)) { kg.weg = true; this._wolke(kg.fx, kg.fy, '#ffb070', 6); this.ton('gras'); }

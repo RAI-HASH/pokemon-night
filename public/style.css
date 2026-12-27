@@ -186,3 +186,53 @@ html, body {
   }
   #btn-start.active { transform: translateY(2px); }
 }
+
+/* ===== Figur erstellen (src/ui/profil.js) ===== */
+#profil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: radial-gradient(circle at 50% 20%, #2c3556, #0b0b14 75%);
+  padding: calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
+}
+#profil * { -webkit-user-select: text; user-select: text; }
+.profil-karte {
+  width: min(380px, 100%);
+  background: linear-gradient(#fffaf0, #e3d8b9);
+  border: 4px solid #2b2f4a;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px #0008, inset 0 0 0 2px #b9841888;
+  padding: 16px 18px 20px;
+  color: #1d2033;
+  font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+}
+.profil-karte h2 { margin: 0 0 6px; text-align: center; font-size: 24px; }
+.profil-bild { display: block; margin: 0 auto 8px; width: 128px; height: 128px; image-rendering: pixelated; }
+.profil-karte label { display: block; font-weight: bold; margin: 12px 0 4px; font-size: 15px; }
+.profil-karte input {
+  display: block; width: 100%; margin-top: 4px; font-size: 18px; padding: 10px 12px;
+  border: 3px solid #2b2f4a; border-radius: 10px; background: #fff; color: #1d2033;
+}
+.profil-karte .titel { font-weight: bold; margin: 12px 0 6px; font-size: 15px; }
+.profil-karte .wahl { display: flex; gap: 10px; }
+.profil-karte .wahl button {
+  flex: 1; font-size: 17px; font-weight: bold; padding: 10px; border-radius: 10px;
+  border: 3px solid #2b2f4a; background: #f7f1df; color: #1d2033;
+}
+.profil-karte .wahl button.an { background: #f0b83c; box-shadow: inset 0 -3px 0 #b98418; }
+.profil-karte .farben { display: flex; flex-wrap: wrap; gap: 8px; }
+.profil-karte .farben button {
+  width: 36px; height: 36px; border-radius: 50%; border: 3px solid #2b2f4a; padding: 0;
+}
+.profil-karte .farben button.an { outline: 3px solid #f0b83c; outline-offset: 2px; }
+.profil-karte .fehler { color: #d9473f; font-weight: bold; margin: 10px 0 0; }
+.profil-karte .los {
+  display: block; width: 100%; margin-top: 16px; font-size: 20px; font-weight: bold; padding: 14px;
+  border-radius: 12px; border: 3px solid #2b2f4a; background: #d94a4a; color: #fff;
+  box-shadow: inset 0 -4px 0 #0004;
+}
