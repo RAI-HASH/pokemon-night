@@ -93,22 +93,23 @@ test('Ställe sammeln Ware bis zu einem Höchstwert; Erz wächst nach', () => {
   assert.ok(erzDa(d, x, y, 10 * MIN));
 });
 
-test('Arbeiter: Bauer erntet in die Farmtruhe und sät neu (auch rückwirkend), Bäcker backt mit Weizen aus der Truhe, Schmied schmilzt', () => {
+test('Arbeiter: Bauer wartet ohne dich mit der Ernte, Bäcker backt mit Weizen aus der Truhe, Schmied schmilzt', () => {
   const d = neuesDorf(0);
   const items = { saat_weizen: 12, erz: 7 };
-  d.arbeiter.bauer = { seit: 0 };
-  arbeiterTick(d, items, 0);                                          // leere Äcker werden besät
-  assert.equal(items.saat_weizen, 8);
-  arbeiterTick(d, items, 9 * MIN);                                    // zwei Runden à 4 Minuten vorbei
-  assert.equal(items.weizen, undefined);                             // nicht im Beutel ...
-  assert.equal(d.truhe.weizen, 4 * 2 * SAATEN.saat_weizen.menge);    // ... sondern in der Farmtruhe
+  d.arbeiter.bauer = { seit: 0, korb: { weizen: 2 } };
+  for (const o of d.objekte) pflanze(o, 'saat_weizen', 0);
+  arbeiterTick(d, items, 60 * MIN);                                   // eine Stunde weg
+  assert.ok(d.objekte.every((o) => stufe(o, 60 * MIN) === 3));        // alles reif, aber nichts geerntet
+  assert.equal(truheAnzahl(d), 0);
+  assert.deepEqual(d.arbeiter.bauer.korb, { weizen: 2 });            // auch der Korb wartet
+  assert.equal(items.saat_weizen, 12);
+  inTruhe(d, 'weizen', 7);
   d.objekte.push({ id: 'b', art: 'baeckerei', x: 12, y: 10 }, { id: 's', art: 'schmiede', x: 16, y: 10 });
   d.arbeiter.baecker = { seit: 9 * MIN };
   d.arbeiter.schmied = { seit: 9 * MIN };
-  const vorher = d.truhe.weizen;
-  arbeiterTick(d, items, 15 * MIN, { bauerSichtbar: true });         // man schaut zu: der Bauer läuft selbst, hier erntet er nicht
+  arbeiterTick(d, items, 15 * MIN);
   assert.equal(items.brot, 2);
-  assert.equal(d.truhe.weizen, vorher - 2 * 3);                      // der Bäcker nahm 6 Weizen aus der Truhe
+  assert.equal(d.truhe.weizen, 1);                                    // der Bäcker nahm 6 Weizen aus der Truhe
   assert.equal(items.eisen, 2);
   assert.equal(items.erz, 1);
   assert.equal(stelleHer({ weizen: 1 }, 'brot'), false);

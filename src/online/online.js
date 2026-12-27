@@ -48,6 +48,10 @@ export class Online {
     this.seitHoch = 0;
     this.seitPos = 0;
     this.letztePos = '';
+    this.seitDorfNpc = 0;     // eigenes Dorf: wie oft die Figuren an den Besuch gesendet werden
+    this.seitDorf = 0;
+    this.letztesDorf = '';
+    this.letzteNpc = '';
   }
 
   get angemeldet() { return !!this.ich; }
@@ -296,6 +300,10 @@ export class Online {
       this.andere = { ...payload, t: performance.now(), sx: a && a.m === payload.m ? a.sx : payload.x, sy: a && a.m === payload.m ? a.sy : payload.y };
     });
     k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen());
+    // Eine Welt: im Dorf des anderen sieht man genau dasselbe wie er (Figuren, Felder, Truhe, angetippte Tiere)
+    k.on('broadcast', { event: 'dorfnpc' }, ({ payload }) => { if (this.g.world.map.id === 'freundesdorf') this.g.dorf.leben.fernFiguren(payload.n ?? []); });
+    k.on('broadcast', { event: 'dorf' }, ({ payload }) => this.g.dorf.fernDorf(payload.dorf));
+    k.on('broadcast', { event: 'dorffx' }, ({ payload }) => { if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.dorf.leben.fernEreignis(payload); });
     k.on('presence', { event: 'sync' }, () => {
       const da = Object.keys(k.presenceState()).some((id) => id !== this.ich);
       if (da && !this.partnerOnline) { this._partnerLaden().then(() => this.g.dorf.meldung(`${this.freund()?.name ?? 'Dein Mitspieler'} ist jetzt da!`)); }
@@ -327,6 +335,43 @@ export class Online {
       this.letztePos = s;
       this.kanal.send({ type: 'broadcast', event: 'pos', payload: pos });
     }
+    this._dorfSenden(dt);
+  }
+
+  /** Ist der andere gerade in meinem Dorf (und ich auch)? Dann bin ich der, nach dem sich alles richtet. */
+  gastInMeinemDorf() {
+    const a = this.andere;
+    return !!a && this.partnerOnline && this.g.world.map.id === 'heimatdorf' && a.m === `dorf:${this.ich}` && performance.now() - a.t < 6000;
+  }
+
+  /** Mein Dorf an den Besuch: Figuren 5-mal pro Sekunde (wenn sich was bewegt), das Dorf selbst, wenn es sich geändert hat. */
+  _dorfSenden(dt) {
+    if (!this.gastInMeinemDorf()) { this.letztesDorf = ''; this.letzteNpc = ''; return; }
+    this.seitDorfNpc += dt;
+    this.seitDorf += dt;
+    const n = this.g.world.npcs.filter((m) => m.key).map((m) => [m.key, m.x, m.y, m.dir[0], (m.arbeit ? 2 : 0) | (m.drin ? 4 : 0) | (m.barren ? 8 : 0)]);
+    const s = JSON.stringify(n);
+    if (this.seitDorfNpc >= (s === this.letzteNpc ? 2 : 0.2)) {
+      this.seitDorfNpc = 0;
+      this.letzteNpc = s;
+      this.kanal.send({ type: 'broadcast', event: 'dorfnpc', payload: { n } });
+    }
+    if (this.seitDorf >= 1) {
+      this.seitDorf = 0;
+      const d = JSON.stringify(this.g.flags.dorf);
+      if (d !== this.letztesDorf) {
+        this.letztesDorf = d;
+        this.kanal.send({ type: 'broadcast', event: 'dorf', payload: { dorf: this.g.flags.dorf } });
+      }
+    }
+  }
+
+  /** Etwas Sichtbares im Dorf (Tier angetippt, Ernte, Truhe auf) auch beim anderen zeigen, wenn er am selben Ort ist. */
+  dorfEreignis(e) {
+    if (!this.kanal || !this.partnerOnline || !this.andere) return;
+    const m = ortKey(this.g.world.map.id, this.ich, this.partner?.user_id);
+    if (this.andere.m !== m) return;
+    this.kanal.send({ type: 'broadcast', event: 'dorffx', payload: { ...e, m } });
   }
 
   /** Für die Welt (world.zusatz): den anderen zeichnen, wenn er am selben Ort ist. */

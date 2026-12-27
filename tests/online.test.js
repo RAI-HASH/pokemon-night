@@ -119,3 +119,48 @@ test('Live-Position: wird gesendet, beim Stillstehen nur selten', () => {
   o.update(0.15);
   assert.equal(gesendet.length, 2);
 });
+
+test('Eine Welt: im eigenen Dorf werden Figuren und Dorf an den Besuch gesendet, sonst nicht', () => {
+  const g = fakeGame();
+  g.world.npcs = [{ key: 'bauer', x: 5, y: 6, dir: 'left', arbeit: true }, { key: 'o1:0', x: 2, y: 3, dir: 'down' }, { x: 1, y: 1, dir: 'up' }];
+  const o = new Online(g);
+  o.ich = 'u1';
+  o.partner = { user_id: 'u2' };
+  o.partnerOnline = true;
+  o.seitHoch = -1e9;
+  const gesendet = [];
+  o.kanal = { send: (m) => gesendet.push(m) };
+  o.andere = { m: 'startdorf', t: globalThis.performance.now(), x: 0, y: 0 };
+  o._dorfSenden(1);
+  assert.equal(gesendet.length, 0);                                    // Freundin ist woanders
+  o.andere.m = 'dorf:u1';                                              // jetzt ist sie in meinem Dorf
+  o._dorfSenden(1);
+  const npc = gesendet.find((m) => m.event === 'dorfnpc');
+  assert.deepEqual(npc.payload.n, [['bauer', 5, 6, 'l', 2], ['o1:0', 2, 3, 'd', 0]]);   // nur Figuren mit Schlüssel
+  assert.ok(gesendet.some((m) => m.event === 'dorf' && m.payload.dorf === g.flags.dorf));
+  const vorher = gesendet.length;
+  o._dorfSenden(0.25);                                                 // nichts bewegt, Dorf gleich: nichts Neues
+  assert.equal(gesendet.length, vorher);
+  g.world.npcs[0].x = 6;
+  o._dorfSenden(0.25);
+  assert.equal(gesendet.length, vorher + 1);
+  g.world.map.id = 'startdorf';                                        // ich gehe weg: Senden hört auf
+  o._dorfSenden(5);
+  assert.equal(gesendet.length, vorher + 1);
+});
+
+test('Eine Welt: Ereignisse (Tier angetippt) gehen nur an den anderen, wenn er am selben Ort ist', () => {
+  const g = fakeGame();
+  const o = new Online(g);
+  o.ich = 'u1';
+  o.partner = { user_id: 'u2' };
+  o.partnerOnline = true;
+  const gesendet = [];
+  o.kanal = { send: (m) => gesendet.push(m) };
+  o.andere = { m: 'startdorf' };
+  o.dorfEreignis({ art: 'tier', key: 'o1:0', text: 'Gack!' });
+  assert.equal(gesendet.length, 0);
+  o.andere.m = 'dorf:u1';
+  o.dorfEreignis({ art: 'tier', key: 'o1:0', text: 'Gack!' });
+  assert.deepEqual(gesendet[0].payload, { art: 'tier', key: 'o1:0', text: 'Gack!', m: 'dorf:u1' });
+});

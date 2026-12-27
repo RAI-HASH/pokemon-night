@@ -78,7 +78,7 @@ export const SCHWERTER = [
 
 /** Leute, die man einstellen kann (einmal bezahlen, dann arbeiten sie von selbst, auch wenn du weg bist). */
 export const ARBEITER = {
-  bauer: { name: 'Bauer', ort: 'scheune', preis: 300, look: 'bauer', alle: 1, text: 'Ich ernte die reifen Felder, lege alles in die Farmtruhe und säe neu, solange Saat im Beutel ist.' },
+  bauer: { name: 'Bauer', ort: 'scheune', preis: 300, look: 'bauer', alle: 1, text: 'Sobald du im Dorf bist, ernte ich die reifen Felder, lege alles in die Farmtruhe und säe neu, solange Saat im Beutel ist. Bist du weg, warte ich auf dich.' },
   baecker: { name: 'Bäcker', ort: 'baeckerei', preis: 400, look: 'baecker', alle: 3, text: 'Alle 3 Minuten backe ich aus 3 Weizen ein Brot. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
   schmied: { name: 'Zwergenschmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, text: 'Alle 3 Minuten schmelze ich 3 Erz zu Eisen.' },
 };

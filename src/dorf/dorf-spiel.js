@@ -62,6 +62,16 @@ export class DorfSpiel {
     this._felderIndex();
   }
 
+  /** Eine Welt: das Dorf des Freundes kam neu über die Online-Verbindung (er ist gerade selbst darin). */
+  fernDorf(dorf) {
+    if (!this.besuchDorf || !dorf?.objekte) return;
+    const form = (d) => JSON.stringify([d.objekte.map((o) => [o.id, o.art, o.x, o.y, o.anbau]), Object.keys(d.arbeiter ?? {}).sort(), d.erz]);
+    const umgebaut = form(this.besuchDorf.dorf) !== form(dorf);
+    this.besuchDorf.dorf = dorf;
+    if (umgebaut) this.karteNeu();                                    // gebaut, abgerissen, Erz abgebaut: Karte neu (Figuren bleiben, wo sie sind)
+    else this._felderIndex();                                         // nur Felder oder Truhe geändert
+  }
+
   _felderIndex() {
     this.felder = new Map();
     for (const [id, d] of [['heimatdorf', this.dorf], ['freundesdorf', this.besuchDorf?.dorf]]) {
@@ -88,8 +98,8 @@ export class DorfSpiel {
     this.takt += dt;
     if (this.takt < 1) return;
     this.takt = 0;
-    const neu = arbeiterTick(this.dorf, this.g.items, Date.now(), { bauerSichtbar: this.leben.bauerSichtbar() });
-    if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}${e.truhe ? ' (Truhe)' : ''}`).join('  '));
+    const neu = arbeiterTick(this.dorf, this.g.items);
+    if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
     const w = this.g.world;
     if (w.map.dorf && w.map.rows.some((r) => r.includes('ë'))) {      // Erz nachgewachsen?
       const d = w.map.besuch ? this.besuchDorf?.dorf : this.dorf;
@@ -137,6 +147,7 @@ export class DorfSpiel {
     }
     const raus = truheLeeren(this.dorf, g.items);
     this.leben.truheOffen = 1.2;
+    g.online?.dorfEreignis({ art: 'truhe' });
     g.ton?.('fund');
     this.meldung(raus.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
     g.save();

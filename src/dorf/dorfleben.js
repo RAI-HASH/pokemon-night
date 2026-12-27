@@ -33,6 +33,9 @@ function gezeichnet(n) {
 }
 
 const TIER_NAME = { huhn: 'Die Hühner', kuh: 'Die Kühe' };
+const RICHTUNG = { d: 'down', u: 'up', l: 'left', r: 'right' };
+/** So lange nach der letzten Nachricht vom Besitzer richten sich die Figuren noch nach ihm (Sekunden). */
+const FERN_DAUER = 2.5;
 
 export class DorfLeben {
   constructor(spiel) {
@@ -85,8 +88,70 @@ export class DorfLeben {
     this.truheOffen = Math.max(0, this.truheOffen - dt);
     for (const b of this.blasen) b.t += dt;
     this.blasen = this.blasen.filter((b) => b.t < 1.6);
-    if (!w.map.besuch) this._bauerTick(dt, d);
+    if (!w.map.besuch) { this._bauerTick(dt, d); this._zwergTick(dt, d); return; }
+    // Im Dorf des Freundes: ist er selbst da, bewegt sich alles genau wie bei ihm (fernFiguren); sonst laufen sie hier allein
+    if (this.fernAktiv()) { this._zwergFunken(dt, d); return; }
+    if (w.npcs.some((n) => n.fern)) {                                  // der Besitzer ist gegangen
+      for (const n of w.npcs) if (n.fern) Object.assign(n, { fern: false, wander: n.wander0 ?? n.wander, drin: false, arbeit: false, barren: false });
+      Object.assign(this.zwerg, { phase: 'hin', t: 0.3 });
+    }
     this._zwergTick(dt, d);
+  }
+
+  // ---------------- Eine Welt: das Dorf des anderen, während er selbst darin ist ----------------
+
+  /** Kommen gerade Figuren vom Besitzer dieses Dorfs an? */
+  fernAktiv() {
+    return !!this.w?.map?.besuch && performance.now() - (this.fernT ?? -1e9) < FERN_DAUER * 1000;
+  }
+
+  /** Figuren vom Besitzer: [[key, x, y, Richtung, Zeichen]] (Zeichen: 2 arbeitet, 4 im Haus, 8 trägt glühendes Eisen). */
+  fernFiguren(liste) {
+    if (!this.w?.map?.besuch) return;
+    this.fernT = performance.now();
+    const nach = new Map(this.w.npcs.filter((n) => n.key).map((n) => [n.key, n]));
+    for (const [key, x, y, d, f] of liste) {
+      const n = nach.get(key);
+      if (!n) continue;
+      if (!n.fern) { n.wander0 = n.wander; n.fern = true; }
+      n.wander = 0;
+      n.pfad = null;
+      if (n.x !== x || n.y !== y) {                                    // ein Feld weiter: hinlaufen; weiter weg (oder aus dem Haus): hinsetzen
+        const springen = Math.abs(n.x - x) + Math.abs(n.y - y) > 1 || n.drin || (f & 4);
+        Object.assign(n, { fromX: springen ? x : n.x, fromY: springen ? y : n.y, x, y, moving: !springen, wp: 0 });
+      }
+      n.dir = RICHTUNG[d] ?? n.dir;
+      n.arbeit = !!(f & 2);
+      n.drin = !!(f & 4);
+      n.barren = !!(f & 8);
+    }
+  }
+
+  /** Etwas, das beim anderen im selben Dorf passiert ist: Tier angetippt, Ernte-Text, Truhe auf. */
+  fernEreignis(e) {
+    if (e.art === 'tier') {
+      const n = this.w.npcs.find((m) => m.key === e.key);
+      if (n) this._tier(n, { fern: true, text: e.text });
+    }
+    if (e.art === 'text') this._text(e.x, e.y, e.text, e.farbe, true);
+    if (e.art === 'truhe') {
+      this.truheOffen = 1.2;
+      const t = this.hier() && this._truhe(this.hier());
+      if (t) for (let i = 0; i < 5; i++) this.teile.push({ art: 'glitzer', x: t.x + zufall(0.1, 0.9), y: t.y + zufall(0, 0.5), vx: 0, vy: -zufall(0.4, 0.9), t: 0, dauer: zufall(0.5, 0.9) });
+    }
+  }
+
+  /** Funken beim Hämmern, wenn sich der Zwerg nach dem Besitzer richtet. */
+  _zwergFunken(dt, d) {
+    const n = this.npc('schmied');
+    const o = d.objekte.find((x) => x.art === 'schmiede');
+    if (!n?.arbeit || !o) return;
+    const st = this.zwerg;
+    const takt = 0.62;
+    const vorher = (st.schlagT % takt) / takt;
+    st.schlagT += dt;
+    n.schlag = (st.schlagT % takt) / takt;
+    if (vorher < 0.5 && n.schlag >= 0.5) this._schlag(anbauOrt(d, o) ?? tuerVon(o));
   }
 
   // ---------------- Wege ----------------
@@ -202,6 +267,8 @@ export class DorfLeben {
     if (!korb.length) return;
     for (const [id, n] of korb) inTruhe(d, id, n);
     a.korb = {};
+    this.truheOffen = 1.3;
+    this.g.online?.dorfEreignis({ art: 'truhe' });
     const t = this._truhe(d);
     if (t) for (let i = 0; i < 6; i++) this.teile.push({ art: 'glitzer', x: t.x + zufall(0.1, 0.9), y: t.y + zufall(0, 0.5), vx: 0, vy: -zufall(0.4, 0.9), t: 0, dauer: zufall(0.5, 0.9) });
     this.s.meldung(`Bauer: ${korb.map(([id, n]) => `+${n} ${name(id)}`).join('  ')} in die Farmtruhe`);
@@ -302,18 +369,19 @@ export class DorfLeben {
     return zeilen;
   }
 
-  _tier(n) {
+  _tier(n, { fern = false, text = null } = {}) {
     const g = this.g;
     n.freude = 1;
     n.cool = 2.5;
     n.pick = 0;
-    const laut = wahl(TIER_LAUTE[n.tier] ?? ['?']);
+    const laut = text ?? wahl(TIER_LAUTE[n.tier] ?? ['?']);
+    if (!fern) g.online?.dorfEreignis({ art: 'tier', key: n.key, text: laut });   // der andere sieht und hört es auch
     this.blasen = this.blasen.filter((b) => b.n !== n);
     this.blasen.push({ n, text: laut, t: 0 });
     (n.tier === 'kuh' ? muh : gack)();
     const pos = gezeichnet(n);
     for (let i = 0; i < 3; i++) this.teile.push({ art: 'herz', x: pos.x + 0.5 + zufall(-0.35, 0.35), y: pos.y + 0.1, vx: zufall(-0.3, 0.3), vy: -zufall(0.8, 1.3), t: -i * 0.15, dauer: 1.1 });
-    if (this.w.map.besuch) return;
+    if (this.w.map.besuch || fern) return;
     const stall = this.s.dorf.objekte.find((o) => o.id === n.stall);
     if (stall && streicheln(stall, heute())) {                        // einmal am Tag: Extra-Stück beim nächsten Abholen
       g.jingle?.();
@@ -346,8 +414,9 @@ export class DorfLeben {
 
   // ---------------- Teilchen ----------------
 
-  _text(x, y, text, farbe) {
+  _text(x, y, text, farbe, fern = false) {
     this.teile.push({ art: 'text', x, y, vx: 0, vy: -0.7, t: 0, dauer: 1.3, text, farbe });
+    if (!fern) this.g.online?.dorfEreignis({ art: 'text', x, y, text, farbe });
   }
 
   _rauch(dt, d) {
@@ -390,7 +459,7 @@ export class DorfLeben {
       n.bild = (ctx, bx, by, T, m, zeit) => {
         const buck = m.arbeit ? Math.round(Math.abs(Math.sin(zeit * 9)) * T / 16) * 2 : 0;   // bückt sich beim Ernten
         drawPerson(ctx, bx, by + buck, T, m.dir, m.look ?? 'bauer', Math.floor(zeit * 6), !!m.moving);
-        const korb = this.w.map.besuch ? {} : this.s.dorf?.arbeiter?.bauer?.korb ?? {};
+        const korb = this.hier()?.arbeiter?.bauer?.korb ?? {};   // auch im Dorf des Freundes (kommt über die Online-Verbindung)
         const farben = Object.entries(korb).filter(([, k]) => k > 0).map(([id]) => WARENFARBE[id] ?? '#e8c040');
         if (farben.length) zeichneKorb(ctx, bx, by + buck, T, m.dir, farben);
       };

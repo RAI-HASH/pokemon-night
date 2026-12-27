@@ -337,38 +337,14 @@ export function schwertBonus(dorf) {
 // ---------- Arbeiter ----------
 
 /**
- * Lässt die eingestellten Leute arbeiten, auch für die Zeit, in der das Spiel zu war.
+ * Lässt Bäcker und Schmied arbeiten, auch für die Zeit, in der das Spiel zu war.
+ * Der Bauer arbeitet nur, wenn du selbst im Dorf bist: dann läuft er sichtbar über die Felder (dorfleben.js).
+ * Bist du nicht da, wartet er mit der reifen Ernte auf dich (auch sein voller Korb wartet).
  * Gibt eine kleine Liste zurück, was passiert ist: [{ item, menge }].
  */
-export function arbeiterTick(dorf, items, now = Date.now(), { bauerSichtbar = false } = {}) {
-  const ergebnis = {};
-  const plus = (id, n) => { if (n) { inTruhe(dorf, id, n); ergebnis[id] = (ergebnis[id] ?? 0) + n; } };   // die Ernte des Bauern kommt in die Farmtruhe
+export function arbeiterTick(dorf, items, now = Date.now()) {
   const a = dorf.arbeiter ?? {};
-  if (a.bauer && !bauerSichtbar && a.bauer.korb) {                   // was er noch im Korb hatte, liegt jetzt in der Truhe
-    for (const [id, n] of Object.entries(a.bauer.korb)) plus(id, n);
-    delete a.bauer.korb;
-  }
-  if (a.bauer && bauerSichtbar) a.bauer.seit = now;                   // man sieht ihm gerade zu: dann läuft er selbst über die Felder (dorfleben.js)
-  else if (a.bauer) {
-    for (const o of dorf.objekte.filter((f) => f.art === 'feld')) {
-      for (let runde = 0; runde < 40; runde++) {
-        if (!o.saat) {                                                // leeres Feld: mit der Saat besäen, von der am meisten da ist
-          const saat = Object.keys(SAATEN).filter((s) => (items[s] ?? 0) > 0).sort((x, y) => items[y] - items[x])[0];
-          if (!saat) break;
-          items[saat] -= 1;
-          pflanze(o, saat, Math.max(a.bauer.seit, now - MIN));
-          continue;
-        }
-        if (stufe(o, now) !== 3) break;
-        const saat = o.saat;
-        const reifSeit = o.seit + SAATEN[saat].dauer * MIN;
-        const e = ernte(o, now);
-        plus(e.item, e.menge);
-        if ((items[saat] ?? 0) > 0) { items[saat] -= 1; pflanze(o, saat, reifSeit); }   // gleich wieder säen (ab dem Zeitpunkt, an dem es reif war)
-      }
-    }
-    a.bauer.seit = now;
-  }
+  if (a.bauer) a.bauer.seit = now;
   const werk = {};
   for (const [wer, rezept] of [['baecker', 'brot'], ['schmied', 'eisen']]) {
     if (!a[wer]) continue;
@@ -380,10 +356,7 @@ export function arbeiterTick(dorf, items, now = Date.now(), { bauerSichtbar = fa
       werk[REZEPTE[rezept].macht] = (werk[REZEPTE[rezept].macht] ?? 0) + 1;
     }
   }
-  return [
-    ...Object.entries(ergebnis).map(([item, menge]) => ({ item, menge, truhe: true })),
-    ...Object.entries(werk).map(([item, menge]) => ({ item, menge })),
-  ];
+  return Object.entries(werk).map(([item, menge]) => ({ item, menge }));
 }
 
 /** Verbraucht die Zutaten eines Rezepts, zuerst aus der Farmtruhe, dann aus dem Beutel. false = nicht genug da. */
