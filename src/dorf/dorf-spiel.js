@@ -6,7 +6,7 @@ import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN } from '../../data/abenteuer/w
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
-import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN, DORFSTUFEN } from '../../data/dorf/bauplaene.js';
+import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN, DORFSTUFEN, SCHMIEDEKISTE_ERZ_MAX } from '../../data/dorf/bauplaene.js';
 import { STUFEN_GESCHENK } from '../../data/dorf/schritte.js';
 import { naechsterSchritt, schrittPruefen } from './schritte.js';
 import { LAND, ROHSTOFFE } from '../../data/dorf/land.js';
@@ -16,6 +16,7 @@ import {
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
   anbauNachruesten, runensteinSetzen, portaleSetzen, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
+  schmiedekiste, verfuegbar,
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
 import { HausSpiel } from './haus-spiel.js';
@@ -191,6 +192,7 @@ export class DorfSpiel {
       case 'sitz': return this._sitzen(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'farmtruhe': return this._truhe();
+      case 'schmiedekiste': return entry.besuch ? g.dialog.open('Die Schmiedekiste deines Freundes.') : this._schmiedekiste();
       case 'amboss': {
         g.ton?.('schlag');
         return this._gebaeude(this.dorf.objekte.find((o) => o.id === entry.id));
@@ -213,6 +215,27 @@ export class DorfSpiel {
     g.ton?.('fund');
     this.meldung(raus.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
     g.save();
+  }
+
+  /** Schmiedekiste: Eisen (und Erz) herausnehmen oder Erz aus dem Beutel hineinlegen. Eingeplantes der Arbeiter bleibt liegen. */
+  _schmiedekiste() {
+    const g = this.g;
+    const k = schmiedekiste(this.dorf);
+    const eisen = verfuegbar(this.dorf, 'kiste', 'eisen');
+    const erz = verfuegbar(this.dorf, 'kiste', 'erz');
+    const rein = Math.min(g.items.erz ?? 0, Math.max(0, SCHMIEDEKISTE_ERZ_MAX - k.erz));
+    const rows = [
+      { label: 'Eisen nehmen', right: `${eisen}`, was: 'eisen', disabled: !eisen, grund: 'Noch kein Eisen da.' },
+      { label: 'Erz nehmen', right: `${erz}`, was: 'erz', disabled: !erz, grund: 'Kein Erz in der Kiste.' },
+      { label: 'Erz hineinlegen', right: `${rein}`, rein: true, disabled: !rein, grund: k.erz >= SCHMIEDEKISTE_ERZ_MAX ? 'Die Kiste ist voll.' : 'Du hast kein Erz dabei.' },
+    ];
+    this._menue('Schmiedekiste', rows, (row) => {
+      if (row.rein) { g.items.erz -= rein; k.erz += rein; this.meldung(`${rein} Erz in die Schmiedekiste`); }
+      else { const n = verfuegbar(this.dorf, 'kiste', row.was); k[row.was] -= n; g.items[row.was] = (g.items[row.was] ?? 0) + n; g.ton?.('fund'); this.meldung(`+${n} ${name(row.was)}`); }
+      g.save();
+      this.karteNeu();
+      this._schmiedekiste();
+    }, `Erz ${k.erz}/${SCHMIEDEKISTE_ERZ_MAX} · Eisen ${k.eisen}`);
   }
 
   /** Menü mit Zeile „Zurück“. zurueck = vorheriges Menü (B und „Zurück“ führen dorthin). Die zuletzt gewählte Zeile bleibt markiert. */

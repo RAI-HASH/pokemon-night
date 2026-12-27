@@ -110,7 +110,7 @@ export const BAUPLAENE = {
   magierturm: { name: 'Magierturm', preis: 450, kosten: { holz: 8, edel_amethyst: 1 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'amboss' }, eigenbau: 'ḫ', gruppe: 'Gebäude', text: 'Hier wohnt der Zauberer. Er verstärkt die Fähigkeiten des Magiers (je 3 Stufen).' },
   weberei: { name: 'Weberei', preis: 800, kosten: { holz: 12 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'leinen' }, eigenbau: 'ḫ', faerbbar: true, gruppe: 'Gebäude', text: 'Webt aus Flachs feines Leinen.' },
   gewaechshaus: { name: 'Gewächshaus', preis: 900, kosten: { holz: 10, muschel: 6 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Green', emblem: 'weizen' }, eigenbau: 'ȥ', gruppe: 'Gebäude', text: 'Äcker in der Nähe (bis 4 Felder) wachsen doppelt so schnell.' },
-  schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
+  schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, kiste: { art: 'schmiedekiste', feld: 'ƛ', felder: [[3, 3], [1, 3], [0, 3], [4, 2], [-1, 2]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
 };
 
 /** Gebäude, von denen es nur eines geben kann. */
@@ -231,10 +231,13 @@ export const ARBEITER = {
   baecker: { name: 'Bäcker', ort: 'baeckerei', preis: 400, look: 'baecker', alle: 3, rezept: 'brot', text: 'Alle 3 Minuten backe ich aus 3 Weizen ein Brot. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
   mueller: { name: 'Müller', ort: 'muehle', preis: 450, look: 'mueller', alle: 3, rezept: 'mehl', text: 'Alle 3 Minuten mahle ich 2 Weizen zu Mehl. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
   weber: { name: 'Weberin', ort: 'weberei', preis: 600, look: 'weberin', alle: 4, rezept: 'leinen', text: 'Alle 4 Minuten webe ich aus 3 Flachs ein Leinen.' },
-  knecht: { name: 'Schmiedknecht', ort: 'schmiede', preis: 300, look: 'knecht', laeuft: true, text: 'Ich hole Erz von den Felsen und lege es in die Farmtruhe. Der Zwerg schmilzt es zu Eisen.' },
-  lagerist: { name: 'Lagerist', ort: 'lagerhaus', preis: 400, look: 'lagerist', laeuft: true, text: 'Ich ziehe meinen Karren zu allen Gebäuden und bringe Eier, Brot, Eisen und Ernte ins Lagerhaus.' },
-  schmied: { name: 'Zwergenschmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, rezept: 'eisen', text: 'Alle 3 Minuten schmelze ich 3 Erz zu Eisen.' },
+  knecht: { name: 'Schmiedknecht', ort: 'schmiede', preis: 300, look: 'knecht', laeuft: true, text: 'Ich hole Erz von den Felsen und lege es in die Schmiedekiste. Gibt es keins, bringe ich Stück für Stück Erz aus dem Lager, bis die Kiste voll ist.' },
+  lagerist: { name: 'Lagerist', ort: 'lagerhaus', preis: 400, look: 'lagerist', laeuft: true, text: 'Ich ziehe meinen Karren zu allen Truhen und Gebäuden und bringe Eier, Brot, Ernte und das Eisen aus der Schmiedekiste ins Lagerhaus.' },
+  schmied: { name: 'Zwergenschmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, rezept: 'eisen', text: 'Alle 3 Minuten nehme ich 3 Erz aus der Schmiedekiste, schmelze es zu Eisen und lege das Eisen zurück in die Kiste.' },
 };
+
+/** Schmiedekiste: so viel Erz soll höchstens darin liegen (der Schmiedknecht füllt aus dem Lager bis hierhin auf, mehr holt der Lagerist ab). */
+export const SCHMIEDEKISTE_ERZ_MAX = 5;
 
 /** Steinbruch: jeder Erzfelsen wächst nach so vielen Minuten nach. */
 export const ERZ_NACHWACHSEN = 3;

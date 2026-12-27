@@ -6,7 +6,7 @@
 // Die Regeln (Ernten, Säen, Truhe, Wege) stehen in dorf.js; hier wird nur entschieden, wer wann wohin geht, und gezeichnet.
 
 import { OUTFITS } from '../../data/abenteuer/outfits.js';
-import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo, erzFelsen, erzDa, bauAb, lagerStopps, lagerAbholen, insLager } from './dorf.js';
+import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo, erzFelsen, erzDa, bauAb, lagerStopps, lagerAbholen, insLager, kisteOrt, schmiedekiste, kistePlatz, kisteAbholbar, verfuegbar, reservieren, freigeben } from './dorf.js';
 import { SAATEN, KORB_VOLL, SPRUECHE, TIER_LAUTE, ARBEITER, BAUPLAENE, DORF_ITEMS, TIERE } from '../../data/dorf/bauplaene.js';
 import { drawPerson } from '../world/draw.js';
 import { GEBAEUDE_BILDER } from './gebaeudebild.js';
@@ -22,6 +22,8 @@ const wahl = (liste) => liste[Math.floor(Math.random() * liste.length)];
 const name = (id) => DORF_ITEMS[id]?.name ?? id;
 const summe = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
 const nebenan = (n, z) => Math.abs(n.x - z.x) + Math.abs(n.y - z.y) === 1;
+/** Am Lagerhaus angekommen: an der Tür, auf dem Feld davor oder gleich neben diesem Feld (dorthin führt auch der Weg). */
+const amLager = (n, tuer) => nebenan(n, tuer) || Math.abs(n.x - tuer.x) + Math.abs(n.y - tuer.y - 1) <= 1;
 const abstand = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 /** Heutiges Datum (für "einmal am Tag streicheln"). */
 export const heute = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -313,6 +315,10 @@ export class DorfLeben {
     const a = d.arbeiter?.knecht;
     if (!n || !a || a.pause) return;
     const st = this.knecht;
+    a.sack ??= {};                                                     // was er trägt (steht im Spielstand: geht beim Schließen nicht verloren)
+    const imSack = a.sack.erz ?? 0;
+    n.traegt = imSack > 0;
+    const abbrechen = () => { freigeben(d, 'knecht'); st.phase = 'suchen'; st.t = 0; };
     if (n.halt > 0) { n.arbeit = false; return; }
     if (st.phase === 'hacken') {                                       // Spitzhacke schwingen: Funken am Felsen
       st.t -= dt;
@@ -322,12 +328,12 @@ export class DorfLeben {
       if (st.t > 0) return;
       n.arbeit = false;
       const e = bauAb(d, st.fels[0], st.fels[1]);
-      if (e) { st.last += e.menge; n.traegt = true; this._text(st.fels[0] + 0.5, st.fels[1], `+${e.menge} Erz`, '#8a8a98'); }
+      if (e) { a.sack[e.item] = (a.sack[e.item] ?? 0) + e.menge; this._text(st.fels[0] + 0.5, st.fels[1], `+${e.menge} Erz`, '#8a8a98'); }
       st.phase = 'suchen'; st.t = 0.3;
       this.s.karteNeu();                                               // der Fels ist jetzt leer
       return;
     }
-    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; st.phase = 'suchen'; st.t = 0; }
+    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; abbrechen(); }
     if (n.moving || n.pfad?.length) return;
     st.t -= dt;
     if (st.t > 0) return;
@@ -335,26 +341,40 @@ export class DorfLeben {
       if (nebenan(n, { x: st.fels[0], y: st.fels[1] }) && erzDa(d, st.fels[0], st.fels[1])) { schau(n, { x: st.fels[0], y: st.fels[1] }); n.arbeit = true; st.phase = 'hacken'; st.t = 1.6; return; }
       st.phase = 'suchen';
     }
-    if (st.phase === 'zurSchmiede') {
+    if (st.phase === 'zumLager') {                                     // 1 Erz aus dem Lager holen (eingeplant, also für andere reserviert)
+      if (st.ziel && amLager(n, st.ziel)) { schau(n, st.ziel); n.arbeit = true; st.phase = 'holen'; st.t = 0.6; return; }
+      abbrechen();
+    }
+    if (st.phase === 'holen') {
+      n.arbeit = false;
+      const nimm = Math.min(1, verfuegbar(d, 'lager', 'erz', 'knecht'), kistePlatz(d, imSack));
+      freigeben(d, 'knecht');
+      if (nimm > 0) { d.lager.erz -= nimm; a.sack.erz = imSack + nimm; this._text(n.x + 0.5, n.y - 0.3, '+1 Erz aus dem Lager', '#8a8a98'); }
+      st.phase = 'suchen'; st.t = 0.3;
+      return;
+    }
+    if (st.phase === 'zurKiste') {
       if (st.ziel && nebenan(n, st.ziel)) { schau(n, st.ziel); n.arbeit = true; st.phase = 'ablegen'; st.t = 0.7; return; }
       st.phase = 'suchen';
     }
     if (st.phase === 'ablegen') {
       n.arbeit = false; n.traegt = false;
-      inTruhe(d, 'erz', st.last);
-      this.truheOffen = 1.2;
-      this.s.meldung(`Schmiedknecht: +${st.last} Erz in die Farmtruhe`);
-      st.last = 0; st.phase = 'suchen'; st.t = 1.2;
+      const k = schmiedekiste(d);
+      const sack = Object.entries(a.sack).filter(([, m]) => m > 0);
+      for (const [id, m] of sack) k[id] = (k[id] ?? 0) + m;
+      a.sack = {};
+      if (sack.length) { this.s.meldung(`Schmiedknecht: ${sack.map(([id, m]) => `+${m} ${name(id)}`).join('  ')} in die Schmiedekiste`); this.s.karteNeu(); this.g.save?.(); }
+      st.phase = 'suchen'; st.t = 1.2;
       return;
     }
     const felsen = erzFelsen(d).filter(([x, y]) => erzDa(d, x, y));
     const schmiede = d.objekte.find((o) => o.art === 'schmiede');
-    const truhe = this._truhe(d) ?? (schmiede ? anbauOrt(d, schmiede) ?? tuerVon(schmiede) : null);
-    if (st.last > 0 && (st.last >= 4 || !felsen.length) && truhe) {     // Sack voll: zur Farmtruhe
-      st.ziel = truhe;
-      if (this._geh(n, rundum(truhe.x, truhe.y))) { st.phase = 'zurSchmiede'; return; }
+    const kiste = schmiede ? kisteOrt(d, schmiede) ?? anbauOrt(d, schmiede) ?? tuerVon(schmiede) : null;
+    if (imSack > 0 && (imSack >= 4 || !felsen.length || st.ausLager) && kiste) {   // Sack voll, kein Fels mehr oder Erz aus dem Lager: zur Kiste
+      st.ziel = kiste;
+      if (this._geh(n, rundum(kiste.x, kiste.y))) { st.phase = 'zurKiste'; st.ausLager = false; return; }
     }
-    if (felsen.length) {
+    if (felsen.length) {                                               // zuerst Erz von den Felsen
       const weg = this._geh(n, felsen.flatMap(([x, y]) => rundum(x, y)));
       if (weg) {
         const [ex, ey] = weg.length ? weg[weg.length - 1] : [n.x, n.y];
@@ -362,7 +382,16 @@ export class DorfLeben {
         if (st.fels) { st.phase = 'zumFels'; return; }
       }
     }
-    st.t = zufall(3, 6);                                               // nichts da: bei der Schmiede warten
+    const lagerhaus = d.objekte.find((o) => o.art === 'lagerhaus');   // nichts an den Felsen: 1 Erz aus dem Lager, solange die Kiste Platz hat
+    if (schmiede && lagerhaus && imSack === 0 && kistePlatz(d) > 0 && verfuegbar(d, 'lager', 'erz', 'knecht') >= 1) {
+      const tuer = tuerVon(lagerhaus);
+      if (this._geh(n, [[tuer.x, tuer.y + 1], ...rundum(tuer.x, tuer.y + 1)])) {
+        reservieren(d, 'knecht', 'lager', 'erz', 1);
+        st.ziel = tuer; st.phase = 'zumLager'; st.ausLager = true;
+        return;
+      }
+    }
+    st.t = zufall(3, 6);                                               // nichts zu tun: bei der Schmiede warten
     if (schmiede) { const t = tuerVon(schmiede); const z = [t.x + Math.round(zufall(-2, 2)), t.y + 1 + Math.round(zufall(0, 1))]; if (this._frei(z[0], z[1], n)) this._geh(n, [z]); }
   }
 
@@ -377,7 +406,7 @@ export class DorfLeben {
     a.karren ??= {};
     const st = this.lagerist;
     if (n.halt > 0) { n.arbeit = false; return; }
-    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; st.phase = 'suchen'; st.t = 0; }
+    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; freigeben(d, 'lagerist'); st.phase = 'suchen'; st.t = 0; }
     if (n.moving || n.pfad?.length) return;
     st.t -= dt;
     if (st.t > 0) return;
@@ -385,12 +414,15 @@ export class DorfLeben {
     const tuer = tuerVon(haus);
     if (st.phase === 'hin') {
       if (st.ziel && nebenan(n, st.ziel)) { schau(n, st.ziel); n.arbeit = true; st.phase = 'laden'; st.t = 0.9; return; }
+      freigeben(d, 'lagerist');
       st.phase = 'suchen';
     }
     if (st.phase === 'laden') {
       n.arbeit = false;
       const o = d.objekte.find((x) => x.id === st.stopp?.id);
-      const waren = o ? lagerAbholen(d, { art: st.stopp.art, o }, now) : {};
+      const waren = o ? lagerAbholen(d, { art: st.stopp.art, o }, now, 'lagerist') : {};
+      freigeben(d, 'lagerist');
+      if (st.stopp?.art === 'kiste') this.s.karteNeu();
       for (const [id, k] of Object.entries(waren)) a.karren[id] = (a.karren[id] ?? 0) + k;
       const text = Object.entries(waren).map(([id, k]) => `+${k} ${name(id)}`).join(' ');
       if (text) { this._text(n.x + 0.5, n.y - 0.3, text, '#2f7d32'); this._leise(n, () => this.g.ton?.('fund')); if (st.stopp.art === 'truhe') this.truheOffen = 1.2; }
@@ -399,7 +431,7 @@ export class DorfLeben {
       return;
     }
     if (st.phase === 'heim') {
-      if (nebenan(n, tuer) || (n.x === tuer.x && n.y === tuer.y + 1)) { schau(n, tuer); n.arbeit = true; st.phase = 'abladen'; st.t = 1; return; }
+      if (amLager(n, tuer)) { schau(n, tuer); n.arbeit = true; st.phase = 'abladen'; st.t = 1; return; }
       st.phase = 'suchen';
     }
     if (st.phase === 'abladen') {
@@ -422,9 +454,13 @@ export class DorfLeben {
       if (this._geh(n, [[tuer.x, tuer.y + 1], ...rundum(tuer.x, tuer.y + 1)])) { st.phase = 'heim'; return; }
     }
     for (const s of stopps) {
-      const ziel = s.art === 'truhe' ? this._truhe(d) ?? tuerVon(s.o) : tuerVon(s.o);
+      const ziel = s.art === 'truhe' ? this._truhe(d) ?? tuerVon(s.o) : s.art === 'kiste' ? kisteOrt(d, s.o) ?? tuerVon(s.o) : tuerVon(s.o);
       if (!ziel) continue;
-      if (this._geh(n, rundum(ziel.x, ziel.y))) { st.ziel = ziel; st.stopp = { id: s.o.id, art: s.art }; st.phase = 'hin'; return; }
+      if (this._geh(n, rundum(ziel.x, ziel.y))) {
+        st.ziel = ziel; st.stopp = { id: s.o.id, art: s.art }; st.phase = 'hin';
+        if (s.art === 'kiste') { const { eisen, erz } = kisteAbholbar(d, 'lagerist'); reservieren(d, 'lagerist', 'kiste', 'eisen', eisen); reservieren(d, 'lagerist', 'kiste', 'erz', erz); }   // für Schmied und Knecht gesperrt
+        return;
+      }
       st.sperre[s.o.id + s.art] = now + 20000;                         // gerade nicht erreichbar
     }
     st.t = zufall(3, 6);                                               // alles abgeholt: vor dem Lagerhaus warten

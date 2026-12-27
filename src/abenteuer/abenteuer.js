@@ -37,8 +37,9 @@ import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, z
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
 export const SCHWERT_DAUER = 0.2;       // Sekunden pro Schlag (der dritte Kombo-Schlag dauert etwas länger)
 export const KOMBO_FENSTER = 0.38;      // so lange nach einem Schlag zählt der nächste Druck als Kombo
-export const ZIEL_WEITE = 2.8;          // Auto-Aim des Schwerts: so weit sucht es nach Gegnern
-export const ZIEL_KEGEL = 1.75;         // ... in diesem halben Winkel um die Blickrichtung (gut 100°)
+export const ZIEL_WEITE = 2.8;          // Auto-Aim des Schwerts: so weit sucht es nach Gegnern (in jeder Richtung)
+export const ZAUBER_WEITE = 7;          // Auto-Aim der Arkankugel
+export const FELS_WEITE = 6;            // Auto-Aim des Felsbrockens
 export const ZAUBER_PAUSE = 0.2;        // Magier: so schnell hintereinander fliegen Arkankugeln
 export const KUGEL_TEMPO = 11;          // Felder pro Sekunde
 export const FELS_DAUER = 0.5;          // Flugzeit des Felsbrockens
@@ -303,12 +304,7 @@ export class Abenteuer {
     n = ((n - 1) % 3) + 1;
     const p = world.p;
     const [px, py] = this._mitte(p);
-    let winkel = blickWinkel(p);
-    const ziel = this._zielen(px, py, winkel, ZIEL_WEITE, ZIEL_KEGEL);
-    if (ziel) {
-      winkel = Math.atan2(ziel[1] - py, ziel[0] - px);
-      p.dir = richtung4(winkel); p.dir8 = richtung8(winkel);
-    }
+    const winkel = this._anvisieren(p, px, py, ZIEL_WEITE);              // zum nächsten Gegner drehen (sonst Blickrichtung)
     const ausfall = n === 3 ? 5 : 3;
     this.schub.x += Math.cos(winkel) * ausfall; this.schub.y += Math.sin(winkel) * ausfall;
     this.schlag = { t: 0, dir: p.dir, winkel, art: 'hieb', n, seite: n === 2 ? -1 : 1, getroffen: new Set() };
@@ -321,21 +317,28 @@ export class Abenteuer {
     this.ton(n === 3 ? 'schlag3' : 'schlag');
   }
 
-  /** Nächster Gegner im Kegel um die Blickrichtung (Auto-Aim). Ganz nahe Gegner zählen in jeder Richtung. */
-  _zielen(px, py, winkel, weite, kegel) {
-    let best = null, wert = Infinity;
+  /** Auto-Aim: der nächste lebende Gegner in Reichweite, egal in welcher Richtung. Gibt seine Mitte [x, y] zurück oder null. */
+  _zielen(px, py, weite) {
+    let best = null, nah = Infinity;
     for (const g of this.gegner) {
-      if (g.hoch > 0.6) continue;
+      if (!(g.kp > 0)) continue;                                          // nur lebende
       const [gx, gy] = this._mitte(g);
-      const d = Math.hypot(gx - px, gy - py);
-      if (d > weite + (g.boss ? 0.6 : 0)) continue;
-      let w = Math.atan2(gy - py, gx - px) - winkel;
-      w = Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));
-      if (w > kegel && d > 1.1) continue;
-      const v = d + w * 0.9;                                              // nah und gerade vor dir zuerst
-      if (v < wert) { wert = v; best = [gx, gy]; }
+      const d = Math.hypot(gx - px, gy - py) - (g.boss ? 0.6 : 0);        // große Bosse: vom Rand aus gemessen
+      if (d <= weite && d < nah) { nah = d; best = [gx, gy]; }
     }
     return best;
+  }
+
+  /**
+   * Bei jedem Tastendruck neu: nächsten Gegner suchen und die Figur zu ihm drehen. Gibt den Winkel der Aktion zurück
+   * (zum Gegner, sonst die Blickrichtung). Die Laufrichtung ändert sich nicht: solange die Aktion läuft, dreht laufe() die Figur nicht.
+   */
+  _anvisieren(p, px, py, weite) {
+    const ziel = this._zielen(px, py, weite);
+    if (!ziel) return blickWinkel(p);
+    const winkel = Math.atan2(ziel[1] - py, ziel[0] - px);
+    p.dir = richtung4(winkel); p.dir8 = richtung8(winkel);
+    return winkel;
   }
 
   /** Magier: Arkankugel. Zu schnell gedrückt = gepuffert, sie fliegt, sobald es geht. */
@@ -343,9 +346,7 @@ export class Abenteuer {
     if (this.zauberPause > 0) { this.zauberPuffer = true; return; }
     const p = world.p;
     const [px, py] = this._mitte(p);
-    let winkel = blickWinkel(p);
-    const ziel = this._zielen(px, py, winkel, 7, 1.0);
-    if (ziel) { winkel = Math.atan2(ziel[1] - py, ziel[0] - px); p.dir = richtung4(winkel); p.dir8 = richtung8(winkel); }
+    const winkel = this._anvisieren(p, px, py, ZAUBER_WEITE);
     const w = this.waffe();
     const hx = px + Math.cos(winkel) * 0.55, hy = py - 0.1 + Math.sin(winkel) * 0.45;
     const st = this.kraft('kugel');
@@ -369,10 +370,9 @@ export class Abenteuer {
   _fels(world) {
     const p = world.p;
     const [px, py] = this._mitte(p);
-    let winkel = blickWinkel(p);
-    const ziel = this._zielen(px, py, winkel, 6, 1.3);
-    const [zx, zy] = ziel ?? [px + Math.cos(winkel) * 3.5, py + Math.sin(winkel) * 3.5];
-    if (ziel) { winkel = Math.atan2(zy - py, zx - px); p.dir = richtung4(winkel); p.dir8 = richtung8(winkel); }
+    const ziel = this._zielen(px, py, FELS_WEITE);
+    const winkel = this._anvisieren(p, px, py, FELS_WEITE);
+    const [zx, zy] = ziel ?? [px + Math.cos(winkel) * 3.5, py + Math.sin(winkel) * 3.5];   // kein Gegner: 3,5 Felder in Blickrichtung
     const st = this.kraft('fels');
     const radius = FELS_RADIUS * (st >= 2 ? 1.3 : 1);
     const fels = (nx, ny, t0) => this.geschosse.push({ art: 'fels', vonX: px, vonY: py - 0.2, x: px, y: py, nachX: nx, nachY: ny, t: t0, radius, schaden: 3 + (st >= 2 ? 1 : 0) + this._bonus(), element: this.waffe().element, farbe: this.waffe().farben, gross: st });
@@ -451,7 +451,11 @@ export class Abenteuer {
         p.dir = richtung4(sl.winkel); p.dir8 = richtung8(sl.winkel);
         if (Math.floor(sl.t * 20) !== Math.floor((sl.t - dt) * 20)) this.teilchen.push({ x: px0 - Math.cos(sl.winkel) * 0.4, y: py0 + 0.35, vx: -Math.cos(sl.winkel) * 2 + (this.zufall() - 0.5), vy: -1.5, farbe: '#d8c8a8', t: 0, dauer: 0.3, fall: 0.5 });
         if (!sl.bereitTon && sl.t > SPRINT_LADEN * 0.85) { sl.bereitTon = true; this.ton('bereit'); }
-        if (sl.t >= SPRINT_LADEN) { this.sprintLaden = null; this._sprintStart(world, sl.winkel, 'sprint'); }
+        if (sl.t >= SPRINT_LADEN) {                                       // los: auf den nächsten Gegner in Sprintweite, sonst in Laufrichtung
+          this.sprintLaden = null;
+          const ziel = this._zielen(px0, py0, [0, 3.5, 4.5, 5.5][this.kraft('sprint')] + 0.5);
+          this._sprintStart(world, ziel ? Math.atan2(ziel[1] - py0, ziel[0] - px0) : sl.winkel, 'sprint');
+        }
       }
     }
     if (this.sprint) this._sprintTick(world, dt);
@@ -473,7 +477,8 @@ export class Abenteuer {
         if (this.laden.bereit && magier) this._fels(world);
         else if (this.laden.bereit) {
           const doppelt = this.kraft('wirbel') >= 3;
-          this.schlag = { t: 0, dir: p.dir, winkel: blickWinkel(p), art: 'wirbel', dauer: WIRBEL_DAUER * (doppelt ? 1.7 : 1), doppelt, getroffen: new Set() };
+          const winkel = this._anvisieren(p, px0, py0, WIRBEL_REICHWEITE + 1);   // Rundumschlag beginnt beim nächsten Gegner
+          this.schlag = { t: 0, dir: p.dir, winkel, art: 'wirbel', dauer: WIRBEL_DAUER * (doppelt ? 1.7 : 1), doppelt, getroffen: new Set() };
           if (doppelt) for (let i = 0; i < 3; i++) this.ringe.push({ x: px0, y: py0, t: -i * 0.12, dauer: 0.35, gross: 1.9 + i * 0.25, farbe: i % 2 ? '#ffd040' : '#ff6a20' });   // Flammenring
           this.ton('wirbel');
         }

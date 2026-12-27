@@ -107,11 +107,12 @@ test('Arbeiter: Bauer wartet ohne dich mit der Ernte, Bäcker backt mit Weizen a
   d.objekte.push({ id: 'b', art: 'baeckerei', x: 12, y: 10 }, { id: 's', art: 'schmiede', x: 16, y: 10 });
   d.arbeiter.baecker = { seit: 9 * MIN };
   d.arbeiter.schmied = { seit: 9 * MIN };
+  d.schmiedekiste = { erz: 7, eisen: 0 };                             // der Schmied arbeitet nur mit der Schmiedekiste
   arbeiterTick(d, items, 15 * MIN);
   assert.equal(items.brot, 2);
   assert.equal(d.truhe.weizen, 1);                                    // der Bäcker nahm 6 Weizen aus der Truhe
-  assert.equal(items.eisen, 2);
-  assert.equal(items.erz, 1);
+  assert.deepEqual(d.schmiedekiste, { erz: 1, eisen: 2 });            // 2x 3 Erz zu Eisen, das Eisen liegt wieder in der Kiste
+  assert.equal(items.erz, 7, 'das Erz im Beutel nimmt er nicht');
   assert.equal(stelleHer({ weizen: 1 }, 'brot'), false);
 });
 

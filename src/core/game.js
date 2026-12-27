@@ -320,6 +320,7 @@ export class Game {
     w.fx.klasse = () => (this.flags.klasse === 'magier' ? 'magier' : 'krieger');   // Runenstein leuchtet in der Farbe deiner Klasse
     w.fx.innen = () => w.map.innen;                       // Haus von innen: Tapete, Boden, Regal, Fische
     w.fx.truhe = () => (w.map.dorf ? truheAnzahl(w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf) : 0);   // Farmtruhe: schaut Ernte raus?
+    w.fx.schmiedekiste = () => (w.map.dorf ? (w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf)?.schmiedekiste ?? null : null);   // Erz und Eisen schauen raus
     w.onHaltA = () => this.dorf.angelA();                     // Angeln: A holt ein
     w.onHaltEnde = () => this.dorf.angelEnde('Du hörst auf zu angeln.');
     w.zusatz = (ctx, camX, camY, T) => [...this.dorf.leben.figuren(ctx, camX, camY, T), ...this.online.figuren(ctx, camX, camY, T)];   // Dorfleben und der Mitspieler

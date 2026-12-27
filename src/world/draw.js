@@ -1446,6 +1446,22 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
+    case 'schmiedekiste': {                                          // Schmiedekiste: eisenbeschlagen; Erz (grau) und Eisenbarren (silbern) schauen raus
+      ground();
+      r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');
+      const ki = fx.schmiedekiste?.() ?? null;
+      if (ki?.erz > 0) { r(2, 2, 4, 3, '#5a5866'); r(3, 1, 2, 1, '#8a8898'); if (ki.erz > 2) r(6, 3, 3, 2, '#6e6c7c'); if (ki.erz > 5) r(4, 0, 2, 1, '#a8a6b6'); }
+      if (ki?.eisen > 0) { r(9, 2, 5, 2, '#c8ccd8'); r(9, 2, 5, 1, '#f0f2f8'); if (ki.eisen > 1) r(10, 1, 4, 1, '#dfe2ea'); }
+      r(0, 4, 16, 11, OUT);
+      r(1, 5, 14, 9, '#5a3a22'); r(1, 5, 14, 1, '#7a5432');          // dunkles Holz
+      r(1, 8, 14, 1, '#3a2414');                                     // Deckelkante
+      r(1, 6, 14, 1, '#8a90a4'); r(1, 12, 14, 1, '#8a90a4');         // Eisenbänder
+      r(3, 5, 1, 9, '#8a90a4'); r(12, 5, 1, 9, '#8a90a4');
+      r(2, 6, 1, 1, '#d0d4e0'); r(13, 6, 1, 1, '#d0d4e0'); r(2, 12, 1, 1, '#d0d4e0'); r(13, 12, 1, 1, '#d0d4e0');   // Nieten
+      r(6, 9, 4, 3, OUT); r(7, 10, 2, 1, '#ff8a3a');                 // Schloss mit Glut
+      break;
+    }
+
     case 'amboss': {                                                 // Amboss auf einem Holzklotz vor der Zwergenschmiede
       ground();
       r(2, 13, 13, 3, 'rgba(0,0,0,0.25)');

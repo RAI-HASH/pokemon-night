@@ -33,7 +33,7 @@ test('Ohne sichtbaren Lageristen kommt alles von allein ins Lager, Bäcker nimmt
   assert.ok((d.lager.weizen ?? 0) < 6, 'Weizen aus dem Lager verbraucht');
 });
 
-test('Schmiedknecht holt im Hintergrund Erz in die Farmtruhe; Pause hält Arbeiter an', () => {
+test('Schmiedknecht holt im Hintergrund Erz in die Schmiedekiste; Pause hält Arbeiter an', () => {
   const d = neuesDorf(0);
   baue(d, 'scheune', 12, 10, 0);
   baue(d, 'schmiede', 20, 10, 0);
@@ -41,11 +41,12 @@ test('Schmiedknecht holt im Hintergrund Erz in die Farmtruhe; Pause hält Arbeit
   assert.ok(felsen.length > 0, 'das Dorf hat Erzfelsen');
   d.arbeiter = { knecht: { seit: 0 } };
   arbeiterTick(d, {}, 10 * MIN);
-  assert.ok((d.truhe?.erz ?? 0) > 0);
-  const vorher = truheAnzahl(d);
+  assert.ok((d.schmiedekiste?.erz ?? 0) > 0);
+  assert.equal(d.truhe?.erz ?? 0, 0, 'nicht mehr in die Farmtruhe');
+  const vorher = d.schmiedekiste.erz;
   d.arbeiter.knecht.pause = true;
   arbeiterTick(d, {}, 30 * MIN);
-  assert.equal(truheAnzahl(d), vorher);
+  assert.equal(d.schmiedekiste.erz, vorher);
   inTruhe(d, 'weizen', 2);
   assert.ok(lagerStopps(d, 30 * MIN).some((s) => s.art === 'truhe'), 'die Farmtruhe ist auch ein Stopp');
 });

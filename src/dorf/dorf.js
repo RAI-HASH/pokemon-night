@@ -10,11 +10,13 @@
 //   arbeiter: { bauer: { seit } }                  eingestellte Leute und wann sie zuletzt gearbeitet haben
 //   schwert:  1..3                                 Stufe aus der Schmiede
 //   truhe:    { weizen: 4, ... }                   Farmtruhe vor der Scheune (hier legt der Bauer die Ernte hinein)
-// Gebäude mit Anbau (Farmtruhe, Amboss) merken sich, wo er steht: objekt.anbau = { x, y }
+//   schmiedekiste: { erz, eisen }                Kiste vor der Schmiede: der Knecht legt Erz hinein, der Schmied Eisen, der Lagerist holt ab
+//   lager:    { eisen: 3, ... }                    Lagerhaus;  arbeiter.knecht.sack / arbeiter.lagerist.karren: was sie gerade tragen
+// Gebäude mit Anbau (Farmtruhe, Amboss) merken sich, wo er steht: objekt.anbau = { x, y }; die Schmiede auch ihre Kiste: objekt.kiste
 // Umfärben: Gebäude merken objekt.dach und objekt.wand, Deko objekt.stil, das eigene Haus dorf.haus = { dach, wand }
 // Brücke und Seerose auf einem gebauten Teich merken objekt.aufTeich (reißt man sie ab, ist der Teich wieder da)
 
-import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE, DORFSTUFEN } from '../../data/dorf/bauplaene.js';
+import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE, DORFSTUFEN, SCHMIEDEKISTE_ERZ_MAX } from '../../data/dorf/bauplaene.js';
 import { WALD, STRAND, BERG, LAND, ROHSTOFFE } from '../../data/dorf/land.js';
 import { SITZE } from '../../data/dorf/zusammen.js';
 
@@ -176,6 +178,7 @@ function belegt(dorf, ohne = null) {
     if (o === ohne) continue;
     for (const [x, y] of flaeche(o.art, o.x, o.y)) m.set(`${x},${y}`, o);
     if (o.anbau) m.set(`${o.anbau.x},${o.anbau.y}`, o);              // Farmtruhe, Amboss gehören zum Gebäude
+    if (o.kiste) m.set(`${o.kiste.x},${o.kiste.y}`, o);              // die Schmiedekiste auch
   }
   return m;
 }
@@ -184,6 +187,17 @@ function belegt(dorf, ohne = null) {
 export function anbauWunsch(art, x, y) {
   const a = BAUPLAENE[art]?.anbau;
   return a ? { x: x + a.felder[0][0], y: y + a.felder[0][1] } : null;
+}
+
+/** Wunschplatz der Kiste (nur die Schmiede hat eine): erstes Feld der Liste. */
+export function kisteWunsch(art, x, y) {
+  const a = BAUPLAENE[art]?.kiste;
+  return a ? { x: x + a.felder[0][0], y: y + a.felder[0][1] } : null;
+}
+
+/** Alle Zusatzfelder vor einem Gebäude (Anbau und Kiste) als [[x, y], ...]. */
+function zusatzFelder(art, x, y) {
+  return [anbauWunsch(art, x, y), kisteWunsch(art, x, y)].filter(Boolean).map((p) => [p.x, p.y]);
 }
 
 const SCHLUESSEL_WEGE = () => [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, ...NEUE_PLAETZE].map((k) => `${k.x},${k.y + 1}`);
@@ -203,13 +217,27 @@ export function anbauOrt(dorf, o) {
   return null;
 }
 
-/** Alte Spielstände: Gebäude ohne gespeicherten Anbau bekommen einen Platz (gibt true zurück, wenn sich etwas geändert hat). */
+/** Wo steht die Schmiedekiste? Gespeicherter Platz, sonst der erste freie der möglichen Plätze (alte Spielstände). */
+export function kisteOrt(dorf, o) {
+  const a = BAUPLAENE[o?.art]?.kiste;
+  if (!a) return null;
+  if (o.kiste) return o.kiste;
+  const besetzt = belegt(dorf);
+  const vorTueren = new Set(dorf.objekte.filter((d) => BAUPLAENE[d.art]?.haus).map((d) => { const t = tuerVon(d); return `${t.x},${t.y + 1}`; }));
+  const wege = SCHLUESSEL_WEGE();
+  for (const [dx, dy] of a.felder) {
+    const x = o.x + dx, y = o.y + dy, key = `${x},${y}`;
+    if (bebaubar(grund(dorf), x, y) && !besetzt.has(key) && !vorTueren.has(key) && !wege.includes(key)) return { x, y };
+  }
+  return null;
+}
+
+/** Alte Spielstände: Gebäude ohne gespeicherten Anbau (oder ohne Schmiedekiste) bekommen einen Platz (true = etwas geändert). */
 export function anbauNachruesten(dorf) {
   let neu = false;
   for (const o of dorf.objekte) {
-    if (!BAUPLAENE[o.art]?.anbau || o.anbau) continue;
-    const ort = anbauOrt(dorf, o);
-    if (ort) { o.anbau = ort; neu = true; }
+    if (BAUPLAENE[o.art]?.anbau && !o.anbau) { const ort = anbauOrt(dorf, o); if (ort) { o.anbau = ort; neu = true; } }
+    if (BAUPLAENE[o.art]?.kiste && !o.kiste) { const ort = kisteOrt(dorf, o); if (ort) { o.kiste = ort; neu = true; } }
   }
   return neu;
 }
@@ -242,9 +270,9 @@ export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne 
     if (da ? da.art !== 'teich' : grund(dorf)[y]?.[x] !== '~') return 'Das geht nur auf Wasser.';
     return null;
   }
-  const anbau = anbauWunsch(art, x, y);
+  const zusatz = zusatzFelder(art, x, y);                         // Farmtruhe, Amboss, Schmiedekiste
   const vorTueren = new Set(dorf.objekte.filter((o) => o !== ohne && BAUPLAENE[o.art]?.haus).map((o) => { const t = tuerVon(o); return `${t.x},${t.y + 1}`; }));
-  for (const [fx, fy] of [...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])]) {   // Gebäude samt Farmtruhe oder Amboss davor
+  for (const [fx, fy] of [...flaeche(art, x, y), ...zusatz]) {   // Gebäude samt Farmtruhe, Amboss oder Kiste davor
     if (vorTueren.has(`${fx},${fy}`)) return 'Vor der Tür muss Platz sein.';
     if (!bebaubar(grund(dorf), fx, fy)) return 'Hier ist kein freier Bauplatz.';
     if (besetzt.has(`${fx},${fy}`)) return 'Hier steht schon etwas.';
@@ -257,7 +285,7 @@ export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne 
     if (!vor || vor === '#' || besetzt.has(`${t.x},${t.y + 1}`)) return 'Vor der Tür muss Platz sein.';
   }
   for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, ...NEUE_PLAETZE]) {   // Wege vor Haus, Portal, Kiste und Tafeln bleiben frei
-    if ([...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])].some(([fx, fy]) => fx === k.x && fy === k.y + 1)) return 'Dieser Weg muss frei bleiben.';
+    if ([...flaeche(art, x, y), ...zusatz].some(([fx, fy]) => fx === k.x && fy === k.y + 1)) return 'Dieser Weg muss frei bleiben.';
   }
   return null;
 }
@@ -268,6 +296,8 @@ export function baue(dorf, art, x, y, now = Date.now()) {
   if (TIERE[art]) o.seit = now;
   const anbau = anbauWunsch(art, x, y);
   if (anbau) o.anbau = anbau;
+  const kiste = kisteWunsch(art, x, y);
+  if (kiste) o.kiste = kiste;
   if (BAUPLAENE[art]?.aufWasser) aufsWasser(dorf, o);
   dorf.objekte.push(o);
   return o;
@@ -293,6 +323,7 @@ export function verschiebe(dorf, o, x, y) {
   o.x = x;
   o.y = y;
   if (BAUPLAENE[o.art]?.anbau) o.anbau = anbauWunsch(o.art, x, y);
+  if (BAUPLAENE[o.art]?.kiste) o.kiste = kisteWunsch(o.art, x, y);
   if (BAUPLAENE[o.art]?.aufWasser) aufsWasser(dorf, o);
   return true;
 }
@@ -611,6 +642,7 @@ export function arbeiterTick(dorf, items, now = Date.now(), { laufen = false } =
   const lager = !!a.lagerist && dorf.objekte.some((o) => o.art === 'lagerhaus');
   for (const [wer, def] of Object.entries(ARBEITER)) {            // Bäcker, Müller, Weberin, Schmied: jeder hat sein Rezept
     const rezept = def.rezept;
+    if (wer === 'schmied') continue;                                // der Schmied arbeitet mit der Schmiedekiste (schmiedeKreislauf)
     if (!rezept || !a[wer] || a[wer].pause) { if (a[wer]?.pause) a[wer].seit = now; continue; }   // Pause: arbeitet nicht, holt nichts nach
     const takt = ARBEITER[wer].alle * MIN;
     let n = Math.floor((now - a[wer].seit) / takt);
@@ -622,18 +654,8 @@ export function arbeiterTick(dorf, items, now = Date.now(), { laufen = false } =
       werk[ware] = (werk[ware] ?? 0) + 1;
     }
   }
-  if (a.knecht && !a.knecht.pause) {                                // Schmiedknecht im Hintergrund: alle 2 Minuten Erz holen
-    if (laufen) a.knecht.seit = now;                                // läuft gerade sichtbar (dorfleben.js)
-    let n = Math.floor((now - (a.knecht.seit ?? now)) / (2 * MIN));
-    a.knecht.seit = (a.knecht.seit ?? now) + n * 2 * MIN;
-    while (n-- > 0) {
-      const fels = erzFelsen(dorf).find(([x, y]) => erzDa(dorf, x, y, now));
-      if (!fels) break;
-      const e = bauAb(dorf, fels[0], fels[1], now);
-      if (e) inTruhe(dorf, e.item, e.menge);
-    }
-  }
-  if (lager && !laufen && !a.lagerist.pause) lagerHintergrund(dorf, now);   // Lagerist im Hintergrund: alles gleich ins Lager
+  schmiedeKreislauf(dorf, now, laufen);                             // Schmiedknecht und Schmied (auch für die Zeit, in der das Spiel zu war)
+  if (lager && !laufen && !a.lagerist.pause) { freigeben(dorf, 'lagerist'); lagerHintergrund(dorf, now); }   // Lagerist im Hintergrund: alles gleich ins Lager
   return Object.entries(werk).map(([item, menge]) => ({ item, menge }));
 }
 
@@ -654,15 +676,23 @@ export function lagerStopps(dorf, now = Date.now()) {
     else if (TIERE[o.art] && stallBereit(o, now, dorf) > 0) out.push({ art: 'stall', o });
   }
   if (truheAnzahl(dorf) > 0) { const sch = dorf.objekte.find((o) => o.art === 'scheune'); if (sch) out.push({ art: 'truhe', o: sch }); }
+  const schmiede = dorf.objekte.find((o) => o.art === 'schmiede');   // Schmiedekiste: nur fertiges Eisen und Erz über dem Vorrat
+  if (schmiede && kisteAbholbar(dorf).anzahl > 0) out.push({ art: 'kiste', o: schmiede });
   return out;
 }
 
-/** Ein Stopp des Lageristen: die Waren abholen. Gibt { id: n } zurück. */
-export function lagerAbholen(dorf, stopp, now = Date.now()) {
+/** Ein Stopp des Lageristen: die Waren abholen. Gibt { id: n } zurück. wer: wessen Reservierung eingelöst wird. */
+export function lagerAbholen(dorf, stopp, now = Date.now(), wer = null) {
   const waren = {};
   if (stopp.art === 'vorrat') { const v = dorf.vorrat?.[stopp.o.art] ?? {}; for (const [id, n] of Object.entries(v)) if (n > 0) waren[id] = n; dorf.vorrat[stopp.o.art] = {}; }
   if (stopp.art === 'stall') { const e = stallAbholen(stopp.o, now, dorf); if (e.menge) waren[e.item] = e.menge; }
   if (stopp.art === 'truhe') { const leer = {}; for (const e of truheLeeren(dorf, leer)) waren[e.item] = e.menge; }
+  if (stopp.art === 'kiste') {
+    const k = schmiedekiste(dorf);
+    const { eisen, erz } = kisteAbholbar(dorf, wer);
+    if (eisen) { k.eisen -= eisen; waren.eisen = eisen; }
+    if (erz) { k.erz -= erz; waren.erz = erz; }
+  }
   return waren;
 }
 
@@ -672,9 +702,9 @@ export function insLager(dorf, waren) {
   for (const [id, n] of Object.entries(waren)) if (n > 0) dorf.lager[id] = (dorf.lager[id] ?? 0) + n;
 }
 
-/** Ohne sichtbaren Lageristen: alles direkt ins Lager (die Farmtruhe bleibt für Bäcker und Schmied). */
+/** Ohne sichtbaren Lageristen: alles direkt ins Lager, auch die Farmtruhe (Bäcker und Müller holen ihre Zutaten auch aus dem Lager). */
 function lagerHintergrund(dorf, now) {
-  for (const s of lagerStopps(dorf, now)) if (s.art !== 'truhe') insLager(dorf, lagerAbholen(dorf, s, now));
+  for (const s of lagerStopps(dorf, now)) insLager(dorf, lagerAbholen(dorf, s, now));
 }
 
 /** Verbraucht die Zutaten eines Rezepts, zuerst aus der Farmtruhe, dann aus dem Beutel. false = nicht genug da. */
@@ -691,6 +721,119 @@ function herstellenMitTruhe(dorf, items, rezeptId) {
     if (n - ausTruhe - ausLager) items[id] -= n - ausTruhe - ausLager;
   }
   return true;
+}
+
+// ---------- Schmiedekiste und Reservierungen ----------
+// Arbeiter planen Wege im Voraus. Was einer eingeplant hat, ist für die anderen reserviert, damit nie zwei dasselbe Stück holen.
+// Die Reservierungen stehen nur im Speicher (nicht im Spielstand): Waren wandern erst beim Abholen, so geht beim Schließen nichts verloren.
+
+const RESERVIERT = new WeakMap();                                  // dorf -> { wer: { 'ort:item': n } }
+const reserv = (dorf) => { let r = RESERVIERT.get(dorf); if (!r) RESERVIERT.set(dorf, (r = {})); return r; };
+
+/** Wie viel von item an ort (lager, kiste) andere als wer eingeplant haben. */
+export function reserviert(dorf, ort, item, wer = null) {
+  let n = 0;
+  for (const [w, plan] of Object.entries(reserv(dorf))) if (w !== wer) n += plan[`${ort}:${item}`] ?? 0;
+  return n;
+}
+
+/** wer plant n Stück item von ort ein. */
+export function reservieren(dorf, wer, ort, item, n) {
+  if (n <= 0) return;
+  const plan = (reserv(dorf)[wer] ??= {});
+  plan[`${ort}:${item}`] = (plan[`${ort}:${item}`] ?? 0) + n;
+}
+
+/** Alle Pläne von wer aufheben (abgeholt, abgebrochen oder Spiel im Hintergrund). */
+export function freigeben(dorf, wer) {
+  delete reserv(dorf)[wer];
+}
+
+/** Die Schmiedekiste (legt sie bei alten Spielständen an). */
+export function schmiedekiste(dorf) {
+  dorf.schmiedekiste ??= { erz: 0, eisen: 0 };
+  return dorf.schmiedekiste;
+}
+
+const bestand = (dorf, ort) => (ort === 'kiste' ? schmiedekiste(dorf) : ort === 'lager' ? (dorf.lager ??= {}) : {});
+
+/** Wie viel von item an ort wer nehmen darf: Bestand ohne das, was andere eingeplant haben. */
+export function verfuegbar(dorf, ort, item, wer = null) {
+  return Math.max(0, (bestand(dorf, ort)[item] ?? 0) - reserviert(dorf, ort, item, wer));
+}
+
+/** Was der Lagerist aus der Schmiedekiste mitnehmen darf: alles Eisen, Erz nur über dem Vorrat (SCHMIEDEKISTE_ERZ_MAX). */
+export function kisteAbholbar(dorf, wer = null) {
+  const k = schmiedekiste(dorf);
+  const eisen = verfuegbar(dorf, 'kiste', 'eisen', wer);
+  const erz = Math.max(0, k.erz - reserviert(dorf, 'kiste', 'erz', wer) - SCHMIEDEKISTE_ERZ_MAX);   // Überschuss, den noch kein anderer eingeplant hat
+  return { eisen, erz, anzahl: eisen + erz };
+}
+
+/** Freier Platz für Erz in der Kiste (bis SCHMIEDEKISTE_ERZ_MAX); unterwegs: Erz, das schon zur Kiste getragen wird. */
+export function kistePlatz(dorf, unterwegs = 0) {
+  return Math.max(0, SCHMIEDEKISTE_ERZ_MAX - schmiedekiste(dorf).erz - unterwegs);
+}
+
+/** Der Schmied schmilzt einmal: Erz aus der Kiste (nur nicht eingeplantes), Eisen zurück in die Kiste. true = geklappt. */
+export function schmiedSchmilzt(dorf) {
+  const r = REZEPTE[ARBEITER.schmied.rezept];
+  const k = schmiedekiste(dorf);
+  if (!Object.entries(r.aus).every(([id, n]) => verfuegbar(dorf, 'kiste', id, 'schmied') >= n)) return false;
+  for (const [id, n] of Object.entries(r.aus)) k[id] -= n;
+  k[r.macht] = (k[r.macht] ?? 0) + 1;
+  return true;
+}
+
+/** Ein Arbeitsgang des Schmiedknechts im Hintergrund: erst Erz von einem Felsen, sonst 1 Erz aus dem Lager (wenn Platz ist). */
+export function knechtSchritt(dorf, t = Date.now()) {
+  const k = schmiedekiste(dorf);
+  const fels = erzFelsen(dorf).find(([x, y]) => erzDa(dorf, x, y, t));
+  if (fels) {
+    const e = bauAb(dorf, fels[0], fels[1], t);
+    if (e) { k[e.item] = (k[e.item] ?? 0) + e.menge; return { item: e.item, menge: e.menge, von: 'fels' }; }
+  }
+  const lager = dorf.objekte.some((o) => o.art === 'lagerhaus');
+  if (lager && kistePlatz(dorf) > 0 && verfuegbar(dorf, 'lager', 'erz', 'knecht') >= 1) {
+    dorf.lager.erz -= 1;
+    k.erz += 1;
+    return { item: 'erz', menge: 1, von: 'lager' };
+  }
+  return null;
+}
+
+/**
+ * Schmiedknecht und Schmied der Reihe nach, so wie die Zeit vergangen ist (auch während das Spiel zu war).
+ * laufen = du bist im Dorf: dann läuft der Knecht sichtbar (dorfleben.js) und hier arbeitet nur der Schmied.
+ */
+function schmiedeKreislauf(dorf, now, laufen) {
+  const a = dorf.arbeiter ?? {};
+  const k = schmiedekiste(dorf);
+  const schritte = [];
+  const zeitplan = (wer, takt, art) => {
+    const n = Math.floor((now - (a[wer].seit ?? now)) / takt);
+    for (let i = 1; i <= n; i++) schritte.push([(a[wer].seit ?? now) + i * takt, art]);
+    a[wer].seit = (a[wer].seit ?? now) + n * takt;
+  };
+  if (a.knecht && !a.knecht.pause) {
+    if (laufen) a.knecht.seit = now;
+    else {
+      freigeben(dorf, 'knecht');                                     // sichtbare Pläne zählen nicht mehr
+      const sack = a.knecht.sack ?? {};                              // was er gerade trug, kommt in die Kiste
+      for (const [id, n] of Object.entries(sack)) if (n > 0) k[id] = (k[id] ?? 0) + n;
+      a.knecht.sack = {};
+      zeitplan('knecht', 2 * MIN, 'knecht');
+    }
+  }
+  if (a.schmied) {
+    if (a.schmied.pause) a.schmied.seit = now;                      // Pause: arbeitet nicht, holt nichts nach
+    else zeitplan('schmied', ARBEITER.schmied.alle * MIN, 'schmied');
+  }
+  schritte.sort((p, q) => p[0] - q[0]);
+  for (const [t, art] of schritte) {
+    if (art === 'knecht') knechtSchritt(dorf, t);
+    else schmiedSchmilzt(dorf);
+  }
 }
 
 /** Gibt es das Gebäude, in dem dieser Arbeiter arbeitet? */
@@ -751,6 +894,11 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
       if (ab) {                                                  // Farmtruhe oder Amboss vor dem Gebäude
         rows[ab.y][ab.x] = b.anbau.feld;
         interact[k(ab.x, ab.y)] = { dorf: b.anbau.art, id: o.id, besuch };
+      }
+      const ki = kisteOrt(dorf, o);
+      if (ki) {                                                  // Schmiedekiste neben der Schmiede
+        rows[ki.y][ki.x] = b.kiste.feld;
+        interact[k(ki.x, ki.y)] = { dorf: b.kiste.art, id: o.id, besuch };
       }
       if (TIERE[o.art]) staelle.push(o);                          // Tiere kommen dazu, wenn alles steht (damit sie nicht auf Deko landen)
     } else {
