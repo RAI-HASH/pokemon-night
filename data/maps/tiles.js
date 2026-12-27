@@ -118,6 +118,9 @@ export const TILE_INFO = {
   'Ω': { name: 'portal', solid: true },                        // Portal zwischen Dörfern und Spielwelt (A)
   'κ': { name: 'marktkiste', solid: true },                    // Marktkiste: Ernte verkaufen, Saat kaufen
   'Ð': { name: 'dorfTuer', solid: true },                      // Tür eines Dorfgebäudes (A öffnet das Menü)
+  'Ŧ': { name: 'farmtruhe', solid: true },                      // Farmtruhe vor der Scheune: hier legt der Bauer die Ernte hinein
+  'Ȧ': { name: 'amboss', solid: true },                         // Amboss vor der Zwergenschmiede
+  'Ȿ': { name: 'schmiedeBau', solid: true },                    // Zwergenschmiede (wird als ein großes Bild darübergemalt)
   'ä': { name: 'acker', solid: true },                         // Acker (A: säen, ernten)
   'ö': { name: 'beetRot', solid: true },
   'ü': { name: 'beetGelb', solid: true },

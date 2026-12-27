@@ -6,7 +6,9 @@ import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF
 import {
   neuesDorf, dorfKarte, bauOrt, bauFehler, baue, reisseAb, flaeche, objektAuf, stufe, restMinuten, pflanze, ernte,
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
+  anbauNachruesten, truheAnzahl, truheLeeren,
 } from './dorf.js';
+import { DorfLeben } from './dorfleben.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
 
@@ -21,6 +23,7 @@ export class DorfSpiel {
     this.meldungen = [];        // [{ text, t }]
     this.takt = 0;
     this.besuchDorf = null;     // Dorf des Freundes, das gerade besucht wird: { dorf, profil }
+    this.leben = new DorfLeben(this);   // Bauer, Zwerg, Tiere, Rauch und Funken (dorfleben.js)
   }
 
   get dorf() { return this.g.flags.dorf; }
@@ -28,6 +31,7 @@ export class DorfSpiel {
   /** Dorf anlegen (falls noch keins da ist) und die Karte bauen. */
   vorbereiten() {
     this.g.flags.dorf ??= neuesDorf();
+    anbauNachruesten(this.g.flags.dorf);          // alte Spielstände: Farmtruhe und Amboss bekommen ihren Platz
     this.karteNeu();
   }
 
@@ -47,8 +51,13 @@ export class DorfSpiel {
     const w = this.g.world;
     if (w && MAPS[w.map.id]?.dorf) {
       const p = { ...w.p };
+      const alt = new Map(w.npcs.filter((n) => n.key).map((n) => [n.key, n]));
       w._loadMap(MAPS[w.map.id]);
       Object.assign(w.p, p);
+      for (const n of w.npcs) {                                       // Tiere und Leute bleiben, wo sie gerade waren
+        const a = alt.get(n.key);
+        if (a) for (const k of ['x', 'y', 'dir', 'fromX', 'fromY', 'moving', 'wp', 'drin', 'barren']) n[k] = a[k];
+      }
     }
     this._felderIndex();
   }
@@ -71,15 +80,16 @@ export class DorfSpiel {
     if (this.meldungen.length > 3) this.meldungen.shift();
   }
 
-  /** Läuft jede Sekunde: Arbeiter arbeiten, nachgewachsenes Erz erscheint. */
+  /** Läuft jedes Bild: Leben im Dorf; jede Sekunde: Arbeiter arbeiten, nachgewachsenes Erz erscheint. */
   update(dt) {
+    this.leben.update(dt);
     for (const m of this.meldungen) m.t += dt;
     this.meldungen = this.meldungen.filter((m) => m.t < 2.6);
     this.takt += dt;
     if (this.takt < 1) return;
     this.takt = 0;
-    const neu = arbeiterTick(this.dorf, this.g.items);
-    if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
+    const neu = arbeiterTick(this.dorf, this.g.items, Date.now(), { bauerSichtbar: this.leben.bauerSichtbar() });
+    if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}${e.truhe ? ' (Truhe)' : ''}`).join('  '));
     const w = this.g.world;
     if (w.map.dorf && w.map.rows.some((r) => r.includes('ë'))) {      // Erz nachgewachsen?
       const d = w.map.besuch ? this.besuchDorf?.dorf : this.dorf;
@@ -108,9 +118,28 @@ export class DorfSpiel {
         return;
       }
       case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
+      case 'farmtruhe': return this._truhe();
+      case 'amboss': {
+        g.ton?.('schlag');
+        return this._gebaeude(this.dorf.objekte.find((o) => o.id === entry.id));
+      }
       case 'gebaeude': return this._gebaeude(this.dorf.objekte.find((o) => o.id === entry.id));
       default:
     }
+  }
+
+  /** Farmtruhe vor der Scheune: alles, was der Bauer geerntet hat, in den Beutel. */
+  _truhe() {
+    const g = this.g;
+    if (!truheAnzahl(this.dorf)) {
+      g.dialog.open(this.dorf.arbeiter.bauer ? 'Die Farmtruhe ist leer. Der Bauer bringt bald neue Ernte.' : ['Die Farmtruhe ist leer.', 'Stell in der Scheune einen Bauern ein. Er erntet für dich und legt alles hier hinein.']);
+      return;
+    }
+    const raus = truheLeeren(this.dorf, g.items);
+    this.leben.truheOffen = 1.2;
+    g.ton?.('fund');
+    this.meldung(raus.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
+    g.save();
   }
 
   _menue(title, rows, onWahl, footer) {
@@ -263,7 +292,7 @@ export class DorfSpiel {
     const b = BAUPLAENE[o.art];
     if (TIERE[o.art]) {
       const e = stallAbholen(o);
-      if (e.menge) { g.items[e.item] = (g.items[e.item] ?? 0) + e.menge; g.ton?.('fund'); this.meldung(`+${e.menge} ${name(e.item)}`); }
+      if (e.menge) { g.items[e.item] = (g.items[e.item] ?? 0) + e.menge; g.ton?.('fund'); this.meldung(`+${e.menge} ${name(e.item)}${e.extra ? ' (1 fürs Streicheln)' : ''}`); }
       else g.dialog.open(`Noch nichts da. Alle ${TIERE[o.art].alle} Minuten gibt es ${name(TIERE[o.art].ware)}.`);
       return;
     }
@@ -280,6 +309,7 @@ export class DorfSpiel {
         rows.push({ label: s.name, right: `${s.preis} ${M}`, schwert: s, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Braucht: ${s.preis} ${MONEY_NAME} und ${kostenText(s.kosten)}` });
       }
     }
+    if (o.art === 'scheune' && truheAnzahl(this.dorf)) rows.push({ label: 'Farmtruhe ausräumen', truhe: true, right: `${truheAnzahl(this.dorf)}` });
     for (const [wer, a] of Object.entries(ARBEITER)) {
       if (a.ort !== o.art) continue;
       if (this.dorf.arbeiter[wer]) rows.push({ label: `${a.name} arbeitet`, info: a.text, hinweis: a.text });
@@ -310,6 +340,7 @@ export class DorfSpiel {
         g.save();
       }
       if (row.info) g.dialog.open(row.info);
+      if (row.truhe) this._truhe();
     }, `${g.money} ${MONEY_NAME}`);
   }
 

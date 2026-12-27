@@ -2,6 +2,8 @@
 //
 // Bauplan:  name, preis (Münzen), kosten (Gegenstände), b/h = Größe in Feldern, feld = Zeichen (1x1) oder
 //           haus = { dach, emblem } (4 breit, 3 hoch: Dach, Dachkante mit Zeichen, Wand mit Tür)
+//           eigenbau = eigenes großes Bild statt Dach und Wand (z. B. die Zwergenschmiede)
+//           anbau = { art, feld, felder } gehört zum Gebäude und steht davor; felder = mögliche Plätze [dx, dy], der erste ist der Wunschplatz
 // Saat:     wird = was man erntet, dauer = Minuten bis reif (wächst auch, wenn das Spiel zu ist)
 // Ware:     wert = Verkaufspreis in der Marktkiste
 
@@ -21,9 +23,9 @@ export const BAUPLAENE = {
   teich: { name: 'Teich', preis: 25, b: 1, h: 1, feld: '~', gruppe: 'Deko' },
   huehnerstall: { name: 'Hühnerstall', preis: 300, b: 4, h: 3, haus: { dach: 'Red', emblem: 'ei' }, gruppe: 'Gebäude', text: 'Hühner legen Eier.' },
   kuhstall: { name: 'Kuhstall', preis: 600, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'milch' }, gruppe: 'Gebäude', text: 'Kühe geben Milch.' },
-  scheune: { name: 'Scheune', preis: 400, b: 4, h: 3, haus: { dach: 'Red', emblem: 'weizen' }, gruppe: 'Gebäude', text: 'Hier stellst du einen Bauern ein.' },
+  scheune: { name: 'Scheune', preis: 400, b: 4, h: 3, haus: { dach: 'Red', emblem: 'weizen' }, anbau: { art: 'farmtruhe', feld: 'Ŧ', felder: [[3, 3], [1, 3], [0, 3]] }, gruppe: 'Gebäude', text: 'Hier stellst du einen Bauern ein. Er legt die Ernte in die Farmtruhe vor der Tür.' },
   baeckerei: { name: 'Bäckerei', preis: 500, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'brot' }, gruppe: 'Gebäude', text: 'Backe Brot und Kuchen.' },
-  schmiede: { name: 'Schmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, gruppe: 'Gebäude', text: 'Schmilz Erz und verbessere dein Schwert.' },
+  schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
 };
 
 /** Gebäude, von denen es nur eines geben kann. */
@@ -76,9 +78,9 @@ export const SCHWERTER = [
 
 /** Leute, die man einstellen kann (einmal bezahlen, dann arbeiten sie von selbst, auch wenn du weg bist). */
 export const ARBEITER = {
-  bauer: { name: 'Bauer', ort: 'scheune', preis: 300, look: 'bauer', alle: 1, text: 'Ich ernte die reifen Felder und säe neu, solange Saat im Beutel ist.' },
-  baecker: { name: 'Bäcker', ort: 'baeckerei', preis: 400, look: 'baecker', alle: 3, text: 'Alle 3 Minuten backe ich aus 3 Weizen ein Brot.' },
-  schmied: { name: 'Schmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, text: 'Alle 3 Minuten schmelze ich 3 Erz zu Eisen.' },
+  bauer: { name: 'Bauer', ort: 'scheune', preis: 300, look: 'bauer', alle: 1, text: 'Ich ernte die reifen Felder, lege alles in die Farmtruhe und säe neu, solange Saat im Beutel ist.' },
+  baecker: { name: 'Bäcker', ort: 'baeckerei', preis: 400, look: 'baecker', alle: 3, text: 'Alle 3 Minuten backe ich aus 3 Weizen ein Brot. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
+  schmied: { name: 'Zwergenschmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, text: 'Alle 3 Minuten schmelze ich 3 Erz zu Eisen.' },
 };
 
 /** Steinbruch: jeder Erzfelsen wächst nach so vielen Minuten nach. */
@@ -91,3 +93,19 @@ export const DORF_START = { muenzen: 200, items: { saat_weizen: 6, saat_karotte:
 export const HAARFARBEN = ['#3a2a1a', '#7a4a22', '#e0a030', '#1a1a22', '#c84a2a', '#e8e0d0', '#d070a0'];
 export const KLEIDFARBEN = ['#d94a4a', '#4a7ad8', '#3fae4a', '#a45ac8', '#f0a030', '#2fb5a8', '#f4f0e8', '#e070a8'];
 export const DACHFARBEN = { Green: 'Grün', Blue: 'Blau', Yellow: 'Gelb', Purple: 'Lila', Red: 'Rot' };
+
+/** So viel trägt der Bauer im Korb, bevor er zur Farmtruhe geht. */
+export const KORB_VOLL = 6;
+
+/** Was die Leute im Dorf sagen, wenn man sie anspricht (zufällig eins davon, danach was sie tun). */
+export const SPRUECHE = {
+  bauer: ['Schönes Wetter für die Ernte!', 'Die Karotten sind dieses Jahr riesig.', 'Ich bring alles in die Farmtruhe, versprochen!', 'Ein Bauer ohne Saat ist wie ein Huhn ohne Ei.'],
+  baecker: ['Riechst du das? Frisches Brot!', 'Mehl überall ... sogar in den Ohren.', 'Mit Eiern, Milch und Erdbeeren backe ich dir Kuchen!'],
+  schmied: ['Bei meinem Bart! Gutes Erz hast du da.', 'Klong! Klong! Hörst du das? Musik für Zwergenohren.', 'In meinem Berg hatten wir Essen so heiß wie Lava.', 'Ein Zwerg ohne Amboss ist nur ein kleiner Mann mit Bart.', 'Bring mir Eisen, und ich schmiede dir ein Schwert für Helden.'],
+};
+
+/** Tiere: was sie beim Antippen sagen. Einmal am Tag streicheln: beim nächsten Abholen gibt es ein Stück extra. */
+export const TIER_LAUTE = {
+  huhn: ['Gack!', 'Gack gack!', 'Piep!', 'Bok bok!'],
+  kuh: ['Muuuh!', 'Muh!', 'Muuuuuh!'],
+};

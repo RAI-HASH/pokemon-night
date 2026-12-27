@@ -91,7 +91,7 @@ export class World {
 
   /** Figuren, die gerade da sind (Wächter gehen weg, wenn ihre Bedingung "until" erfüllt ist). */
   visibleNpcs() {
-    return this.npcs.filter((n) => (!n.until || !this.check(n.until)) && (!n.from || this.check(n.from)));
+    return this.npcs.filter((n) => !n.drin && (!n.until || !this.check(n.until)) && (!n.from || this.check(n.from)));   // drin: gerade im Haus (Zwerg in der Schmiede)
   }
 
   /** Wechselt auf eine andere Karte und setzt die Figur dorthin. */
@@ -123,16 +123,18 @@ export class World {
     return t.solid;
   }
 
-  /** Figuren mit "wander: Radius" laufen langsam um ihren Platz herum. */
+  /** Figuren mit "wander: Radius" laufen langsam um ihren Platz herum. Figuren mit "pfad" gehen Feld für Feld einen Weg ab (Heimatdorf). */
   _updateNpcs(dt) {
     const p = this.p;
     for (const n of this.npcs) {
-      if (!n.wander) continue;
       if (n.moving) {
-        n.wp += dt * 2.4;
+        n.wp += dt * (n.tempo ?? 2.4);
         if (n.wp >= 1) { n.moving = false; n.wp = 0; n.fromX = n.x; n.fromY = n.y; }
         continue;
       }
+      if (n.halt > 0) { n.halt -= dt; continue; }                       // angesprochen: kurz stehen bleiben
+      if (n.pfad?.length) { this._pfadSchritt(n, dt); continue; }
+      if (!n.wander) continue;
       n.cool -= dt;
       if (n.cool > 0) continue;
       n.cool = 1.4 + Math.random() * 3.6;
@@ -147,6 +149,21 @@ export class World {
       n.x = nx; n.y = ny;
       n.moving = true; n.wp = 0;
     }
+  }
+
+  /** Ein Schritt auf dem Weg. Steht jemand im Weg, wartet die Figur (n.wartet zählt mit, damit sie sich einen neuen Weg suchen kann). */
+  _pfadSchritt(n, dt) {
+    const [nx, ny] = n.pfad[0];
+    const p = this.p;
+    n.dir = nx > n.x ? 'right' : nx < n.x ? 'left' : ny > n.y ? 'down' : 'up';
+    const spieler = this.abenteuer ? Math.abs(p.fx - nx) < 0.95 && Math.abs(p.fy - ny) < 0.95 : (p.x === nx && p.y === ny) || (p.moving && p.fromX === nx && p.fromY === ny);
+    const andere = this.npcs.some((o) => o !== n && !o.drin && ((o.x === nx && o.y === ny) || (o.moving && o.fromX === nx && o.fromY === ny)));
+    if (spieler || andere || Math.abs(nx - n.x) + Math.abs(ny - n.y) !== 1) { n.wartet = (n.wartet ?? 0) + dt; return; }
+    n.wartet = 0;
+    n.pfad.shift();
+    n.fromX = n.x; n.fromY = n.y;
+    n.x = nx; n.y = ny;
+    n.moving = true; n.wp = 0;
   }
 
   /** Darf diese Figur auf das Feld? Nicht in Engstellen, nicht auf Türen und Schildern, nicht zu weit von zu Hause, nicht in andere hinein. */
@@ -184,6 +201,12 @@ export class World {
         return;
       }
       const npc = this.npcAt(p.x + dx, p.y + dy);
+      if (npc?.aktion) {                     // Heimatdorf: Tiere machen Muh oder Gack, Leute erzählen was (src/dorf/dorfleben.js)
+        if (!npc.arbeit) npc.dir = OPPOSITE[p.dir];
+        npc.cool = 3;
+        this.onInteract({ npcAktion: npc });
+        return;
+      }
       if (npc?.text || npc?.trainer || npc?.quest || npc?.questIds || npc?.chronik) {
         npc.dir = OPPOSITE[p.dir];            // die Figur dreht sich zu dir
         npc.cool = 4;                          // und bleibt kurz stehen
@@ -382,6 +405,7 @@ export class World {
       const nx = n.moving ? n.fromX + (n.x - n.fromX) * n.wp : n.x;
       const ny = n.moving ? n.fromY + (n.y - n.fromY) * n.wp : n.y;
       const bx = Math.round(nx * T - camX), by = Math.round(ny * T - camY);
+      if (n.bild) return { y: ny, draw: () => n.bild(ctx, bx, by, T, n, this.time) };   // eigenes Bild (Zwerg, Bauer mit Korb, Tiere mit Bewegung)
       if (n.tier) return { y: ny, draw: () => zeichneTier(ctx, bx, by, T, n.tier, n.dir, Math.floor(this.time * 6), !!n.moving) };   // Tiere im Heimatdorf
       return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
     });

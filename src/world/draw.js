@@ -1187,6 +1187,38 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
+    case 'farmtruhe': {                                              // Farmtruhe vor der Scheune: der Bauer legt hier die Ernte hinein
+      ground();
+      r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');
+      const voll = (fx.truhe?.(tx, ty) ?? 0) > 0;
+      if (voll) { r(3, 1, 4, 4, '#f6d870'); r(4, 0, 2, 1, '#fff2b0'); r(8, 2, 3, 3, '#f08a30'); r(11, 1, 2, 3, '#3fae4a'); }   // Ernte schaut raus
+      r(0, 4, 16, 11, OUT);
+      r(1, 5, 14, 9, '#9a6232'); r(1, 5, 14, 1, '#c08a48');          // Holz
+      r(1, 8, 14, 1, '#6e4220');                                     // Deckelkante
+      r(1, 6, 14, 1, '#3f8a3a'); r(1, 12, 14, 1, '#3f8a3a');         // grüne Bänder
+      r(3, 5, 1, 9, '#3f8a3a'); r(12, 5, 1, 9, '#3f8a3a');
+      r(6, 9, 4, 3, OUT); r(7, 10, 2, 1, '#e8c040');                 // Schloss
+      r(5, 12, 1, 2, '#f6d870'); r(10, 12, 1, 2, '#f6d870');         // Weizen-Zeichen
+      break;
+    }
+
+    case 'amboss': {                                                 // Amboss auf einem Holzklotz vor der Zwergenschmiede
+      ground();
+      r(2, 13, 13, 3, 'rgba(0,0,0,0.25)');
+      r(4, 9, 9, 6, OUT); r(5, 10, 7, 5, '#8a5a2e'); r(5, 10, 7, 1, '#b07a44');   // Klotz
+      r(7, 11, 3, 1, '#6e4220');
+      r(1, 3, 14, 4, OUT); r(2, 4, 12, 2, '#4a4e5e'); r(2, 4, 12, 1, '#8a90a4');   // Amboss oben
+      r(0, 4, 2, 2, OUT); r(1, 4, 1, 1, '#6a7082');                  // Horn
+      r(5, 7, 6, 3, OUT); r(6, 7, 4, 2, '#3a3e4a');                  // Fuß
+      r(13, 2, 2, 1, '#8a90a4');
+      break;
+    }
+
+    case 'schmiedeBau':                                              // Zwergenschmiede: das große Bild malt dorfleben.js darüber
+      r(0, 0, 16, 16, '#5e5a68');
+      r(0, 15, 16, 1, '#4a4654');
+      break;
+
     case 'marktkiste': {                                             // Marktkiste: hier verkaufst du deine Ernte
       ground();
       r(1, 13, 14, 3, 'rgba(0,0,0,0.25)');

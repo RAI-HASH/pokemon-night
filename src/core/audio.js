@@ -34,3 +34,41 @@ export function beep(freq = 880, duration = 0.18, delay = 0, volume = 0.12) {
 export function jingle() {
   [[659, 0], [784, 0.14], [988, 0.28], [1319, 0.42]].forEach(([f, d]) => beep(f, 0.16, d, 0.1));
 }
+
+/** Gleitender Ton (von einer Höhe zur anderen), z. B. für Tierlaute. typ: 'sawtooth', 'square', 'triangle', 'sine'. */
+export function klang(von, bis, dauer, { typ = 'sawtooth', volume = 0.08, delay = 0, tief = 0 } = {}) {
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + delay;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = typ;
+  osc.frequency.setValueAtTime(von, t0);
+  osc.frequency.exponentialRampToValueAtTime(bis, t0 + dauer);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + Math.min(0.08, dauer / 4));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+  let kette = osc;
+  if (tief) {                                          // Tiefpass: macht den Ton weicher (Kuh)
+    const f = a.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = tief;
+    kette = osc.connect(f);
+  }
+  kette.connect(gain).connect(a.destination);
+  osc.start(t0);
+  osc.stop(t0 + dauer + 0.05);
+}
+
+/** Muuuh! (tief, weich, fällt am Ende ab) */
+export function muh() {
+  klang(150, 128, 0.35, { volume: 0.13, tief: 900 });
+  klang(128, 92, 0.55, { volume: 0.13, tief: 900, delay: 0.3 });
+}
+
+/** Gack gack! (kurze hohe Gluckser) */
+export function gack() {
+  klang(900, 1400, 0.07, { typ: 'square', volume: 0.05 });
+  klang(950, 1500, 0.07, { typ: 'square', volume: 0.05, delay: 0.11 });
+  klang(1300, 800, 0.14, { typ: 'square', volume: 0.04, delay: 0.22 });
+}

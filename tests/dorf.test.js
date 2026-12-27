@@ -9,6 +9,7 @@ import { BAUPLAENE, SAATEN, DORF_ITEMS } from '../data/dorf/bauplaene.js';
 import {
   neuesDorf, dorfKarte, bauFehler, baue, reisseAb, bauOrt, stufe, pflanze, ernte, stallBereit, stallAbholen,
   bauErzAb, erzDa, arbeiterTick, stelleHer, schwertBonus, DORF_GRUND, DORF_PORTAL, DORF_ANKUNFT,
+  objektAuf, anbauNachruesten, inTruhe, truheAnzahl, truheLeeren, streicheln, wegSuchen, rundum,
 } from '../src/dorf/dorf.js';
 
 const MIN = 60000;
@@ -82,7 +83,7 @@ test('Ställe sammeln Ware bis zu einem Höchstwert; Erz wächst nach', () => {
   assert.equal(stallBereit(s, 4 * MIN), 0);
   assert.equal(stallBereit(s, 11 * MIN), 2);
   assert.equal(stallBereit(s, 999 * MIN), 4);
-  assert.deepEqual(stallAbholen(s, 11 * MIN), { item: 'ei', menge: 2 });
+  assert.deepEqual(stallAbholen(s, 11 * MIN), { item: 'ei', menge: 2, extra: 0 });
   assert.equal(stallBereit(s, 11 * MIN), 0);
   const [x, y] = [23, 18];
   assert.equal(DORF_GRUND[y][x], 'ê');
@@ -92,21 +93,22 @@ test('Ställe sammeln Ware bis zu einem Höchstwert; Erz wächst nach', () => {
   assert.ok(erzDa(d, x, y, 10 * MIN));
 });
 
-test('Arbeiter: Bauer erntet und sät neu (auch rückwirkend), Bäcker backt, Schmied schmilzt', () => {
+test('Arbeiter: Bauer erntet in die Farmtruhe und sät neu (auch rückwirkend), Bäcker backt mit Weizen aus der Truhe, Schmied schmilzt', () => {
   const d = neuesDorf(0);
   const items = { saat_weizen: 12, erz: 7 };
   d.arbeiter.bauer = { seit: 0 };
   arbeiterTick(d, items, 0);                                          // leere Äcker werden besät
   assert.equal(items.saat_weizen, 8);
   arbeiterTick(d, items, 9 * MIN);                                    // zwei Runden à 4 Minuten vorbei
-  assert.equal(items.weizen, 4 * 2 * SAATEN.saat_weizen.menge);
+  assert.equal(items.weizen, undefined);                             // nicht im Beutel ...
+  assert.equal(d.truhe.weizen, 4 * 2 * SAATEN.saat_weizen.menge);    // ... sondern in der Farmtruhe
   d.objekte.push({ id: 'b', art: 'baeckerei', x: 12, y: 10 }, { id: 's', art: 'schmiede', x: 16, y: 10 });
   d.arbeiter.baecker = { seit: 9 * MIN };
   d.arbeiter.schmied = { seit: 9 * MIN };
-  const vorher = items.weizen;
-  arbeiterTick(d, items, 15 * MIN);
+  const vorher = d.truhe.weizen;
+  arbeiterTick(d, items, 15 * MIN, { bauerSichtbar: true });         // man schaut zu: der Bauer läuft selbst, hier erntet er nicht
   assert.equal(items.brot, 2);
-  assert.ok(items.weizen < vorher + 99);
+  assert.equal(d.truhe.weizen, vorher - 2 * 3);                      // der Bäcker nahm 6 Weizen aus der Truhe
   assert.equal(items.eisen, 2);
   assert.equal(items.erz, 1);
   assert.equal(stelleHer({ weizen: 1 }, 'brot'), false);
@@ -124,4 +126,70 @@ test('Dorf-Gegenstände stehen im Beutel; Startdorf hat ein Portal', () => {
   const [x, y] = Object.entries(m.interact).find(([, e]) => e.portal)[0].split(',').map(Number);
   assert.equal(m.rows[y][x], 'Ω');
   assert.equal(TILE_INFO[m.rows[18][20]].solid, false, 'Ankunft vor dem Portal in Startdorf');
+});
+
+test('Anbau: Farmtruhe steht rechts vor der Scheunentür, der Amboss vor der Schmiede; nichts darf darauf gebaut werden', () => {
+  const d = neuesDorf(0);
+  const sch = baue(d, 'scheune', 12, 10);
+  assert.deepEqual(sch.anbau, { x: 15, y: 13 });                     // Tür bei x 14: Truhe rechts davor
+  const k = dorfKarte(d, profil);
+  assert.equal(k.rows[13][15], 'Ŧ');
+  assert.equal(k.interact['15,13'].dorf, 'farmtruhe');
+  assert.equal(TILE_INFO['Ŧ'].solid, true);
+  assert.match(bauFehler(d, 'blumen', 15, 13), /schon/);
+  assert.equal(objektAuf(d, 15, 13), sch);                            // Abreißen nimmt die Truhe mit
+  const sm = baue(d, 'schmiede', 3, 9);
+  const k2 = dorfKarte(d, profil);
+  assert.equal(k2.rows[12][3], 'Ȧ');
+  assert.equal(k2.rows[9][3], 'Ȿ');                                   // eigenes großes Bild statt Dach
+  assert.equal(k2.interact[`${sm.x + 2},${sm.y + 2}`].dorf, 'gebaeude');
+  assert.match(bauFehler(d, 'kuhstall', 20, 10) ?? '', /platz|weg|schon/i);   // Amboss-Wunschplatz läge auf dem Hauptweg x 21
+});
+
+test('Alte Spielstände: Gebäude ohne Anbau bekommen einen freien Platz', () => {
+  const d = neuesDorf(0);
+  d.objekte.push({ id: 'alt', art: 'scheune', x: 12, y: 10 }, { id: 'f', art: 'feld', x: 15, y: 13 });
+  assert.equal(anbauNachruesten(d), true);
+  assert.deepEqual(d.objekte[4].anbau, { x: 13, y: 13 });            // rechts belegt: links vor der Tür
+});
+
+test('Farmtruhe leeren, Tiere einmal am Tag streicheln gibt beim Abholen ein Stück extra', () => {
+  const d = neuesDorf(0);
+  inTruhe(d, 'weizen', 4);
+  inTruhe(d, 'karotte', 2);
+  assert.equal(truheAnzahl(d), 6);
+  const items = {};
+  assert.deepEqual(truheLeeren(d, items), [{ item: 'weizen', menge: 4 }, { item: 'karotte', menge: 2 }]);
+  assert.equal(items.weizen, 4);
+  assert.equal(truheAnzahl(d), 0);
+  const s = baue(d, 'huehnerstall', 12, 10, 0);
+  assert.equal(streicheln(s, '2026-12-27'), true);
+  assert.equal(streicheln(s, '2026-12-27'), false);                   // heute schon
+  assert.equal(stallAbholen(s, 1 * MIN).menge, 0);                     // nichts da: Extra bleibt aufgehoben
+  assert.deepEqual(stallAbholen(s, 6 * MIN), { item: 'ei', menge: 2, extra: 1 });
+  assert.equal(streicheln(s, '2026-12-28'), true);
+});
+
+test('Wegsuche: kürzester Weg um Hindernisse, null wenn es keinen gibt', () => {
+  const wand = new Set(['1,0', '1,1']);
+  const frei = (x, y) => x >= 0 && y >= 0 && x < 3 && y < 3 && !wand.has(`${x},${y}`);
+  assert.deepEqual(wegSuchen(frei, { x: 0, y: 0 }, [[2, 0]]), [[0, 1], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0]]);
+  assert.deepEqual(wegSuchen(frei, { x: 0, y: 0 }, [[0, 0]]), []);
+  assert.equal(wegSuchen(frei, { x: 0, y: 0 }, [[1, 1]]), null);
+  assert.equal(rundum(5, 5).length, 4);
+});
+
+test('Dorfkarte: Tiere und Arbeiter haben Schlüssel, damit sie nach dem Umbauen an ihrem Platz bleiben', () => {
+  const d = neuesDorf(0);
+  baue(d, 'huehnerstall', 12, 10);
+  assert.equal(bauFehler(d, 'scheune', 12, 14), null);
+  baue(d, 'scheune', 12, 14);
+  d.arbeiter.bauer = { seit: 0 };
+  const k = dorfKarte(d, profil);
+  const keys = k.npcs.map((n) => n.key);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(k.npcs.filter((n) => n.tier === 'huhn').every((n) => n.aktion === 'tier' && n.wander));
+  const bauer = k.npcs.find((n) => n.rolle === 'bauer');
+  assert.equal(bauer.wander, 0);                                      // läuft selbst zu den Feldern
+  assert.equal(dorfKarte(d, profil, { besuch: true }).npcs.find((n) => n.rolle === 'bauer').wander, 2);   // im Dorf des Freundes spaziert er nur
 });

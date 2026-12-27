@@ -41,7 +41,7 @@ import { OrtsBanner } from '../ui/ortsbanner.js';
 import { Auswahl } from '../ui/auswahl.js';
 import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
 import { DorfSpiel } from '../dorf/dorf-spiel.js';
-import { dorfKarte, neuesDorf, schwertBonus, DORF_TUER } from '../dorf/dorf.js';
+import { dorfKarte, neuesDorf, schwertBonus, truheAnzahl, DORF_TUER } from '../dorf/dorf.js';
 import { Online } from '../online/online.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
@@ -184,6 +184,7 @@ export class Game {
     });
 
     this._bindLifecycle();
+    this.canvas.addEventListener('pointerdown', (e) => this._tippen(e));   // Heimatdorf: Tiere und Leute antippen
     new ResizeObserver(() => this._resize()).observe(this.screenEl);
     this._resize();
     requestPersistentStorage();
@@ -217,7 +218,8 @@ export class Game {
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
-    w.zusatz = (ctx, camX, camY, T) => this.online.figuren(ctx, camX, camY, T);   // der Mitspieler, wenn er am selben Ort ist
+    w.fx.truhe = () => (w.map.dorf ? truheAnzahl(w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf) : 0);   // Farmtruhe: schaut Ernte raus?
+    w.zusatz = (ctx, camX, camY, T) => [...this.dorf.leben.figuren(ctx, camX, camY, T), ...this.online.figuren(ctx, camX, camY, T)];   // Dorfleben und der Mitspieler
     const setMap2 = w.setMap;
     w.setMap = (map, pos) => {
       const from = w.map?.id;
@@ -286,6 +288,7 @@ export class Game {
       this.dialog.open(entry);
       return;
     }
+    if (entry.npcAktion) { this.dorf.leben.aktion(entry.npcAktion); return; }   // Heimatdorf: Tier oder Arbeiter angesprochen
     if (entry.dorf || entry.portal) { this.dorf.interact(entry); return; }   // Heimatdorf und Portale
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
@@ -909,6 +912,16 @@ export class Game {
   }
 
   // ---------------- Technik ----------------
+
+  /** Antippen auf dem Spielbild: im Heimatdorf reagieren Tiere (Muh, Gack) und Leute. Nur, wenn gerade kein Menü offen ist. */
+  _tippen(e) {
+    if (this.battle || this.fade || this.dialog.active || this.auswahl.active || this.pause.active || this.profilOffen || this.shop.active || this.dorf.platz) return;
+    if (!this.world?.map?.dorf) return;
+    const r = this.canvas.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (this.canvas.width / r.width);
+    const py = (e.clientY - r.top) * (this.canvas.height / r.height);
+    if (this.dorf.leben.antippen(px, py)) e.preventDefault();
+  }
 
   _bindLifecycle() {
     // App in den Hintergrund / Tab gewechselt / Handy gesperrt -> sofort speichern
