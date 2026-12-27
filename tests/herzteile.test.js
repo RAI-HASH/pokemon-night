@@ -71,6 +71,26 @@ test('Herzteil aufheben: zählt mit, bleibt weg, das vierte gibt ein neues Herz'
   assert.equal(flags.herzen.hp, flags.herzen.max, 'und alle Herzen voll');
 });
 
+test('Herzteil und Herz füllen je ein ganzes Herz auf, aber nie über das volle Leben hinaus', () => {
+  const flags = { set: {}, taken: {} };
+  const a = new Abenteuer({ flags, zufall: () => 0.99 });
+  const h = HERZTEILE[0];
+  const w = welt(h.map, flags);
+  w.abenteuer = a;
+  w.teleport({ x: h.x, y: h.y, dir: 'down' });
+  a.neueKarte(w);
+  a.gegner = [];
+  flags.herzen.hp = 2;
+  a.update(0.02, w);                                                  // Herzteil aufgehoben
+  assert.equal(flags.herzen.hp, 4, 'Herzteil gibt ein ganzes Herz');
+  for (const [vorher, nachher] of [[2, 4], [5, START_HERZEN], [START_HERZEN, START_HERZEN]]) {
+    flags.herzen.hp = vorher;
+    a.funde.push({ x: h.x, y: h.y, art: 'herz', t: 0 });
+    a.update(0.02, w);
+    assert.equal(flags.herzen.hp, nachher, `Herz bei ${vorher} halben Herzen`);
+  }
+});
+
 test('Herzteile verschwinden nicht nach einer Weile (anders als Herzen und Münzen von Gegnern)', () => {
   const h = HERZTEILE[0];
   const flags = { set: {}, taken: {} };

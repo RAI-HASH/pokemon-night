@@ -433,6 +433,8 @@ export class Abenteuer {
       this.flags.herzteile -= HERZTEILE_PRO_HERZ;
       this.herzen.max += 2;
       this.herzen.hp = this.herzen.max;
+    } else {
+      this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);   // jedes Herzteil füllt auch ein ganzes Herz auf (höchstens bis voll)
     }
     this.onHerzteil?.(ganz, this.flags.herzteile);
   }
