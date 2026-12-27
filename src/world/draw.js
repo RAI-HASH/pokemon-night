@@ -3,6 +3,8 @@
 // Jedes Feld wird auf einem 16x16-Raster gedacht; "u" rechnet das auf die echte Feldgröße um.
 // Der Stil: dunkle Umrisse, drei Farbtöne pro Fläche (hell, mittel, dunkel), Licht kommt von oben links.
 
+import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
+
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
 const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
 // Grundfarbe der Böden (für runde Ecken an Wegen und Ufern)
@@ -31,7 +33,9 @@ const ROOFS = {
 /** So viele Kunstpixel ragt eine Baumkrone über ihr Feld nach oben (nur wenn die Welt die Kronen extra malt). */
 export const KRONE_UEBERHANG = 5;
 /** Felder mit Krone, die die Welt zwischen die Figuren sortiert. */
-export const MIT_KRONE = new Set(['tree', 'pine']);
+export const MIT_KRONE = new Set(['tree', 'pine', 'obstApfel', 'obstKirsche']);
+// Wandfarben im Heimatdorf (Umfärben): [Wand, Schatten-Sockel, helle Kante]
+const WAENDE = { creme: ['#f2e8cc', '#b8aa88', '#d4c8a4'], rosa: ['#f8d8e0', '#c8a0a8', '#e8bcc8'], mint: ['#d4f0dc', '#98b8a0', '#b8dcc4'], himmel: ['#d8e8f8', '#a0b0c8', '#bcd0e8'], holz: ['#c89058', '#8a5a2e', '#a87040'], stein: ['#c4c4d0', '#8a8a98', '#a8a8b6'] };
 
 export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
   const u = T / 16;
@@ -208,6 +212,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const TREE_COL = {
     leaf: { O: '#173d1d', h: '#7fd46a', m: '#4caa48', d: '#2f8038', D: '#1f5a2a', canopy: '#1b4a24' },
     pine: { O: '#132f22', h: '#6cc48a', m: '#36905a', d: '#25704a', D: '#1a5238', canopy: '#16402c' },
+    kirsch: { O: '#4a1a32', h: '#ffd8ec', m: '#f4a8cc', d: '#d878a8', D: '#a85080', canopy: '#7a3058' },
   };
   const LEAF = [
     '.....OOOOOO.....',
@@ -245,8 +250,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     const g = groundName();
     if (g === 'grass') grass(); else drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);
   };
-  const treeTile = (pine) => {
-    const C = TREE_COL[pine ? 'pine' : 'leaf'];
+  const treeTile = (pine, obst = null) => {
+    const C = obst === 'kirsch' ? TREE_COL.kirsch : TREE_COL[pine ? 'pine' : 'leaf'];
     const g = groundName();
     const dy = fx.nurKrone ? -KRONE_UEBERHANG : 0;                  // Krone ragt nach oben ins Feld dahinter (wie bei den DS-Spielen)
     if (!fx.nurKrone) {
@@ -279,12 +284,24 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         r(x, y + dy, 1, 1, C[c]);
       }
     }
+    if (obst === 'apfel') for (const [ax, ay] of [[4, 4], [10, 3], [7, 7], [12, 8], [3, 9], [9, 10]]) { r(ax, ay + dy, 2, 2, '#e0394a'); r(ax, ay + dy, 1, 1, '#ff9a9a'); }
+    if (obst === 'kirsch') {                                         // Blüten wehen herab
+      for (let i = 0; i < 3; i++) {
+        const p = (time * 0.4 + i / 3 + tx * 0.13) % 1;
+        r(3 + ((i * 5 + tx) % 10) + Math.round(Math.sin(p * 6) * 1.5), 6 + p * 9 + dy, 1, 1, '#ffd8ec');
+      }
+    }
     if (fx.snowy || g === 'snow') {                                  // Schneehäubchen
       r(pine ? 6 : 5, (pine ? 1 : 1) + dy, pine ? 3 : 6, 1, '#f4f8ff');
       r(pine ? 5 : 3, (pine ? 5 : 2) + dy, pine ? 5 : 4, 1, '#e4ecfa');
       if (pine) r(4, 9 + dy, 7, 1, '#e4ecfa');
     }
   };
+
+  if (DEKO_BILDER.has(name)) {                                     // Dorf-Deko: eigene Bilder in src/dorf/dekobild.js
+    zeichneDeko(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, ground, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
 
   switch (name) {
     // ---------- draußen ----------
@@ -317,6 +334,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       treeTile(false);
       break;
 
+    case 'obstApfel': case 'obstKirsche':                            // Dorf: Apfelbaum und Kirschblütenbaum
+      treeTile(false, name === 'obstApfel' ? 'apfel' : 'kirsch');
+      break;
+
     case 'water': {
       r(0, 0, 16, 16, '#3a7bd5');
       r(0, 8, 16, 8, '#2f68bd');                                     // tieferes Wasser unten
@@ -326,7 +347,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(2 + wave * 4, 11, 5, 1, '#5a97e0');
       r(10 - wave * 3, 13, 4, 1, '#7fb4ee');
       if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, '#ffffff');   // Glitzern
-      edges((n) => !!n && n !== 'water', 2, '#e4f6ff', '#8ec8f5');      // Uferschaum
+      edges((n) => !!n && n !== 'water' && n !== 'seerose' && n !== 'bruecke', 2, '#e4f6ff', '#8ec8f5');      // Uferschaum
       rundeEcken((n) => !!n && BODEN_FARBE[n] !== undefined, '#e4f6ff');   // runde Buchten statt eckiger Ufer
       break;
     }
@@ -582,18 +603,22 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'eavePurpleBadge': roof('Purple', true, 'leaf'); break;
     case 'eaveYellow': roof('Yellow', true); break;
 
-    case 'wall':
-      r(0, 0, 16, 16, '#f2e8cc');
+    case 'wall': {
+      const [wf, sockel, kante] = WAENDE[fx.stil?.(tx, ty)] ?? WAENDE.creme;
+      r(0, 0, 16, 16, wf);
+      if (fx.stil?.(tx, ty) === 'holz') for (let y = 4; y < 13; y += 3) r(0, y, 16, 1, sockel);   // Holzbretter
+      if (fx.stil?.(tx, ty) === 'stein') for (let y = 3; y < 13; y += 3) { r(0, y, 16, 1, sockel); r(((y / 3) % 2) * 5 + 2, y - 2, 1, 2, sockel); r(((y / 3) % 2) * 5 + 10, y - 2, 1, 2, sockel); }
       r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');                            // Schatten unter dem Dach
-      r(0, 13, 16, 3, '#b8aa88');                                    // Steinsockel
-      r(0, 13, 16, 1, '#d4c8a4');
+      r(0, 13, 16, 3, sockel);                                       // Sockel
+      r(0, 13, 16, 1, kante);
       r(3, 4, 10, 8, OUT);                                           // Fenster
       r(4, 5, 8, 6, '#8fc4ee');
       r(4, 5, 8, 2, '#c4e4fa');
-      r(7, 5, 2, 6, '#f2e8cc');
-      r(4, 8, 8, 1, '#f2e8cc');
+      r(7, 5, 2, 6, wf);
+      r(4, 8, 8, 1, wf);
       outline((n) => !isBuilding(n));
       break;
+    }
 
     case 'door':
       r(0, 0, 16, 16, '#f2e8cc');
@@ -918,14 +943,16 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     case 'fence': {                                                  // Holzzaun: Pfosten und zwei Latten, Latten nur zu Nachbarzäunen
       ground();
-      const lf = nb(-1, 0) === 'fence', rt = nb(1, 0) === 'fence';
-      const up = nb(0, -1) === 'fence', dn = nb(0, 1) === 'fence';
+      const zaunN = (n) => n === 'fence' || n === 'gartentor';
+      const lf = zaunN(nb(-1, 0)), rt = zaunN(nb(1, 0));
+      const up = zaunN(nb(0, -1)), dn = zaunN(nb(0, 1));
+      const Z = { holz: ['#d8a868', '#c08850', '#b07a40', '#c89058', '#e8b878'], weiss: ['#ffffff', '#e4e0d8', '#d8d4cc', '#f0ece4', '#ffffff'], stein: ['#c4c4d0', '#a8a8b8', '#8a8a98', '#a8a8b8', '#d0d0dc'] }[fx.stil?.(tx, ty)] ?? ['#d8a868', '#c08850', '#b07a40', '#c89058', '#e8b878'];
       if (lf || rt || (!up && !dn)) {
-        r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 1, '#d8a868');
-        r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 1, '#c08850');
+        r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 5, (rt ? 16 : 10) - (lf ? 0 : 6), 1, Z[0]);
+        r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 2, OUT); r(lf ? 0 : 6, 10, (rt ? 16 : 10) - (lf ? 0 : 6), 1, Z[1]);
       }
-      if (up || dn) r(7, up ? 0 : 6, 2, dn ? (up ? 16 : 10) : 10, '#b07a40');
-      r(6, 3, 4, 11, OUT); r(7, 4, 2, 9, '#c89058'); r(7, 4, 1, 9, '#e8b878');
+      if (up || dn) r(7, up ? 0 : 6, 2, dn ? (up ? 16 : 10) : 10, Z[2]);
+      r(6, 3, 4, 11, OUT); r(7, 4, 2, 9, Z[3]); r(7, 4, 1, 9, Z[4]);
       r(5, 14, 6, 1, 'rgba(0,0,0,0.25)');
       break;
     }
@@ -1053,20 +1080,21 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     // ---------- Heimatdorf (src/dorf/dorf.js) ----------
     case 'roofRed': roof('Red', false); break;
     case 'eaveRed': roof('Red', true); break;
-    case 'eaveRedEi': roof('Red', true, 'ei'); break;
-    case 'eaveRedWeizen': roof('Red', true, 'weizen'); break;
+    case 'eaveRedEi': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Red', true, 'ei'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
+    case 'eaveRedWeizen': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Red', true, 'weizen'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
     case 'roofBrown': roof('Brown', false); break;
     case 'eaveBrown': roof('Brown', true); break;
-    case 'eaveBrownMilch': roof('Brown', true, 'milch'); break;
-    case 'eaveYellowBrot': roof('Yellow', true, 'brot'); break;
+    case 'eaveBrownMilch': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Brown', true, 'milch'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
+    case 'eaveYellowBrot': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Yellow', true, 'brot'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
     case 'roofStone': roof('Stone', false); break;
     case 'eaveStone': roof('Stone', true); break;
     case 'eaveStoneAmboss': roof('Stone', true, 'amboss'); break;
 
-    case 'dorfTuer':                                                 // Tür eines Dorfgebäudes (A öffnet das Menü)
-      r(0, 0, 16, 16, '#f2e8cc');
+    case 'dorfTuer': {                                               // Tür eines Dorfgebäudes (A öffnet das Menü)
+      const [wf, sockel] = WAENDE[fx.stil?.(tx, ty)] ?? WAENDE.creme;
+      r(0, 0, 16, 16, wf);
       r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');
-      r(0, 13, 16, 3, '#b8aa88');
+      r(0, 13, 16, 3, sockel);
       r(2, 1, 12, 15, OUT);
       r(3, 2, 10, 14, '#9a6232');
       r(3, 2, 10, 2, '#b87c40');
@@ -1075,6 +1103,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(0, 15, 16, 1, '#8a7a58');
       outline((n) => !isBuilding(n));
       break;
+    }
 
     case 'acker': {                                                  // Acker: Erde mit Furchen, darauf wächst die Saat
       ground();

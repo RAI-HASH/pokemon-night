@@ -218,6 +218,7 @@ export class Game {
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
+    w.fx.stil = (x, y) => w.map.stil?.[`${x},${y}`];   // Heimatdorf: umgefärbte Wände, Zäune, Fahnen ...
     w.fx.truhe = () => (w.map.dorf ? truheAnzahl(w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf) : 0);   // Farmtruhe: schaut Ernte raus?
     w.zusatz = (ctx, camX, camY, T) => [...this.dorf.leben.figuren(ctx, camX, camY, T), ...this.online.figuren(ctx, camX, camY, T)];   // Dorfleben und der Mitspieler
     const setMap2 = w.setMap;

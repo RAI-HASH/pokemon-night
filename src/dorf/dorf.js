@@ -8,8 +8,12 @@
 //   schwert:  1..3                                 Stufe aus der Schmiede
 //   truhe:    { weizen: 4, ... }                   Farmtruhe vor der Scheune (hier legt der Bauer die Ernte hinein)
 // Gebäude mit Anbau (Farmtruhe, Amboss) merken sich, wo er steht: objekt.anbau = { x, y }
+// Umfärben: Gebäude merken objekt.dach und objekt.wand, Deko objekt.stil, das eigene Haus dorf.haus = { dach, wand }
+// Brücke und Seerose auf einem gebauten Teich merken objekt.aufTeich (reißt man sie ab, ist der Teich wieder da)
 
-import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, ERZ_NACHWACHSEN, DORF_START, SCHWERTER } from '../../data/dorf/bauplaene.js';
+import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, ERZ_NACHWACHSEN, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE } from '../../data/dorf/bauplaene.js';
+
+import { TILE_INFO } from '../../data/maps/tiles.js';
 
 const MIN = 60000;
 
@@ -136,13 +140,18 @@ export function bauOrt(art, px, py, dir) {
 }
 
 /** Darf hier gebaut werden? Gibt null zurück (= ja) oder den Grund. */
-export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [] } = {}) {
+export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne = null } = {}) {
   const b = BAUPLAENE[art];
   if (!b) return 'Unbekannter Bauplan.';
-  if (EINMALIG.has(art) && dorf.objekte.some((o) => o.art === art)) return `Du hast schon eine ${b.name}.`;
-  const besetzt = belegt(dorf);
+  if (EINMALIG.has(art) && !ohne && dorf.objekte.some((o) => o.art === art)) return `Du hast schon eine ${b.name}.`;
+  const besetzt = belegt(dorf, ohne);                             // ohne: das Objekt, das gerade verschoben wird
+  if (b.aufWasser) {                                              // Brücke, Seerose: nur auf Wasser (See im Dorf oder gebauter Teich)
+    const da = besetzt.get(`${x},${y}`);
+    if (da ? da.art !== 'teich' : GRUND[y]?.[x] !== '~') return 'Das geht nur auf Wasser.';
+    return null;
+  }
   const anbau = anbauWunsch(art, x, y);
-  const vorTueren = new Set(dorf.objekte.filter((o) => BAUPLAENE[o.art]?.haus).map((o) => { const t = tuerVon(o); return `${t.x},${t.y + 1}`; }));
+  const vorTueren = new Set(dorf.objekte.filter((o) => o !== ohne && BAUPLAENE[o.art]?.haus).map((o) => { const t = tuerVon(o); return `${t.x},${t.y + 1}`; }));
   for (const [fx, fy] of [...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])]) {   // Gebäude samt Farmtruhe oder Amboss davor
     if (vorTueren.has(`${fx},${fy}`)) return 'Vor der Tür muss Platz sein.';
     if (!BEBAUBAR.has(GRUND[fy]?.[fx])) return 'Hier ist kein freier Bauplatz.';
@@ -167,8 +176,71 @@ export function baue(dorf, art, x, y, now = Date.now()) {
   if (TIERE[art]) o.seit = now;
   const anbau = anbauWunsch(art, x, y);
   if (anbau) o.anbau = anbau;
+  if (BAUPLAENE[art]?.aufWasser) aufsWasser(dorf, o);
   dorf.objekte.push(o);
   return o;
+}
+
+/** Brücke oder Seerose auf einen gebauten Teich: der Teich geht darin auf (und kommt beim Abreißen zurück). */
+function aufsWasser(dorf, o) {
+  const teich = dorf.objekte.find((t) => t.art === 'teich' && t.x === o.x && t.y === o.y);
+  if (teich) { dorf.objekte.splice(dorf.objekte.indexOf(teich), 1); o.aufTeich = true; }
+  else delete o.aufTeich;
+}
+
+/** Vom Wasser weg (abreißen, verschieben): stand es auf einem gebauten Teich, ist der Teich wieder da. */
+function teichZurueck(dorf, o) {
+  if (o.aufTeich) dorf.objekte.push({ id: `o${dorf.naechsteId++}`, art: 'teich', x: o.x, y: o.y });
+  delete o.aufTeich;
+}
+
+/** Verschieben: das Objekt steht danach auf x, y. Alles andere (Saat, Tiere, Arbeiter, Farben) bleibt. Prüfen vorher mit bauFehler(..., { ohne: o }). */
+export function verschiebe(dorf, o, x, y) {
+  if (!dorf.objekte.includes(o)) return false;
+  if (BAUPLAENE[o.art]?.aufWasser) teichZurueck(dorf, o);
+  o.x = x;
+  o.y = y;
+  if (BAUPLAENE[o.art]?.anbau) o.anbau = anbauWunsch(o.art, x, y);
+  if (BAUPLAENE[o.art]?.aufWasser) aufsWasser(dorf, o);
+  return true;
+}
+
+/** Steht man vor dem eigenen Haus (Wand, Dach oder Tür)? */
+export function istHaus(x, y) {
+  return x >= 2 && x <= 5 && y >= 2 && y <= 4;
+}
+
+/**
+ * Was kann man an diesem Ding umfärben? Liste von { was, name, optionen: { wert: Name }, jetzt }.
+ * ziel: ein Objekt oder 'haus' (das eigene Haus).
+ */
+export function farbWahl(dorf, ziel, profil = null) {
+  if (ziel === 'haus') {
+    return [
+      { was: 'dach', name: 'Dach', optionen: DACH_ALLE, jetzt: dorf.haus?.dach ?? profil?.dach ?? 'Yellow' },
+      { was: 'wand', name: 'Wand', optionen: WANDFARBEN, jetzt: dorf.haus?.wand ?? 'creme' },
+    ];
+  }
+  const b = BAUPLAENE[ziel?.art];
+  if (!b) return [];
+  if (b.haus && !b.eigenbau) {
+    return [
+      { was: 'dach', name: 'Dach', optionen: DACH_ALLE, jetzt: ziel.dach ?? b.haus.dach },
+      { was: 'wand', name: 'Wand', optionen: WANDFARBEN, jetzt: ziel.wand ?? 'creme' },
+    ];
+  }
+  if (BEETE.includes(ziel.art)) return [{ was: 'art', name: 'Blumen', optionen: Object.fromEntries(BEETE.map((a) => [a, BAUPLAENE[a].name.replace('Blumenbeet ', '')])), jetzt: ziel.art }];
+  if (b.stile) return [{ was: 'stil', name: 'Farbe', optionen: b.stile, jetzt: ziel.stil ?? Object.keys(b.stile)[0] }];
+  return [];
+}
+
+/** Umfärben (kostet nichts). Gibt true zurück, wenn es geklappt hat. */
+export function faerbe(dorf, ziel, was, wert, profil = null) {
+  const wahl = farbWahl(dorf, ziel, profil).find((w) => w.was === was);
+  if (!wahl || !(wert in wahl.optionen)) return false;
+  if (ziel === 'haus') { dorf.haus = { ...dorf.haus, [was]: wert }; return true; }
+  ziel[was] = wert;
+  return true;
 }
 
 /** Abreißen: gibt die Hälfte des Preises zurück (in Münzen). */
@@ -176,6 +248,7 @@ export function reisseAb(dorf, o) {
   const i = dorf.objekte.indexOf(o);
   if (i < 0) return 0;
   dorf.objekte.splice(i, 1);
+  if (BAUPLAENE[o.art]?.aufWasser) teichZurueck(dorf, o);
   for (const [art, a] of Object.entries(ARBEITER)) if (a.ort === o.art) delete dorf.arbeiter[art];   // ohne Gebäude kein Arbeiter
   return Math.floor((BAUPLAENE[o.art]?.preis ?? 0) / 2);
 }
@@ -387,11 +460,13 @@ export function arbeitsplatz(dorf, wer) {
  */
 export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now = Date.now() } = {}) {
   const rows = GRUND.map((r) => [...r]);
-  const [dach, kante] = DACH[profil?.dach] ?? DACH.Yellow;
+  const [dach, kante] = DACH[dorf.haus?.dach] ?? DACH[profil?.dach] ?? DACH.Yellow;
   for (let x = 2; x <= 5; x++) { rows[2][x] = dach; rows[3][x] = kante; }
   const interact = {};
   const npcs = [];
   const k = (x, y) => `${x},${y}`;
+  const stil = {};                                               // Umfärben: Wandfarbe, Zaun-Stil, Fahnenfarbe ... pro Feld (draw.js liest es über fx.stil)
+  if (dorf.haus?.wand) for (let x = 2; x <= 5; x++) stil[k(x, 4)] = dorf.haus.wand;
   interact[k(DORF_TUER.x, DORF_TUER.y)] = { dorf: 'haus', besuch };
   interact[k(DORF_KISTE.x, DORF_KISTE.y)] = { dorf: 'markt', besuch };
   interact[k(DORF_TAFEL.x, DORF_TAFEL.y)] = { dorf: 'bauen', besuch };
@@ -405,16 +480,19 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     }
   }
 
+  const staelle = [];
   for (const o of dorf.objekte) {
     const b = BAUPLAENE[o.art];
     if (!b) continue;
     if (b.haus) {
-      const [d, e] = DACH[b.haus.dach];
+      const [d, e] = DACH[o.dach] ?? DACH[b.haus.dach];
       for (let i = 0; i < 4; i++) {
         rows[o.y][o.x + i] = b.eigenbau ?? d;                     // eigenbau: ein großes eigenes Bild (Zwergenschmiede)
         rows[o.y + 1][o.x + i] = b.eigenbau ?? (i === 1 ? EMBLEM[b.haus.emblem] : e);
         rows[o.y + 2][o.x + i] = b.eigenbau ?? (i === 2 ? 'Ð' : 'H');
+        if (o.wand && !b.eigenbau) stil[k(o.x + i, o.y + 2)] = o.wand;
       }
+      if (o.dach && !b.eigenbau) stil[k(o.x + 1, o.y + 1)] = o.dach;   // Schild auf dem Dach in der neuen Farbe
       const t = tuerVon(o);
       interact[k(t.x, t.y)] = { dorf: 'gebaeude', id: o.id, besuch };
       const ab = anbauOrt(dorf, o);
@@ -422,17 +500,24 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
         rows[ab.y][ab.x] = b.anbau.feld;
         interact[k(ab.x, ab.y)] = { dorf: b.anbau.art, id: o.id, besuch };
       }
-      const tier = TIERE[o.art];
-      if (tier) {                                                // Tiere laufen vor ihrem Stall herum (antippen: sie machen Muh oder Gack)
-        const plaetze = [[0, 3], [3, 4], [1, 4], [2, 5]];
-        for (let i = 0; i < tier.anzahl; i++) {
-          const [dx, dy] = plaetze[i];
-          npcs.push({ key: `${o.id}:${i}`, x: o.x + dx, y: o.y + dy, dir: i % 2 ? 'left' : 'right', tier: tier.tier, stall: o.id, wander: tier.tier === 'huhn' ? 3 : 2, tempo: tier.tier === 'huhn' ? 3.2 : 1.3, aktion: 'tier' });
-        }
-      }
+      if (TIERE[o.art]) staelle.push(o);                          // Tiere kommen dazu, wenn alles steht (damit sie nicht auf Deko landen)
     } else {
       rows[o.y][o.x] = b.feld;
+      if (o.stil) stil[k(o.x, o.y)] = o.stil;
       if (o.art === 'feld') interact[k(o.x, o.y)] = { dorf: 'feld', id: o.id, besuch };
+    }
+  }
+
+  const frei = (x, y) => TILE_INFO[rows[y]?.[x]]?.solid === false && !interact[k(x, y)] && !npcs.some((n) => n.x === x && n.y === y);
+  for (const o of staelle) {                                     // Tiere laufen vor ihrem Stall herum (antippen: sie machen Muh oder Gack)
+    const tier = TIERE[o.art];
+    const wunsch = [[0, 3], [3, 4], [1, 4], [2, 5]];
+    const umgebung = [];                                         // steht dort Deko: nächster freier Platz um den Stall
+    for (let r = 3; r <= 6; r++) for (let dy = -1; dy <= r; dy++) for (let dx = -2; dx <= 5; dx++) if (Math.max(Math.abs(dx - 1.5), Math.abs(dy - 1)) <= r) umgebung.push([dx, dy]);
+    for (let i = 0; i < tier.anzahl; i++) {
+      const platz = [wunsch[i], ...umgebung].find(([dx, dy]) => frei(o.x + dx, o.y + dy));
+      if (!platz) continue;
+      npcs.push({ key: `${o.id}:${i}`, x: o.x + platz[0], y: o.y + platz[1], dir: i % 2 ? 'left' : 'right', tier: tier.tier, stall: o.id, wander: tier.tier === 'huhn' ? 3 : 2, tempo: tier.tier === 'huhn' ? 3.2 : 1.3, aktion: 'tier' });
     }
   }
 
@@ -459,6 +544,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     warps: {},
     interact,
     npcs,
+    stil,
     encounters: [],
   };
 }

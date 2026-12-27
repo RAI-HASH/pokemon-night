@@ -28,7 +28,7 @@ test('Dorfkarte: gleich lange Zeilen, nur bekannte Felder, Portal und Ankunft st
   assert.ok(m.interact[`${DORF_PORTAL.x},${DORF_PORTAL.y}`].portal);
   assert.equal(TILE_INFO[m.rows[DORF_ANKUNFT.y][DORF_ANKUNFT.x]].solid, false);
   for (const n of m.npcs) assert.equal(TILE_INFO[m.rows[n.y][n.x]].solid, false, `Figur ${n.x},${n.y}`);
-  for (const [art, b] of Object.entries(BAUPLAENE)) assert.ok(d.objekte.some((o) => o.art === art), `${art} hatte keinen Platz`);
+  for (const [art, b] of Object.entries(BAUPLAENE)) assert.ok(d.objekte.some((o) => o.art === art || (art === 'teich' && o.aufTeich)), `${art} hatte keinen Platz`);   // Seerose auf dem Teich: der Teich steckt darin
   assert.ok(Object.keys(BAUPLAENE).every((a) => BAUPLAENE[a].haus || TILE_INFO[BAUPLAENE[a].feld]), 'jedes Feld ist bekannt');
 });
 

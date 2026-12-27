@@ -2,11 +2,11 @@
 // kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
 
 import { MAPS } from '../../data/maps/index.js';
-import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START } from '../../data/dorf/bauplaene.js';
+import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN } from '../../data/dorf/bauplaene.js';
 import {
   neuesDorf, dorfKarte, bauOrt, bauFehler, baue, reisseAb, flaeche, objektAuf, stufe, restMinuten, pflanze, ernte,
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
-  anbauNachruesten, truheAnzahl, truheLeeren,
+  anbauNachruesten, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
 } from './dorf.js';
 import { DorfLeben } from './dorfleben.js';
 import { pill } from '../ui/theme.js';
@@ -44,7 +44,7 @@ export class DorfSpiel {
   }
 
   /** Baut die Dorfkarte neu (nach dem Bauen, Abbauen ...). Steht man im Dorf, wird sie sofort ausgetauscht. */
-  karteNeu() {
+  karteNeu({ frisch = null } = {}) {
     const now = Date.now();
     MAPS.heimatdorf = dorfKarte(this.dorf, this.g.flags.profil, { now });
     if (this.besuchDorf) MAPS.freundesdorf = dorfKarte(this.besuchDorf.dorf, this.besuchDorf.profil, { id: 'freundesdorf', besuch: true, now });
@@ -56,6 +56,7 @@ export class DorfSpiel {
       Object.assign(w.p, p);
       for (const n of w.npcs) {                                       // Tiere und Leute bleiben, wo sie gerade waren
         const a = alt.get(n.key);
+        if (frisch && (n.stall === frisch.id || ARBEITER[n.rolle]?.ort === frisch.art)) continue;   // verschoben: Tiere und Leute kommen mit
         if (a) for (const k of ['x', 'y', 'dir', 'fromX', 'fromY', 'moving', 'wp', 'drin', 'barren']) n[k] = a[k];
       }
     }
@@ -65,7 +66,7 @@ export class DorfSpiel {
   /** Eine Welt: das Dorf des Freundes kam neu über die Online-Verbindung (er ist gerade selbst darin). */
   fernDorf(dorf) {
     if (!this.besuchDorf || !dorf?.objekte) return;
-    const form = (d) => JSON.stringify([d.objekte.map((o) => [o.id, o.art, o.x, o.y, o.anbau]), Object.keys(d.arbeiter ?? {}).sort(), d.erz]);
+    const form = (d) => JSON.stringify([d.objekte.map((o) => [o.id, o.art, o.x, o.y, o.anbau, o.stil, o.dach, o.wand]), Object.keys(d.arbeiter ?? {}).sort(), d.erz, d.haus]);
     const umgebaut = form(this.besuchDorf.dorf) !== form(dorf);
     this.besuchDorf.dorf = dorf;
     if (umgebaut) this.karteNeu();                                    // gebaut, abgerissen, Erz abgebaut: Karte neu (Figuren bleiben, wo sie sind)
@@ -250,9 +251,15 @@ export class DorfSpiel {
 
   _bauMenue() {
     const g = this.g;
-    const gruppen = ['Farm', 'Gebäude', 'Deko'];
-    this._menue('Bautafel', [...gruppen.map((gr) => ({ label: gr, gruppe: gr })), { label: 'Abreißen', abriss: true }], (row) => {
+    const werkzeuge = [
+      { label: 'Verschieben', heben: true, hinweis: 'Stell dich vor ein Gebäude oder eine Deko, A hebt es hoch. Kostet nichts.' },
+      { label: 'Umfärben', farbe: true, hinweis: 'Dach, Wand, Zaun, Fahne, Beete ... Stell dich davor und drück A. Kostet nichts.' },
+      { label: 'Abreißen', abriss: true, hinweis: 'Du bekommst die Hälfte des Preises zurück.' },
+    ];
+    this._menue('Bautafel', [...BAU_GRUPPEN.map((gr) => ({ label: gr, gruppe: gr, right: `${Object.values(BAUPLAENE).filter((b) => b.gruppe === gr).length}` })), ...werkzeuge], (row) => {
       if (row.abriss) { this.platz = { abriss: true }; return; }
+      if (row.heben) { this.platz = { heben: true }; return; }
+      if (row.farbe) { this.platz = { farbe: true }; return; }
       const rows = Object.entries(BAUPLAENE).filter(([, b]) => b.gruppe === row.gruppe).map(([art, b]) => {
         const fehlt = this._fehlt(b);
         const schon = EINMALIG.has(art) && this.dorf.objekte.some((o) => o.art === art);
@@ -264,6 +271,23 @@ export class DorfSpiel {
       });
       this._menue(row.gruppe, rows, (r) => { this.platz = { art: r.art }; }, `${g.money} ${MONEY_NAME}`);
     }, 'Wähle, was du bauen willst. Dann stellst du es mit A vor dich.');
+  }
+
+  /** Umfärben: Menü mit den Farben für das Ding vor dir (eigenes Haus: 'haus'). */
+  _farbMenue(ziel) {
+    const g = this.g;
+    const wahl = farbWahl(this.dorf, ziel, g.flags.profil);
+    const titel = ziel === 'haus' ? 'Dein Haus' : BAUPLAENE[ziel.art].name;
+    const optionen = (w) => this._menue(`${titel}: ${w.name}`, Object.entries(w.optionen).map(([wert, label]) => ({ label, wert, right: wert === w.jetzt ? '✓' : '' })), (row) => {
+      faerbe(this.dorf, ziel, w.was, row.wert, g.flags.profil);
+      this.karteNeu();
+      g.ton?.('gras');
+      this.meldung(`${w.name}: ${row.label}`);
+      g.save();
+      if (wahl.length > 1) this._farbMenue(ziel);                        // Haus: gleich noch die andere Farbe wählen können
+    }, 'Kostet nichts. B: fertig');
+    if (wahl.length === 1) optionen(wahl[0]);
+    else this._menue(titel, wahl.map((w) => ({ label: w.name, w, right: w.optionen[w.jetzt] })), (row) => optionen(row.w), 'Was willst du umfärben?');
   }
 
   /** Was fehlt zum Bauen? (null = alles da) */
@@ -360,6 +384,19 @@ export class DorfSpiel {
   /** Ziel der Vorschau: wo käme der Bauplan hin, was würde abgerissen? */
   _ziel() {
     const p = this.g.world.p;
+    if (this.platz.heben || this.platz.farbe) {                         // Verschieben (hochheben) oder Umfärben: das Ding vor dir
+      const [x, y] = this.g.world.vorne();
+      if (this.platz.farbe && istHaus(x, y)) return { o: 'haus', felder: [2, 3, 4, 5].flatMap((hx) => [[hx, 2], [hx, 3], [hx, 4]]), fehler: null };
+      const o = objektAuf(this.dorf, x, y);
+      const kannNicht = this.platz.farbe && o && !farbWahl(this.dorf, o).length;
+      return { o, felder: o ? flaeche(o.art, o.x, o.y) : [[x, y]], fehler: !o ? (this.platz.farbe ? 'Hier gibt es nichts umzufärben.' : 'Hier steht nichts zum Verschieben.') : kannNicht ? 'Das hat nur eine Farbe.' : null };
+    }
+    if (this.platz.tragen) {                                            // Verschieben: wo käme es hin?
+      const o = this.platz.tragen;
+      const { x, y } = bauOrt(o.art, p.x, p.y, p.dir);
+      const figuren = this.g.world.visibleNpcs().filter((n) => n.stall !== o.id);
+      return { x, y, felder: flaeche(o.art, x, y), fehler: bauFehler(this.dorf, o.art, x, y, { spieler: p, figuren, ohne: o }) };
+    }
     if (this.platz.abriss) {
       const [x, y] = this.g.world.vorne();
       const o = objektAuf(this.dorf, x, y);
@@ -377,7 +414,21 @@ export class DorfSpiel {
     if (input.consume('a')) {
       const z = this._ziel();
       if (z.fehler) { this.meldung(z.fehler); g.ton?.('aua'); }
-      else if (this.platz.abriss) {
+      else if (this.platz.heben) {
+        this.platz = { tragen: z.o };
+        g.ton?.('gras');
+        this.meldung(`${BAUPLAENE[z.o.art].name} hochgehoben`);
+      } else if (this.platz.tragen) {
+        const o = this.platz.tragen;
+        verschiebe(this.dorf, o, z.x, z.y);
+        g.ton?.('fund');
+        this.meldung(`${BAUPLAENE[o.art].name} verschoben`);
+        this.karteNeu({ frisch: o });
+        this.platz = { heben: true };
+        g.save();
+      } else if (this.platz.farbe) {
+        this._farbMenue(z.o);
+      } else if (this.platz.abriss) {
         const geld = reisseAb(this.dorf, z.o);
         g.money += geld;
         this.meldung(geld ? `Abgerissen (+${geld} ${M})` : 'Abgerissen');
@@ -403,14 +454,24 @@ export class DorfSpiel {
       const { camX, camY, T: t } = w.kamera;
       const z = this._ziel();
       const puls = 0.35 + 0.15 * Math.sin(performance.now() / 160);
-      ctx.fillStyle = z.fehler ? `rgba(230,60,60,${puls})` : this.platz.abriss ? `rgba(240,160,40,${puls})` : `rgba(80,230,110,${puls})`;
+      ctx.fillStyle = z.fehler ? `rgba(230,60,60,${puls})` : this.platz.abriss ? `rgba(240,160,40,${puls})` : this.platz.farbe ? `rgba(200,110,240,${puls})` : this.platz.heben || this.platz.tragen ? `rgba(80,170,250,${puls})` : `rgba(80,230,110,${puls})`;
+      if (this.platz.tragen) {                                          // was man gerade trägt: alter Platz leicht markiert
+        ctx.fillStyle = 'rgba(80,170,250,0.18)';
+        for (const [x, y] of flaeche(this.platz.tragen.art, this.platz.tragen.x, this.platz.tragen.y)) ctx.fillRect(x * t - camX, y * t - camY, t, t);
+        ctx.fillStyle = z.fehler ? `rgba(230,60,60,${puls})` : `rgba(80,170,250,${puls})`;
+      }
       for (const [x, y] of z.felder) ctx.fillRect(x * t - camX, y * t - camY, t, t);
       ctx.strokeStyle = z.fehler ? '#ffb0b0' : '#ffffff';
       ctx.lineWidth = 2;
       const xs = z.felder.map((f) => f[0]), ys = z.felder.map((f) => f[1]);
       ctx.strokeRect(Math.min(...xs) * t - camX + 1, Math.min(...ys) * t - camY + 1, (Math.max(...xs) - Math.min(...xs) + 1) * t - 2, (Math.max(...ys) - Math.min(...ys) + 1) * t - 2);
-      const was = this.platz.abriss ? 'Abreißen' : `${BAUPLAENE[this.platz.art].name} (${BAUPLAENE[this.platz.art].preis} ${M})`;
-      pill(ctx, T * 0.3, H - T * 1.1, `${was} · A: ${this.platz.abriss ? 'weg' : 'bauen'} · B: fertig`, { size: Math.round(T * 0.38), bg: '#2b2f4a' });
+      const pl = this.platz;
+      const text = pl.abriss ? 'Abreißen · A: weg · B: fertig'
+        : pl.heben ? 'Verschieben · A: hochheben · B: fertig'
+          : pl.tragen ? `${BAUPLAENE[pl.tragen.art].name} tragen · A: hinstellen · B: abbrechen`
+            : pl.farbe ? 'Umfärben · A: Farben · B: fertig'
+              : `${BAUPLAENE[pl.art].name} (${BAUPLAENE[pl.art].preis} ${M}) · A: bauen · B: fertig`;
+      pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2b2f4a' });
     }
     let y = T * 1.25;                                                   // Meldungen oben in der Mitte
     for (const m of this.meldungen) {
