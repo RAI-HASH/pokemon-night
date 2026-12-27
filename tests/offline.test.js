@@ -44,9 +44,9 @@ test('Service Worker: jede Datei in FILES gibt es wirklich', () => {
   assert.deepEqual(fehlt, []);
 });
 
-test('Service Worker: CACHE_VERSION ist eine ganze Zahl und mindestens 76 (letzte Runde: 75)', () => {
+test('Service Worker: CACHE_VERSION ist eine ganze Zahl und mindestens 77 (letzte Runde: 76)', () => {
   const v = Number(/const CACHE_VERSION = (\d+);/.exec(SW)?.[1]);
-  assert.ok(Number.isInteger(v) && v >= 76, `CACHE_VERSION ist ${v}`);
+  assert.ok(Number.isInteger(v) && v >= 77, `CACHE_VERSION ist ${v}`);
 });
 
 test('Ein Spielstand aus früherer Zeit (ohne neue Merker) lässt sich auswerten und wird ergänzt', async () => {

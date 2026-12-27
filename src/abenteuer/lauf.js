@@ -23,7 +23,8 @@ export const fussFeld = (fx, fy) => [Math.floor(fx + 0.5), Math.floor(fy + 0.72)
 
 /**
  * Ist die Box an dieser Stelle irgendwo blockiert?
- * gegner = true: Gegner meiden zusätzlich Türen, Kanten, Eis, Wind und Flammen.
+ * gegner = true: Gegner meiden zusätzlich Türen, Durchgänge mit Tor/Gitter (auch offene), Kanten, Eis, Wind und Flammen –
+ * so bleibt jeder Gegner in seinem Raum (der Boss stürmt nicht durch die offene Tür hinaus).
  */
 export function blockiert(world, fx, fy, gegner = false) {
   const x0 = Math.floor(fx + BOX.l), x1 = Math.floor(fx + BOX.r - 1e-6);
@@ -33,7 +34,8 @@ export function blockiert(world, fx, fy, gegner = false) {
       if (world.isBlocked(tx, ty)) return true;
       if (gegner) {
         const t = world.tileAt(tx, ty);
-        if (t.ledge || t.slide || t.push || t.hazard || world.map.warps?.[`${tx},${ty}`]) return true;
+        const key = `${tx},${ty}`;
+        if (t.ledge || t.slide || t.push || t.hazard || world.map.warps?.[key] || world.map.gates?.[key]) return true;
       }
     }
   }

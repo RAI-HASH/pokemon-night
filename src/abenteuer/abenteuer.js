@@ -11,7 +11,7 @@
 //   schatten  Skelettkrieger: läuft umher, verfolgt dich, wenn er dich sieht
 //   hopser    Skelettspringer: sammelt sich und springt dann auf dich zu
 //   spucker   Magier: hält Abstand, lädt kurz auf (Kugel am Stab glüht) und schießt Zauberkugeln (das Schwert zerschlägt sie)
-//   boss      PLATZHALTER-Schatten: stürmt los, wenn du in einer Linie mit ihm stehst, prallt an der Wand ab und ist kurz benommen
+//   boss      Knochenritter: stürmt los, wenn du in einer Linie mit ihm stehst, prallt an der Wand ab und ist kurz benommen
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
@@ -401,7 +401,7 @@ export class Abenteuer {
     if (g.boss) {                                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
       this.flags.set ??= {};
       this.flags.set[world.map.boss.flag] = true;
-      this._wolke(g.fx, g.fy - 0.4, '#5a4a7a', 26);
+      this._wolke(g.fx, g.fy - 0.4, '#ece6d6', 26);                       // der Knochenritter zerfällt
       this._wolke(g.fx, g.fy - 0.4, '#e8c040', 14);
       this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'container', t: 0 });
       this.wackeln = 0.5;
@@ -473,14 +473,14 @@ export class Abenteuer {
       out.push({ y: f.y - 0.1, draw: () => zeichneFund(ctx, f, f.x * T - camX, f.y * T - camY, T, this.time) });
     }
     for (const g of this.gegner) {
-      const a = GEGNER_ARTEN[g.art];
       const zittern = g.zustand === 'ausholen' ? Math.sin(this.time * 80) * T * 0.06 : 0;
-      if (!g.boss) {
-        const bild = { schritt: Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung', aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch };
-        out.push({ y: g.fy, draw: () => zeichneGegnerBild(ctx, g.art, g.fx * T - camX, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild) });
-        continue;
-      }
-      out.push({ y: g.fy, draw: () => zeichneSchatten(ctx, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, this.time + g.fx, g.aua > 0, a, g.benommen > 0 && g.boss, g.hoch) });
+      const ansturm = g.zustand === 'ansturm';
+      const bild = {
+        schritt: ansturm ? Math.floor(this.time * 12) : Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung' || ansturm,
+        aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
+        benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm,
+      };
+      out.push({ y: g.fy, draw: () => zeichneGegnerBild(ctx, g.art, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild) });
     }
     for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time) });
     const mx = (p.fx + 0.5) * T - camX, my = (p.fy + 0.55) * T - camY;
@@ -572,36 +572,6 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
     ctx.fillRect(Math.round(cx - 2 * u), Math.round(cy - 3 * u), Math.round(4 * u), Math.round(6 * u));
     ctx.fillStyle = f.wert >= 5 ? '#ffffff' : '#fff0a0';
     ctx.fillRect(Math.round(cx - 1 * u), Math.round(cy - 2 * u), Math.round(1 * u), Math.round(3 * u));
-  }
-}
-
-/** PLATZHALTER-Gegner: ein dunkler, wabernder Schatten mit glühenden Augen (Farbe je Art). Wird ersetzt, sobald der Nutzer Gegner gestaltet. */
-function zeichneSchatten(ctx, ox, oy, T, time, aua, art, benommen = false, hoch = 0) {
-  const gross = art.gross ?? 1;
-  const u = (T / 16) * gross;
-  const sx = ox - (T * (gross - 1)) / 2;                // groß: um die Feldmitte herum, nach oben gewachsen
-  const sy = oy - T * (gross - 1) * 0.85;
-  const w = Math.sin(time * 6) * 0.6;
-  ctx.fillStyle = 'rgba(10,10,20,0.3)';                 // Schatten am Boden (bleibt beim Sprung unten)
-  ctx.fillRect(Math.round(sx + 3 * u), Math.round(sy + 13 * u + hoch * T * 0.45), Math.round(10 * u), Math.round(2 * u));
-  ctx.fillStyle = aua ? '#ffffff' : '#1d1a2e';
-  ctx.beginPath();
-  ctx.ellipse(sx + 8 * u, sy + (9 - w) * u, (6 + w * 0.5) * u, (5.5 - w * 0.4) * u, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = aua ? '#ffd0d0' : art.farbe;
-  ctx.beginPath();
-  ctx.ellipse(sx + 8 * u, sy + (9 - w) * u, (5 + w * 0.5) * u, (4.5 - w * 0.4) * u, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = benommen ? '#a0a0b0' : art.augen;
-  if (benommen) {                                       // benommen: Augen als Striche, Sternchen drüber
-    ctx.fillRect(Math.round(sx + 5 * u), Math.round(sy + (8.5 - w) * u), Math.round(2 * u), Math.round(1 * u));
-    ctx.fillRect(Math.round(sx + 9 * u), Math.round(sy + (8.5 - w) * u), Math.round(2 * u), Math.round(1 * u));
-    ctx.fillStyle = '#ffe060';
-    const a = time * 6;
-    for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(sx + 8 * u + Math.cos(a + i * 2.1) * 4 * u), Math.round(sy + 3 * u + Math.sin(a + i * 2.1) * 1.2 * u), Math.round(u), Math.round(u));
-  } else {
-    ctx.fillRect(Math.round(sx + 5 * u), Math.round(sy + (8 - w) * u), Math.round(2 * u), Math.round(2 * u));
-    ctx.fillRect(Math.round(sx + 9 * u), Math.round(sy + (8 - w) * u), Math.round(2 * u), Math.round(2 * u));
   }
 }
 

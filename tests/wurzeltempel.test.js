@@ -158,3 +158,26 @@ test('Offene Truhe sieht offen aus, offene Tür ist Boden', () => {
   const [tx, ty] = tuer('wurzel_tuer1').split(',').map(Number);
   assert.equal(w.charAt(tx, ty), 'k');
 });
+
+test('Der Knochenritter bleibt beim Ansturm in seinem Raum (nicht durch die offene Tür)', () => {
+  const flags = { set: { wurzel_tuer2: true }, taken: {} };
+  const w = new World(m, { x: 14, y: 6, dir: 'up' });
+  w.check = (req) => meetsOhneKampf(flags, req);
+  const a = new Abenteuer({ flags, zufall: () => 0.99 });
+  w.abenteuer = a;
+  w.teleport({ x: 14, y: 6, dir: 'up' });
+  a.neueKarte(w);
+  a.gegner = a.gegner.filter((g) => g.boss);
+  const b = a.gegner[0];
+  b.cool = 0;
+  a.unverwundbar = 99;
+  const still = { dir: null, vec: { x: 0, y: 0 }, consume: () => false, consumeDirPress: () => null, isDown: () => false };
+  let gestuermt = false;
+  for (let t = 0; t < 4; t += 0.02) {
+    w.update(0.02, still);
+    if (b.zustand === 'ansturm') gestuermt = true;
+    a.unverwundbar = 99;
+  }
+  assert.ok(gestuermt, 'ist losgestürmt');
+  assert.ok(Math.floor(b.fy + 0.96) < 7, `steht noch im Bossraum (fy=${b.fy})`);
+});
