@@ -34,6 +34,7 @@ import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN } from '../../data/spielmodus.js';
+import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
 import { sprichUndBuche } from '../systems/chronik/chronik.js';
 import { OrtsBanner } from '../ui/ortsbanner.js';
@@ -48,6 +49,14 @@ const TILES_HIGH_LANDSCAPE = 9;     // und so viele hoch im Querformat
 const WELT_FELDER_HOCH = 15;        // Welt in feinerer Pixeloptik: so viele Felder sieht man im Hochformat nebeneinander
 const WELT_FELDER_QUER = 12;        // und so viele übereinander im Querformat
 const KUNSTPIXEL = 16;              // ein Feld ist 16 Kunstpixel breit
+const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
+  schlag: () => beep(520, 0.05),
+  gras: () => beep(300, 0.05),
+  treffer: () => { beep(220, 0.06); beep(180, 0.06, 0.05); },
+  weg: () => { beep(660, 0.06); beep(880, 0.08, 0.06); },
+  aua: () => { beep(150, 0.12); beep(110, 0.12, 0.08); },
+  fund: () => { beep(988, 0.06); beep(1319, 0.1, 0.06); },
+};
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
 const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
@@ -94,6 +103,12 @@ export class Game {
     this.flags.visited ??= {};      // besuchte Orte (Städte, Dörfer, Routen; Weltkarte und Schnellreise): { voltburg: true }
     this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
+    this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
+      flags: this.flags,
+      onGeld: (n) => { this.money += n; },
+      onTod: () => this._zusammenbruch(),
+      ton: (art) => ABENTEUER_TOENE[art]?.(),
+    });
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
     [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
@@ -157,6 +172,8 @@ export class Game {
     };
     if (w.map?.fly || istKartenOrt(w.map?.id)) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
+    w.abenteuer = this.abenteuer;
+    this.abenteuer?.neueKarte(w);
     w.onStep = (x, y) => this._onStep(x, y);
     w.can = (id) => !this.mitMonstern || !!this.flags.abilities[id];   // ohne Monster: Fähigkeiten aus Arenen gelten als vorhanden
     w.check = (req) => this._bedingung(req);
@@ -168,6 +185,7 @@ export class Game {
       const from = w.map?.id;
       setMap2(map, pos);
       this._refreshEnv();
+      this.abenteuer?.neueKarte(w);
       if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
     };
     this._refreshEnv();
@@ -226,7 +244,7 @@ export class Game {
     if (entry.tower) this._towerTalk();
     if (entry.safari) this._safariTalk();
     if (entry.secret) this.dialog.open(['Der Baum ist hohl!', 'Du schlüpfst durch einen Spalt ...'], () => this._warp(entry.secret));
-    if (entry.heal) this.dialog.open(['Ein altes, aber treues Heilgerät.'], () => { healAll(this.party); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open('Deine Monster sind wieder fit!'); this.save(); });
+    if (entry.heal) this.dialog.open(['Ein altes, aber treues Heilgerät.'], () => { healAll(this.party); this.abenteuer?.heilen(); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open('Deine Monster sind wieder fit!'); this.save(); });
     if (entry.give) this._giveStarter(entry.give);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
@@ -236,7 +254,7 @@ export class Game {
     if (entry.nurse) this._talkToNurse();
     if (entry.gasthof) {                                             // Gasthof: ausruhen heilt das Team (ohne Pflegehaus-Maschine)
       this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du ruhst dich mit deinen Monstern aus ...'], () => {
-        healAll(this.party); jingle();
+        healAll(this.party); this.abenteuer?.heilen(); jingle();
         this.dialog.open('Gut geschlafen! Deine Monster sind wieder fit.');
         this.save();
       });
@@ -607,7 +625,7 @@ export class Game {
       }
     }
     if (h.t >= HEAL_SECONDS) {
-      healAll(this.party);                         // KP voll UND alle Attacken (PP) wieder aufgeladen
+      healAll(this.party); this.abenteuer?.heilen();   // KP voll UND alle Attacken (PP) wieder aufgeladen
       this.world.fx.heal = null;
       this.heal = null;
       jingle();
@@ -723,6 +741,14 @@ export class Game {
   /** Entwicklung mitten im Kampf: erst die Szene mit Animation, danach geht der Kampf weiter. */
   _battleEvolve(mon, to, weiter) {
     this.evolution.startOne(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => { this.save(); weiter(); } });
+  }
+
+  /** Abenteuer: alle Herzen weg. Aufwachen im zuletzt besuchten Pflegehaus. */
+  _zusammenbruch() {
+    const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };
+    this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
+    this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du wachst ausgeruht im Pflegehaus auf.']);
+    this.save();
   }
 
   _endBattle(result) {
@@ -845,6 +871,7 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#2f7d32' });
     }
+    if (this.abenteuer) this.abenteuer.hud(ctx, canvas.width, canvas.height, T);   // Herzen oben links
     this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);

@@ -32,6 +32,7 @@ export class World {
     this.taken = {};              // aufgehobene Fundstücke: { id: true } (gleiches Objekt wie flags.taken)
     this.onBlocked = null;        // wird vom Spiel gesetzt: man läuft gegen eine Sperre (Hinweis)
     this.hintCooldown = 0;
+    this.abenteuer = null;        // wird vom Spiel gesetzt (Spielmodus ohne Monster): Schwert, Gegner, Herzen (src/abenteuer/abenteuer.js)
     this.p = {
       x: player.x, y: player.y, dir: player.dir,
       fromX: player.x, fromY: player.y,
@@ -44,6 +45,7 @@ export class World {
     this.rows = map.rows;
     this.w = map.rows[0].length;
     this.h = map.rows.length;
+    this.geschnitten = new Map();   // abgeschnittenes Gras / Büsche: { 'x,y': neues Zeichen } (wächst beim nächsten Betreten nach)
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
     this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
     if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; }   // Aussehen der Arena-Dreher
@@ -70,7 +72,7 @@ export class World {
   }
 
   charAt(x, y) {
-    const c = this.rows[y]?.[x];
+    const c = this.geschnitten?.get(`${x},${y}`) ?? this.rows[y]?.[x];
     const gate = this.map.gates?.[`${x},${y}`];                       // veränderbares Feld: sobald die Bedingung gilt, steht dort "open"
     if (gate && this.check(gate.requires)) return gate.open;
     if (c === 'T') {
@@ -192,6 +194,15 @@ export class World {
         this.onInteract({ berry: { x: p.x + dx, y: p.y + dy } });
         return;
       }
+      if (this.abenteuer) {                                              // sonst: Schwertschlag
+        this.abenteuer.schwert(this);
+        return;
+      }
+    }
+
+    if (this.abenteuer) {
+      this.abenteuer.update(dt, this);
+      if (this.abenteuer.gesperrt()) return;                           // beim Schlagen stehen bleiben
     }
 
     // B gehalten = rennen
@@ -362,7 +373,8 @@ export class World {
         people.push({ y: ty, draw: () => drawTile(ctx, name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, fxKrone, nb) });
       }
     }
-    people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
+    if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
+    if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     if (this.env && isOutdoor(this.map)) {
