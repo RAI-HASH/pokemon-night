@@ -16,6 +16,7 @@
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
 import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
+import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
 
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
 export const SCHWERT_DAUER = 0.24;      // Sekunden pro Schlag
@@ -59,6 +60,7 @@ export class Abenteuer {
     this.zufall = zufall;
     this.onBoss = null;
     this.onContainer = null;
+    this.onHerzteil = null;       // (ganzesHerz: boolean, teile: number) => void
     this.gegner = [];
     this.kugeln = [];             // Geschosse der Spucker
     this.funde = [];
@@ -89,6 +91,9 @@ export class Abenteuer {
     this.laden = null;
     this.schub = { x: 0, y: 0 };
     const m = world.map;
+    for (const h of HERZTEILE) {                                          // Herzteile liegen, bis man sie aufhebt
+      if (h.map === m.id && !this.flags.taken?.[h.id]) this.funde.push({ x: h.x, y: h.y, art: 'herzteil', id: h.id, t: 0 });
+    }
     if (m.boss && !this.flags.set?.[m.boss.flag]) this.gegner.push(this._neu('boss', m.boss.x, m.boss.y));
     if (m.gegner) {                                                       // Dungeons: Gegner stehen an festen Plätzen
       for (const g of m.gegner) {
@@ -206,10 +211,11 @@ export class Abenteuer {
     // --- Funde einsammeln ---
     for (const f of this.funde) f.t += dt;
     this.funde = this.funde.filter((f) => {
-      if (f.t >= FUND_DAUER && f.art !== 'container') return false;   // der Herzcontainer bleibt liegen
+      if (f.t >= FUND_DAUER && f.art !== 'container' && f.art !== 'herzteil') return false;   // Herzcontainer und Herzteile bleiben liegen
       if (Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.62) {
         if (f.art === 'herz') this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);
         else if (f.art === 'container') { this.herzen.max += 2; this.herzen.hp = this.herzen.max; this.onContainer?.(); }
+        else if (f.art === 'herzteil') this._herzteil(f.id);
         else this.onGeld(f.wert);
         this.ton('fund');
         return false;
@@ -417,6 +423,20 @@ export class Abenteuer {
     }
   }
 
+  /** Ein Herzteil aufgehoben: mitzählen, bei 4 Teilen gibt es ein neues Herz. */
+  _herzteil(id) {
+    this.flags.taken ??= {};
+    this.flags.taken[id] = true;
+    this.flags.herzteile = (this.flags.herzteile ?? 0) + 1;
+    const ganz = this.flags.herzteile >= HERZTEILE_PRO_HERZ;
+    if (ganz) {
+      this.flags.herzteile -= HERZTEILE_PRO_HERZ;
+      this.herzen.max += 2;
+      this.herzen.hp = this.herzen.max;
+    }
+    this.onHerzteil?.(ganz, this.flags.herzteile);
+  }
+
   /** Mit etwas Glück liegt danach ein Herz oder Münzen da. */
   _fallenLassen(x, y, herzChance, muenzChance) {
     const r = this.zufall();
@@ -511,6 +531,8 @@ export class Abenteuer {
       const voll = hp - i * 2;
       zeichneHerz(ctx, Math.round(T * 0.3 + i * s * 10), Math.round(T * 0.3), s, voll >= 2 ? 1 : voll === 1 ? 0.5 : 0);
     }
+    const teile = this.flags.herzteile ?? 0;                          // gesammelte Herzteile: ein Herz, viertelweise gefüllt
+    if (teile > 0) zeichneHerz(ctx, Math.round(T * 0.3 + (max / 2) * s * 10 + s * 3), Math.round(T * 0.3), s, 0, teile);
     if (schluessel !== null) zeichneSchluessel(ctx, Math.round(T * 0.3), Math.round(T * 0.3 + s * 11), s, schluessel);
   }
 }
@@ -540,14 +562,22 @@ const HERZ = [
   '....X....',
 ];
 
-/** Ein Herz aus Pixeln; anteil 1 = voll, 0.5 = halb, 0 = leer. */
-export function zeichneHerz(ctx, x, y, s, anteil) {
+/**
+ * Ein Herz aus Pixeln; anteil 1 = voll, 0.5 = halb, 0 = leer.
+ * viertel = 1..4: so viele Viertel sind gefüllt (Herzteile: oben links, oben rechts, unten links, unten rechts).
+ */
+export function zeichneHerz(ctx, x, y, s, anteil, viertel = 0) {
+  const imViertel = (r, c) => {
+    const nr = (r <= 3 ? 0 : 2) + (c <= 4 ? 0 : 1);
+    return nr < viertel;
+  };
   HERZ.forEach((zeile, r) => {
     for (let c = 0; c < zeile.length; c++) {
       const z = zeile[c];
       if (z === '.') continue;
       let farbe = '#1d1a2e';
-      if (z === 'o') farbe = anteil === 1 || (anteil === 0.5 && c < 4.5) ? (r === 1 && c % 4 === 2 ? '#ffb0b8' : '#e83048') : '#5a3040';
+      const voll = viertel ? imViertel(r, c) : anteil === 1 || (anteil === 0.5 && c < 4.5);
+      if (z === 'o') farbe = voll ? (r === 1 && c % 4 === 2 ? '#ffb0b8' : '#e83048') : '#5a3040';
       ctx.fillStyle = farbe;
       ctx.fillRect(x + c * s, y + r * s, s, s);
     }
@@ -563,6 +593,12 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
     ctx.fillStyle = `rgba(255,220,120,${0.25 + 0.15 * Math.sin(time * 4)})`;
     ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 7 * u + hop, 9 * u, 0, Math.PI * 2); ctx.fill();
     zeichneHerz(ctx, Math.round(ox + 8 * u - 9 * Math.round(u * 1.6) / 2), Math.round(oy + 1 * u + hop), Math.max(1, Math.round(u * 1.6)), 1);
+  } else if (f.art === 'herzteil') {                                  // Herzteil: ein Viertel-Herz, das funkelt
+    const s = Math.max(1, Math.round(u * 1.2));
+    ctx.fillStyle = `rgba(255,200,220,${0.2 + 0.12 * Math.sin(time * 4)})`;
+    ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 7 * u + hop, 7 * u, 0, Math.PI * 2); ctx.fill();
+    zeichneHerz(ctx, Math.round(ox + 8 * u - 4.5 * s), Math.round(oy + 3 * u + hop), s, 0, 1);
+    if (Math.floor(time * 3 + f.x) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ox + 12 * u), Math.round(oy + 2 * u + hop), Math.max(1, Math.round(u)), Math.max(1, Math.round(u))); }
   } else if (f.art === 'herz') zeichneHerz(ctx, Math.round(ox + 4 * u), Math.round(oy + 3 * u + hop), Math.max(1, Math.round(u * 0.9)), 1);
   else {
     const cx = ox + 8 * u, cy = oy + 7 * u + hop;

@@ -8,7 +8,7 @@ Wir nehmen nur Spielideen (die sind nicht geschützt) und füllen sie mit eigene
 | Baustein | Im Vorbild | Bei uns |
 |---|---|---|
 | Steuerung | Freies Laufen von oben, Schwert auf einer Taste, Gegenstand auf der anderen | Erst rasterweise (wie jetzt), Schwert auf **A** (wenn vor dir nichts zum Reden ist), Rennen auf B |
-| Lebensenergie | Herzen, Herzteile (4 Teile = 1 Herz), Herzcontainer nach Bossen | **Herzen** oben links, Start mit 3; später Herzteile als Fundstücke |
+| Lebensenergie | Herzen, Herzteile (4 Teile = 1 Herz), Herzcontainer nach Bossen | **Herzen** oben links, Start mit 3; Herzteile als versteckte Fundstücke, Herzcontainer nach dem Boss |
 | Geld | Rubine aus Gras, Töpfen, Gegnern | Unsere **Münzen** (gibt es schon) fallen aus Gras und Gegnern |
 | Welt | Stadt in der Mitte, Gebiete rundherum, alles nach und nach zugänglich | Unsere große Welt bleibt; Sperren (Büsche, Felsen, Wasser) öffnen später **Gegenstände** statt Monster-Fähigkeiten |
 | Dungeons | Je Gebiet ein Tempel: Schlüssel, Schalter, Blöcke, ein Gegenstand, ein Boss | Unsere 10 Arenen/Ruinen werden zu Dungeons mit Rätseln (Dreh-Schalter und Eisrutschen gibt es schon) |

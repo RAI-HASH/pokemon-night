@@ -117,6 +117,11 @@ export class Game {
     });
     if (this.abenteuer) {
       this.abenteuer.onBoss = () => this.dialog.open(['Der große Schatten zerfällt zu Staub!', 'Oben im Raum öffnet sich ein Ausgang.']);
+      this.abenteuer.onHerzteil = (ganz, teile) => {
+        jingle();
+        this.dialog.open(ganz ? ['Ein Herzteil!', `Vier Teile ergeben ein neues Herz! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`] : `Ein Herzteil! (${teile} von 4)`);
+        this.save();
+      };
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
     }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
