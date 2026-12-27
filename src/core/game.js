@@ -33,7 +33,7 @@ import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
-import { MIT_MONSTERN } from '../../data/spielmodus.js';
+import { MIT_MONSTERN, ABENTEUER_SPERREN } from '../../data/spielmodus.js';
 import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
 import { sprichUndBuche } from '../systems/chronik/chronik.js';
@@ -191,10 +191,10 @@ export class Game {
     w.abenteuer = this.abenteuer;
     this.abenteuer?.neueKarte(w);
     w.onStep = (x, y) => this._onStep(x, y);
-    w.can = (id) => !this.mitMonstern || !!this.flags.abilities[id];   // ohne Monster: Fähigkeiten aus Arenen gelten als vorhanden
+    w.can = (id) => (this.mitMonstern ? !!this.flags.abilities[id] : !ABENTEUER_SPERREN[id]);   // ohne Monster: Fähigkeiten gelten als vorhanden, außer den Abenteuer-Sperren (Büsche: Schwert)
     w.check = (req) => this._bedingung(req);
     w.taken = this.flags.taken;
-    w.fx.abilities = this.flags.abilities;
+    w.fx.abilities = new Proxy({}, { get: (_, id) => (typeof id === 'string' ? w.can(id) : undefined) });   // Zeichnen: Sperre sieht offen aus, wenn sie gerade wirklich offen ist (auch im Abenteuer)
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     const setMap2 = w.setMap;
@@ -208,7 +208,7 @@ export class Game {
     };
     this._refreshEnv();
     w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); this.abenteuer?.schaden(1); };   // Flammen kosten im Abenteuer ein halbes Herz
-    w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
+    w.onBlocked = (tile) => this.dialog.open((!this.mitMonstern && ABENTEUER_SPERREN[tile.requires]?.hint) || ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
   }
 
   /** Tageszeit und Wetter jetzt. Zum Testen am Laptop überschreibbar: window.__game.zeit = { phase: 'nacht', weather: 'regen' }. */

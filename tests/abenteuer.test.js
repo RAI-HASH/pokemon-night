@@ -197,3 +197,22 @@ test('Gegnerbilder: jede Art und Richtung lässt sich zeichnen', async () => {
   }
   assert.ok(n > 300);
 });
+
+test('Dichter Busch: sperrt den Weg, A davor schlägt ihn mit dem Schwert ab, dann geht es weiter', () => {
+  const { w, a } = aufbau(['.....', '.u...', '.....'], undefined, { x: 1, y: 0, dir: 'down' });
+  w.can = (id) => id !== 'sichel';                                     // wie im Spiel ohne Monster
+  let hinweis = 0;
+  w.onBlocked = () => hinweis++;
+  a.gegner = [];
+  lauf(w, 0.6, eingabe({ y: 1 }));
+  assert.equal(w.p.y, 0, 'Busch hält auf');
+  assert.equal(hinweis, 1, 'Hinweis, wenn man dagegen läuft');
+  lauf(w, 1, eingabe({ y: 1 }));
+  assert.equal(hinweis, 1, 'nur einmal pro Kartenbesuch');
+  w.update(0.02, eingabe({ a: true }));
+  assert.ok(a.schlag, 'A vor dem Busch: Schwertschlag statt Hinweis');
+  lauf(w, SCHWERT_DAUER + 0.05);
+  assert.equal(w.charAt(1, 1), '.', 'abgeschlagen');
+  lauf(w, 0.6, eingabe({ y: 1 }));
+  assert.ok(w.p.y >= 1, 'jetzt kommt man durch');
+});

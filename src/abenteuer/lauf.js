@@ -108,6 +108,7 @@ export function laufe(world, dt, { v, tempo, dreh = true, schub = { x: 0, y: 0 }
   const stoss = bewege(world, p, dx, dy, { ecken: true });
   const weg = Math.hypot(p.fx - vorher.fx, p.fy - vorher.fy);
   p.moving = weg > 0.0005 && tempo > 0;
+  hinweisAnSperre(world, dt, (stoss.x || stoss.y) && tempo > 0 && !schub.x && !schub.y);
   p.weg = (p.weg ?? 0) + weg;
   while (p.weg >= 0.5) { p.weg -= 0.5; p.stepCount++; }            // Schritt-Animation
 
@@ -133,6 +134,20 @@ export function laufe(world, dt, { v, tempo, dreh = true, schub = { x: 0, y: 0 }
     if (dir && !amEnde) p.rutsch = { dir, zx: tx, zy: ty };          // erst zur Feldmitte, dann weiter
   }
   return feldwechsel(world);
+}
+
+/** Läuft man eine Weile gegen eine Sperre (z. B. dichter Busch), kommt einmal pro Kartenbesuch ein Hinweis. */
+function hinweisAnSperre(world, dt, drueckt) {
+  const p = world.p;
+  p.drueck = drueckt ? (p.drueck ?? 0) + dt : 0;
+  if (p.drueck < 0.4) return;
+  p.drueck = 0;
+  const [vx, vy] = VEC[p.dir];
+  const [x, y] = fussFeld(p.fx, p.fy);
+  const sperre = world.gateAt(x + vx, y + vy);
+  if (!sperre || world.can(sperre.requires) || world.hinweise?.has(sperre.requires)) return;
+  world.hinweise?.add(sperre.requires);
+  world.onBlocked?.(sperre);
 }
 
 /** Sprung über eine Felskante. */

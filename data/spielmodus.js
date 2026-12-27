@@ -4,3 +4,9 @@
 // gilt als erledigt, damit man die ganze Welt erkunden kann. Der Beutel bleibt.
 // Nichts ist gelöscht: Auf true stellen, dann ist alles wieder wie vorher.
 export const MIT_MONSTERN = false;
+
+// Abenteuer (ohne Monster): Diese Sperren sind NICHT einfach offen, sondern brauchen das Schwert oder später einen Gegenstand
+// (Schritt 4 in docs/minish-cap-analyse.md). Alle anderen Fähigkeiten gelten vorerst weiter als vorhanden.
+export const ABENTEUER_SPERREN = {
+  sichel: { mit: 'schwert', hint: ['Ein dichter Busch versperrt den Weg.', 'Schlag ihn mit dem Schwert ab (A)!'] },
+};
