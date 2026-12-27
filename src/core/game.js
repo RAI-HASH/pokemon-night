@@ -226,6 +226,13 @@ export class Game {
     if (entry.questGroup) this._talkQuestGroup(entry.questGroup);
     if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
+    if (entry.gasthof) {                                             // Gasthof: ausruhen heilt das Team (ohne Pflegehaus-Maschine)
+      this.dialog.open(['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du ruhst dich mit deinen Monstern aus ...'], () => {
+        healAll(this.party); jingle();
+        this.dialog.open('Gut geschlafen! Deine Monster sind wieder fit.');
+        this.save();
+      });
+    }
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
     if (entry.shop) {
@@ -261,7 +268,13 @@ export class Game {
     if ((this.items[q.needs] ?? 0) > 0) {
       this.items[q.needs]--;
       this.flags.set[q.sets] = true;
-      this.dialog.open(q.done);
+      const lines = [`Du gibst 1× ${this.itemName(q.needs)} ab.`, ...[].concat(q.done)];
+      if (q.reward?.item) {                                          // Sammler-Haus: Belohnung (src/world/hausbau.js)
+        this.items[q.reward.item] = (this.items[q.reward.item] ?? 0) + (q.reward.n ?? 1);
+        lines.push(`Du bekommst ${q.reward.n ?? 1}× ${this.itemName(q.reward.item)}.`);
+      }
+      if (q.reward?.money) { this.money += q.reward.money; lines.push(`Du bekommst ${q.reward.money} ${MONEY_NAME}.`); }
+      this.dialog.open(q.reward ? lines : q.done);
       jingle();
       this.save();
       return;

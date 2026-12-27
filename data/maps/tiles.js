@@ -100,5 +100,13 @@ export const TILE_INFO = {
   2: { name: 'berrybush', solid: true, berry: true },
   j: { name: 'ledge', solid: true, ledge: 'down' },             // Felsvorsprung: nur nach unten überspringbar
   z: { name: 'fence', solid: true },                           // Holzzaun
+  // Möbel in Häusern (src/world/hausbau.js)
+  c: { name: 'bed', solid: true },                             // Bett
+  g: { name: 'table', solid: true },                           // Tisch
+  F: { name: 'tv', solid: true },                              // Fernseher
+  I: { name: 'stove', solid: true },                           // Herd
+  J: { name: 'sofa', solid: true },                            // Sofa
+  x: { name: 'rug', solid: false },                            // Teppich
+  U: { name: 'stairs', solid: false },                         // Treppe ins andere Stockwerk
   v: { name: 'ladder', solid: false },                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
 };

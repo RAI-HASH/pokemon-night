@@ -1,0 +1,131 @@
+// Städte verdichten: zusätzliche betretbare Häuser auf freie Flächen, mit Weg zur Tür (Vorbild: volle Städte wie in Smaragd).
+// Ein Haus ist 4 Felder breit und 3 hoch (Dach, Dach, Wand mit Tür). Ringsum bleibt ein Feld Boden frei,
+// damit kein Weg zugebaut wird. Die Rollen der Häuser stehen in data/maps/stadthaeuser.js.
+
+import { TILE_INFO } from '../../data/maps/tiles.js';
+import { THEMEN, KARTEN } from '../../data/story/dorfleben.js';
+import { baueHaus } from './hausbau.js';
+
+const HAUS = ['YYYY', 'yyyy', 'HHDH'];
+const BODEN = new Set(['grass', 'snow', 'sand', 'ash', 'ruinFloor', 'forestFloor', 'flower']);
+
+/** Felder, die belegt sind (Figuren, Schilder, Türen, Funde, Szenen ...) und frei bleiben müssen. */
+function belegteFelder(map) {
+  const b = new Set();
+  const add = (x, y) => b.add(`${x},${y}`);
+  for (const k of [...Object.keys(map.warps ?? {}), ...Object.keys(map.interact ?? {}), ...Object.keys(map.hidden ?? {}),
+    ...Object.keys(map.gates ?? {}), ...Object.keys(map.plates ?? {})]) { const [x, y] = k.split(',').map(Number); add(x, y); }
+  for (const n of map.npcs ?? []) { add(n.x, n.y); for (let i = 1; i <= (n.sight ?? 0); i++) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[n.dir] ?? [0, 0]; add(n.x + d[0] * i, n.y + d[1] * i); } }
+  for (const p of [map.spawn, map.fly, map.ankunft && { x: map.ankunft[0], y: map.ankunft[1] }].filter(Boolean)) add(p.x, p.y);
+  for (const e of map.events ?? []) {
+    const a = e.area ?? e.at;
+    if (Array.isArray(a)) a.forEach(([x, y]) => add(x, y));
+    // Szenen über die ganze Karte (Prolog) zählen nicht
+    else if (a && typeof a === 'object' && 'x' in a && (a.w ?? 1) * (a.h ?? 1) <= 60) for (let dx = 0; dx < (a.w ?? 1); dx++) for (let dy = 0; dy < (a.h ?? 1); dy++) add(a.x + dx, a.y + dy);
+  }
+  return b;
+}
+
+/**
+ * Baut zusätzliche Häuser in eine Karte.
+ * @param {object} map  fertige Stadtkarte
+ * @param {string[]} rollen  z. B. ['bibliothek', 'wohn', 'sammler']
+ * @returns {{ map: object, innen: object[], gebaut: string[] }}
+ */
+export function verdichte(map, rollen) {
+  const g = map.rows.map((r) => [...r]);
+  const H = g.length, W = g[0].length;
+  const name = (x, y) => TILE_INFO[g[y]?.[x]]?.name;
+  const belegt = belegteFelder(map);
+  const frei = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && BODEN.has(name(x, y)) && !belegt.has(`${x},${y}`);
+  const innen_ = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2;
+  // Deko-Baum mitten im Ort (nicht am Rand, nicht Teil eines Waldstücks am Rand): darf für ein Haus weichen
+  const dekoBaum = (x, y) => innen_(x, y) && ['tree', 'pine'].includes(name(x, y)) && !belegt.has(`${x},${y}`);
+  const begehbar = (x, y) => { const t = TILE_INFO[g[y]?.[x]]; return !!t && !t.solid && !t.requires; };
+  const ringOk = (x, y) => (begehbar(x, y) || dekoBaum(x, y)) && !belegt.has(`${x},${y}`) && x > 0 && y > 0 && x < W - 1 && y < H - 1
+    && name(x, y) !== 'tallgrass';
+  const platzFrei = (x0, y0) => {
+    for (let y = y0; y <= y0 + 2; y++) for (let x = x0; x <= x0 + 3; x++) if (!(frei(x, y) || dekoBaum(x, y))) return false;   // das Haus selbst
+    for (let y = y0 - 1; y <= y0 + 3; y++) for (let x = x0 - 1; x <= x0 + 4; x++) {             // ein Feld ringsum bleibt begehbar
+      if (y >= y0 && y <= y0 + 2 && x >= x0 && x <= x0 + 3) continue;
+      if (!ringOk(x, y)) return false;
+    }
+    return frei(x0 + 2, y0 + 3) || name(x0 + 2, y0 + 3) === 'path';                                // vor der Tür
+  };
+  /** Kürzester Weg über Boden vom Feld vor der Tür bis zu einem Weg-Feld (oder null). */
+  const wegZurStrasse = (sx, sy, x0, y0) => {
+    const imHaus = (x, y) => x >= x0 && x <= x0 + 3 && y >= y0 && y <= y0 + 2;
+    const vor = new Map([[`${sx},${sy}`, null]]);
+    const q = [[sx, sy]];
+    while (q.length) {
+      const [x, y] = q.shift();
+      if (name(x, y) === 'path') {
+        const weg = [];
+        for (let k = `${x},${y}`; k; k = vor.get(k)) weg.push(k.split(',').map(Number));
+        return weg.slice(1);                                      // ohne das Weg-Feld selbst
+      }
+      for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) {
+        const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (vor.has(k) || imHaus(nx, ny) || !(name(nx, ny) === 'path' || frei(nx, ny))) continue;
+        if (vor.size > 400) return null;
+        vor.set(k, `${x},${y}`);
+        q.push([nx, ny]);
+      }
+    }
+    return null;
+  };
+
+  // Kandidaten: alle freien Plätze, die nahe an einem Weg liegen (kurzer Weg zur Tür = schöner Ortsplan)
+  const kandidaten = [];
+  for (let y0 = 1; y0 + 4 < H - 1; y0++) for (let x0 = 1; x0 + 4 < W - 1; x0++) {
+    if (!platzFrei(x0, y0)) continue;
+    const weg = name(x0 + 2, y0 + 3) === 'path' ? [] : wegZurStrasse(x0 + 2, y0 + 3, x0, y0);
+    if (weg && weg.length <= 8) kandidaten.push({ x0, y0, weg });
+  }
+  kandidaten.sort((a, b) => a.weg.length - b.weg.length || a.y0 - b.y0 || a.x0 - b.x0);
+
+  const thema = KARTEN[map.id]?.thema ?? map.leben?.thema ?? 'stadt';
+  const texte = THEMEN[thema]?.texte ?? THEMEN.stadt.texte;
+  const ortName = map.name ?? map.id;
+  const warps = { ...(map.warps ?? {}) };
+  const interact = { ...(map.interact ?? {}) };
+  const innen = [];
+  const gebaut = [];
+  for (const rolle of rollen) {
+    const k = kandidaten.find((c) => platzFrei(c.x0, c.y0) && c.weg.every(([x, y]) => name(x, y) === 'path' || frei(x, y)));
+    if (!k) break;
+    const { x0, y0 } = k;
+    const zahl = {};
+    g.forEach((r) => r.forEach((c) => { if (BODEN.has(TILE_INFO[c]?.name) && TILE_INFO[c].name !== 'flower') zahl[c] = (zahl[c] ?? 0) + 1; }));
+    const boden = Object.entries(zahl).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '.';   // häufigster Boden der Karte
+    for (let y = y0 - 1; y <= y0 + 3; y++) for (let x = x0 - 1; x <= x0 + 4; x++) if (dekoBaum(x, y)) g[y][x] = boden;   // Deko-Bäume weichen
+    HAUS.forEach((row, dy) => [...row].forEach((c, dx) => { g[y0 + dy][x0 + dx] = c; }));
+    const tx = x0 + 2, ty = y0 + 2;
+    for (const [x, y] of [[tx, ty + 1], ...k.weg]) if (name(x, y) !== 'path') g[y][x] = ',';
+    const nr = innen.length;
+    const id = `${map.id}_${rolle}${nr}`;
+    const raum = baueHaus(rolle, { id, ort: ortName, back: { map: map.id, x: tx, y: ty + 1, dir: 'down' }, texte, nr: nr + rollen.length });
+    warps[`${tx},${ty}`] = { map: id, ...raum.eingang };
+    if (rolle === 'bibliothek' || rolle === 'gasthof') {           // Schild neben der Tür
+      const sx = x0 - 1 >= 1 && frei(x0 - 1, ty + 1) ? x0 - 1 : x0 + 4;
+      if (frei(sx, ty + 1)) { g[ty + 1][sx] = 'S'; interact[`${sx},${ty + 1}`] = [rolle === 'bibliothek' ? `Bibliothek von ${ortName}` : `Gasthof „Zur Rast“`, rolle === 'bibliothek' ? 'Alte Bücher über die Mythen der Region.' : 'Hier ruhen sich Reisende und ihre Monster aus.']; }
+    }
+    for (let y = y0 - 1; y <= y0 + 4; y++) for (let x = x0 - 1; x <= x0 + 4; x++) belegt.add(`${x},${y}`);
+    innen.push(raum);
+    gebaut.push(rolle);
+  }
+  return { map: { ...map, rows: g.map((r) => r.join('')), warps, interact }, innen, gebaut };
+}
+
+/** Alle Städte aus der Liste verdichten. Gibt zurück, was nicht gebaut werden konnte: { id: [rollen] }. */
+export function verdichteStaedte(liste, maps) {
+  const fehlend = {};
+  for (const [id, rollen] of Object.entries(liste)) {
+    if (!maps[id]) { fehlend[id] = rollen; continue; }
+    const { map, innen, gebaut } = verdichte(maps[id], rollen);
+    maps[id] = map;
+    for (const r of innen) maps[r.id] = r;
+    if (gebaut.length < rollen.length) fehlend[id] = rollen.slice(gebaut.length);
+  }
+  return fehlend;
+}

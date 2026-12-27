@@ -627,6 +627,75 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(4, 6, 8, 1, '#ffe14a');
       break;
 
+    // ---------- Möbel (Häuser, src/world/hausbau.js) ----------
+    case 'bed': {                                                    // Bett von oben: Kopfteil, Kissen, Decke mit Falte
+      floorTile();
+      r(1, 14, 14, 2, 'rgba(40,30,20,0.18)');
+      r(1, 0, 14, 15, OUT);
+      r(2, 1, 12, 3, '#8a5a32'); r(2, 1, 12, 1, '#b07a48');          // Kopfteil aus Holz
+      r(3, 4, 10, 3, '#fdfaf2'); r(3, 6, 10, 1, '#d8d2c4');          // Kissen
+      const decke = ['#4a7ad8', '#d85a6a', '#5aa85a'][(tx + ty) % 3];
+      r(2, 7, 12, 7, decke); r(2, 7, 12, 1, 'rgba(255,255,255,0.35)');
+      r(2, 10, 12, 1, 'rgba(0,0,0,0.12)'); r(2, 13, 12, 1, 'rgba(0,0,0,0.2)');
+      break;
+    }
+    case 'table': {                                                  // Holztisch mit Tischtuch-Kante, rundet zu Nachbartischen ab
+      floorTile();
+      const l = nb(-1, 0) === 'table', rt = nb(1, 0) === 'table';
+      r(l ? 0 : 1, 13, (l ? 16 : 15) - (rt ? 0 : 1), 2, 'rgba(40,30,20,0.18)');
+      r(l ? 0 : 1, 3, 16 - (l ? 0 : 1) - (rt ? 0 : 1), 10, OUT);
+      r(l ? 0 : 2, 4, 16 - (l ? 0 : 2) - (rt ? 0 : 2), 6, '#c8884c');
+      r(l ? 0 : 2, 4, 16 - (l ? 0 : 2) - (rt ? 0 : 2), 1, '#e8b070');
+      r(l ? 0 : 2, 10, 16 - (l ? 0 : 2) - (rt ? 0 : 2), 2, '#8a5530');
+      if (!l) r(3, 12, 2, 3, '#6a4020');
+      if (!rt) r(11, 12, 2, 3, '#6a4020');
+      if ((tx + ty) % 2 === 0) { r(6, 5, 4, 3, '#fdfaf2'); r(7, 5, 2, 1, '#e85050'); }   // Teller / Vase
+      break;
+    }
+    case 'tv': {                                                     // Fernseher auf Schränkchen
+      floorTile();
+      r(1, 9, 14, 7, OUT); r(2, 10, 12, 5, '#8a5a32'); r(2, 10, 12, 1, '#b07a48');
+      r(2, 1, 12, 9, OUT); r(3, 2, 10, 7, '#2a2a3c');
+      r(4, 3, 8, 5, '#6aa8e8'); r(4, 3, 8, 1, '#c8e8ff'); r(5, 5, 3, 2, '#9ad86a');
+      r(7, 0, 1, 1, OUT); r(9, 0, 1, 1, OUT);                         // Antenne
+      break;
+    }
+    case 'stove': {                                                  // Herd mit zwei Platten und Topf
+      floorTile();
+      r(1, 2, 14, 14, OUT); r(2, 3, 12, 12, '#e8e8f0'); r(2, 3, 12, 1, '#ffffff');
+      r(3, 4, 4, 3, '#3a3a4a'); r(9, 4, 4, 3, '#3a3a4a');
+      r(9, 2, 4, 3, '#c85a3a'); r(9, 2, 4, 1, '#e8885a');             // Topf
+      r(3, 9, 10, 5, '#c8c8d4'); r(4, 10, 8, 1, '#9a9aac');           // Ofentür
+      break;
+    }
+    case 'sofa': {                                                   // Sofa von vorn: Lehne, Kissen, Armlehnen
+      floorTile();
+      r(0, 14, 16, 2, 'rgba(40,30,20,0.18)');
+      r(0, 3, 16, 12, OUT);
+      r(1, 4, 14, 5, '#5a8a4a'); r(1, 4, 14, 1, '#7ab06a');           // Lehne
+      r(1, 9, 14, 5, '#6a9a5a'); r(1, 9, 14, 1, '#8ac07a');           // Sitzfläche
+      if (nb(-1, 0) !== 'sofa') r(0, 6, 3, 9, '#4a7a3a');
+      if (nb(1, 0) !== 'sofa') r(13, 6, 3, 9, '#4a7a3a');
+      break;
+    }
+    case 'rug': {                                                    // Teppich: Rand nur außen, innen zusammenhängend
+      floorTile();
+      const l = nb(-1, 0) === 'rug', rt = nb(1, 0) === 'rug', o = nb(0, -1) === 'rug', u = nb(0, 1) === 'rug';
+      r(0, 0, 16, 16, '#b8506a');
+      for (let i = 2; i < 16; i += 4) r((i + ty * 2) % 16, (i + tx * 3) % 16, 2, 2, '#d8788a');   // Muster
+      if (!l) { r(0, 0, 2, 16, '#f0d27a'); r(0, 0, 1, 16, OUT); }
+      if (!rt) { r(14, 0, 2, 16, '#f0d27a'); r(15, 0, 1, 16, OUT); }
+      if (!o) { r(0, 0, 16, 2, '#f0d27a'); r(0, 0, 16, 1, OUT); }
+      if (!u) { r(0, 14, 16, 2, '#f0d27a'); r(0, 15, 16, 1, OUT); }
+      break;
+    }
+    case 'stairs': {                                                 // Treppe nach oben/unten
+      r(0, 0, 16, 16, '#7a5a3a');
+      for (let i = 0; i < 4; i++) { r(1, 1 + i * 4, 14, 3, i % 2 ? '#c8a070' : '#d8b080'); r(1, 1 + i * 4, 14, 1, '#f0d0a0'); }
+      r(0, 0, 1, 16, OUT); r(15, 0, 1, 16, OUT);
+      break;
+    }
+
     // ---------- Wald und Höhle ----------
     case 'forestFloor':
       r(0, 0, 16, 16, '#3f8a3a');

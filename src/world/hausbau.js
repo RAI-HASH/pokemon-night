@@ -1,0 +1,168 @@
+// Innenräume nach Rolle: verschiedene Wohnhäuser, Bibliothek, Gasthof und Sammler-Haus mit Auftrag.
+// Vorbild: In den GBA/DS-Spielen hat fast jedes Haus eine eigene Rolle. Grundrisse und Möbel sind eigene Entwürfe.
+// Jeder Raum: Fußmatte X unten = Tür nach draußen (warps), Ankunft über der Matte.
+
+import { BUECHER } from '../../data/story/buecher.js';
+
+/** Zahl 0..1 aus einem Text (immer gleich für dasselbe Haus). */
+function zufall(text, n = 0) {
+  let h = 2166136261 ^ n;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}
+const wahl = (liste, text, n) => liste[Math.floor(zufall(text, n) * liste.length)];
+
+// Grundrisse (w Wand, _ Boden, X Fußmatte, E Bücherregal, p Pflanze, c Bett, g Tisch, F Fernseher, I Herd, J Sofa, x Teppich, K Theke)
+const WOHN = [
+  [
+    'wwwwwwwwww',
+    'wwwwwwwwww',
+    'wEE_F__Ipw',
+    'w________w',
+    'wc__gg___w',
+    'wc__gg_JJw',
+    'w__xxxx__w',
+    'w___XX___w',
+    'wwwwwwwwww',
+  ],
+  [
+    'wwwwwwwwww',
+    'wwwwwwwwww',
+    'wpI___EEcw',
+    'w_______cw',
+    'w_gg_____w',
+    'w_gg_xxx_w',
+    'w____xxxpw',
+    'w___XX___w',
+    'wwwwwwwwww',
+  ],
+  [
+    'wwwwwwwwww',
+    'wwwwwwwwww',
+    'wcc_F_E_pw',
+    'w________w',
+    'w_JJ__gg_w',
+    'w_____gg_w',
+    'wp_xxxx__w',
+    'w___XX___w',
+    'wwwwwwwwww',
+  ],
+];
+
+const BIBLIOTHEK = [
+  'wwwwwwwwwwwwww',
+  'wwwwwwwwwwwwww',
+  'wEEEEEp_pEEEEw',
+  'w____________w',
+  'w_EEE_gg_EEE_w',
+  'w____________w',
+  'w_EEE_gg_EEE_w',
+  'w____________w',
+  'w__p_xxxx_p__w',
+  'w_____XX_____w',
+  'wwwwwwwwwwwwww',
+];
+
+const GASTHOF = [
+  'wwwwwwwwwwww',
+  'wwwwwwwwwwww',
+  'wc_p____p_cw',
+  'wc__KKKK__cw',
+  'w__________w',
+  'wJJ____gg__w',
+  'w______gg_pw',
+  'w____XX____w',
+  'wwwwwwwwwwww',
+];
+
+const LOOKS = ['granny', 'dame', 'kind', 'bauer', 'gelehrte', 'wanderer'];
+
+// Sammler-Aufträge: bring einen Gegenstand, bekomm etwas Besseres
+const WUENSCHE = [
+  { needs: 'heilbeere', wer: 'Ich backe einen Kuchen, aber mir fehlt eine Heilbeere.' },
+  { needs: 'saftbeere', wer: 'Mein Monster mag nur Saftbeeren. Hast du eine?' },
+  { needs: 'klarbeere', wer: 'Für meinen Tee brauche ich eine Klarbeere.' },
+  { needs: 'gegengift', wer: 'Mein Monster ist vergiftet, und der Laden hat zu! Ein Gegengift, bitte!' },
+  { needs: 'brandsalbe', wer: 'Ich habe mich am Ofen verbrannt. Hast du eine Brandsalbe?' },
+];
+const BELOHNUNGEN = ['kraftelixier', 'hyperheiler', 'lebenssaft', 'weckglocke', 'silberstein'];
+
+const zurueck = (back, matten) => Object.fromEntries(matten.map((k) => [k, { ...back }]));
+const matten = (rows) => {
+  const out = [];
+  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'X') out.push(`${x},${y}`); }));
+  return out;
+};
+/** Ankunft: Feld über der linken Fußmatte, Blick nach oben. */
+const ankunft = (rows) => { const [x, y] = matten(rows)[0].split(',').map(Number); return { x, y: y - 1, dir: 'up' }; };
+
+/**
+ * Baut einen Innenraum.
+ * @param {string} rolle 'wohn' | 'bibliothek' | 'gasthof' | 'sammler'
+ * @param {object} o  { id, ort (Name), back (Warp nach draußen), texte (Einwohner-Sätze), nr }
+ * @returns {object} Karte (mit .ankunft für die Tür draußen)
+ */
+export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
+  const satz = (n) => wahl(texte.length ? texte : ['Schön, dass du vorbeischaust!'], id, n);
+  const person = (x, y, n, mehr = {}) => ({ x, y, dir: wahl(['down', 'left', 'right'], id, 20 + n), look: wahl(LOOKS, id, 30 + n), text: satz(n), ...mehr });
+
+  if (rolle === 'bibliothek') {
+    const rows = BIBLIOTHEK;
+    const interact = {};
+    let i = Math.floor(zufall(id, 1) * BUECHER.length);
+    rows.forEach((r, y) => [...r].forEach((c, x) => {
+      if (c !== 'E' || y === 2) return;                                   // die Regale im Raum kann man lesen (jedes ein anderes Buch)
+      const b = BUECHER[i++ % BUECHER.length];
+      interact[`${x},${y}`] = [`Ein Buch: ${b.titel}`, ...b.seiten];
+    }));
+    rows[2].split('').forEach((c, x) => { if (c === 'E') interact[`${x},2`] = ['Lauter dicke Lexika über Monster.', 'Die Bücher in den Regalen im Raum sind spannender.']; });
+    return {
+      id, name: `Bibliothek von ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows), interact,
+      npcs: [
+        { x: 7, y: 3, dir: 'down', look: 'gelehrte', text: ['Willkommen in der Bibliothek!', 'Stell dich vor ein Regal und drück A, dann liest du ein Buch.', 'Hier stehen die alten Geschichten unserer Region.'] },
+        person(2, 7, 1),
+      ],
+    };
+  }
+
+  if (rolle === 'gasthof') {
+    const rows = GASTHOF;
+    const theke = { gasthof: true };
+    return {
+      id, name: `Gasthof in ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows),
+      interact: { '5,3': theke, '6,3': theke },
+      npcs: [
+        { x: 5, y: 2, dir: 'down', look: 'clerk', theke: true },                       // Wirt: man spricht über den Tresen (wie im Pflegehaus)
+        person(9, 4, 1),
+      ],
+    };
+  }
+
+  const rows = WOHN[nr % WOHN.length];
+  const raum = {
+    id, name: `Haus in ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows),
+    interact: {},
+    npcs: [person(3, 3, 0), ...(nr % 2 ? [person(6, 6, 1)] : [])],
+  };
+  rows.forEach((r, y) => [...r].forEach((c, x) => {                     // Möbel zum Anschauen
+    if (c === 'F') raum.interact[`${x},${y}`] = ['Im Fernsehen läuft eine Sendung über seltene Monster.', '„... und nachts zeigen sich andere Arten als am Tag!“'];
+    if (c === 'E') raum.interact[`${x},${y}`] = ['Kochbücher und alte Fotoalben.'];
+    if (c === 'I') raum.interact[`${x},${y}`] = ['Es riecht nach Suppe.'];
+  }));
+
+  if (rolle === 'sammler') {
+    const w = wahl(WUENSCHE, id, 2);
+    const gibt = wahl(BELOHNUNGEN, id, 3);
+    raum.name = `Haus in ${ort}`;
+    raum.npcs = [{
+      x: 3, y: 3, dir: 'down', look: wahl(LOOKS, id, 4),
+      quest: {
+        needs: w.needs, sets: `sammler_${id}`, reward: { item: gibt, n: 1 },
+        ask: [w.wer, 'Wenn du eins hast, sprich mich nochmal an!'],
+        done: ['Oh, danke! Das ist genau, was ich brauchte.', 'Hier, nimm das als Dankeschön.'],
+        after: ['Danke nochmal für deine Hilfe!'],
+      },
+    }];
+  }
+  return raum;
+}

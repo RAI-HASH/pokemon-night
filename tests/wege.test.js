@@ -50,6 +50,7 @@ for (const m of Object.values(MAPS)) {
     for (const k of Object.keys(m.warps ?? {})) assert.ok(seen.has(k), `Tür ${k} nicht erreichbar`);
     for (const n of m.npcs ?? []) {
       if (OK_FIGUR.has(`${m.id.replace(/_.*/, '')}:${n.x},${n.y}`)) continue;
+      if (n.theke && m.interact?.[`${n.x},${n.y + 1}`]) continue;      // Wirt hinter dem Tresen: man spricht über den Tresen
       assert.ok(next(n.x, n.y), `Figur ${n.x},${n.y} ${n.trainer ?? n.look} nicht erreichbar`);
     }
     for (const k of Object.keys(m.interact ?? {})) {
