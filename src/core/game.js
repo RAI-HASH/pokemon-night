@@ -5,10 +5,12 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
-import { kraftUmstellen } from '../../data/abenteuer/faehigkeiten.js';
+import { kraftUmstellen, rang, FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
+import { AufwertSzene } from '../ui/aufwertszene.js';
+import { kopfgeldZaehlen, pechZaehlen, pechVorbei } from '../abenteuer/kopfgeld.js';
 import { ORTE } from '../../data/maps/orte.js';
 import { outfitVon } from '../../data/abenteuer/outfits.js';
-import { zyklus, truheBeute, teilen } from '../abenteuer/beute.js';
+import { zyklus, truheBeute, teilen, TRUHEN_TAKT_MIN } from '../abenteuer/beute.js';
 import { waffeFinden, zufallsWaffe } from '../abenteuer/waffenwahl.js';
 import { loadGame, saveGame, requestPersistentStorage, umrechnen } from './save.js';
 import { World } from '../world/world.js';
@@ -91,6 +93,11 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   laden: (f = 0) => beep(220 + f * 880, 0.035, 0, 0.035),                  // Felswurf lädt: Ton steigt
   meisterLaden: () => klang(80, 320, 1.45, { typ: 'sawtooth', volume: 0.05 }),
   meteor: (i = 0) => rumms(0.3, 700 - i * 80, 0.26),                       // jeder Meteor etwas tiefer
+  // düsterer Wald (leise, ab und zu)
+  waldBrummen: () => klang(55, 48, 2.2, { typ: 'sine', volume: 0.05 }),
+  ast: () => { rumms(0.06, 3200, 0.12); rumms(0.05, 2400, 0.08, 0.07); },
+  kraehe: () => { klang(900, 520, 0.16, { typ: 'sawtooth', volume: 0.035 }); klang(860, 480, 0.18, { typ: 'sawtooth', volume: 0.03, delay: 0.24 }); },
+  eule: () => { klang(420, 380, 0.28, { typ: 'sine', volume: 0.06 }); klang(400, 340, 0.5, { typ: 'sine', volume: 0.06, delay: 0.42 }); },
   wurf: () => klang(200, 600, 0.25, { typ: 'triangle', volume: 0.1 }),
   block: () => { beep(1400, 0.04, 0, 0.12); beep(2100, 0.05, 0.03, 0.08); },   // etwas prallt am Schild ab
   schild: () => { beep(520, 0.05); beep(780, 0.08, 0.04); },               // Schild hoch
@@ -226,8 +233,21 @@ export class Game {
       }
       this.abenteuer.zyklus = () => zyklus();                     // gleiche Truhen und Gegner für beide Spieler (alle 20 Minuten neu)
       this.abenteuer.onGegnerWeg = (id) => this.online?.gegnerWeg?.(id);
+      this.abenteuer.onBesiegt = (gg) => {                          // Kopfgelder zählen, Pech-Schutz für Sternsplitter
+        this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'gegner'));
+        if (gg.elite) this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'elite'));
+        if (!this.world.map.dorf && pechZaehlen(this.flags)) {
+          this.items.edel_sternsplitter = (this.items.edel_sternsplitter ?? 0) + 1;
+          this.dorf.meldung('Glück nach Pech: +1 Sternsplitter!');
+        }
+      };
+      this.abenteuer.onKombo = (n) => this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'kombo', n));
+      this.abenteuer.zuZweit = () => !!this.online?.zusammenHier?.() && !this.world.map.dorf;   // zu zweit: umfallen, statt gleich heimzumüssen
+      this.abenteuer.onBeleben = () => { this.online?.belebenSenden?.(); this.dorf.meldung('Du hilfst deinem Freund auf!'); };
       this.abenteuer.onTruhe = (stufe, sorte = 'holz') => {       // Welt-Truhe geöffnet: Beute (zu zweit 50/50)
         const b = truheBeute(stufe, this.flags, Math.random, sorte);
+        if (b.items.edel_sternsplitter) pechVorbei(this.flags);
+        setTimeout(() => this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'truhe')), 0);
         this.money += b.muenzen;
         for (const [id, n] of Object.entries(b.items)) this.items[id] = (this.items[id] ?? 0) + n;
         const zeilen = [`${sorte === 'gold' ? 'Eine GOLDTRUHE!' : sorte === 'silber' ? 'Eine Silbertruhe!' : 'Eine Truhe!'} +${b.muenzen} ${MONEY_NAME}`, ...Object.entries(b.items).map(([id, n]) => `+${n} ${ITEMS[id]?.name ?? id}`)];
@@ -252,6 +272,12 @@ export class Game {
     this.playtime = saved?.playtime ?? 0;
     this.dialog = new Dialog();
     this.banner = this.banner ?? new OrtsBanner();
+    this.aufwertBild = this.aufwertBild ?? new AufwertSzene();
+    this.aufwertSzene = (name, st, klasse) => {                       // Fähigkeit aufgewertet: Strahlenkranz und „STUFE n“
+      const f = Object.values(FAEHIGKEITEN).find((x) => x.name === name && x.klasse === klasse);
+      this.aufwertBild.start(name, st, rang(st), f?.meister ?? '');
+      ABENTEUER_TOENE[st >= 20 ? 'meister' : 'kombo']?.();
+    };
     this.shop = new Shop({
       getItems: () => this.items,
       getMoney: () => this.money,
@@ -1216,7 +1242,28 @@ export class Game {
     }
     this.dorf.update(dt);
     this.dungeon?.update();
+    if (this.abenteuer) this.abenteuer.partnerLiegt = this.online?.partnerLiegt?.() ?? null;
+    if (this.world.fx?.duester) {                                      // düsterer Wald: ab und zu ein Geräusch aus dem Dunkel
+      this._waldT = (this._waldT ?? 6) - dt;
+      if (this._waldT <= 0) {
+        const nacht = this.world.fx?.phase === 'nacht' || this.world.fx?.phase === 'abend';
+        const liste = nacht ? ['eule', 'ast', 'waldBrummen', 'eule'] : ['kraehe', 'ast', 'waldBrummen', 'kraehe'];
+        ABENTEUER_TOENE[liste[Math.floor(Math.random() * liste.length)]]?.();
+        this._waldT = 6 + Math.random() * 9;
+      }
+    }
     this.online.update(dt);
+  }
+
+  /** Erledigte Kopfgelder: Lohn auszahlen und melden. */
+  kopfgeldLohn(fertig) {
+    for (const k of fertig ?? []) {
+      this.money += k.lohn;
+      if (k.splitter) this.items.edel_sternsplitter = (this.items.edel_sternsplitter ?? 0) + 1;
+      this.dorf.meldung(`Kopfgeld erledigt! ${k.text}: +${k.lohn} ${MONEY_NAME}${k.splitter ? ' +1 Sternsplitter' : ''}`);
+      ABENTEUER_TOENE.kombo?.();
+    }
+    if (fertig?.length) this.save();
   }
 
   /** Münzen im Abenteuer: kleines Münzsymbol und Zahl unter der Uhr; zählt hoch und pulsiert, wenn Geld dazukommt. */
@@ -1253,7 +1300,7 @@ export class Game {
       return;
     }
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
-    zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera);   // Düsterwald-Stimmung (src/world/stimmung.js)
+    zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera, this.world);   // Düsterwald-Stimmung (src/world/stimmung.js)
     if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
@@ -1277,9 +1324,22 @@ export class Game {
       const uhrY = Math.round(T * 0.3 + s * (schl !== null ? 22 : 11));
       zeichneWeltuhr(ctx, Math.round(T * 0.3), uhrY, T, this.zeit?.phase ? { ...wz, phase: this.zeit.phase } : wz);   // Weltuhr (src/ui/weltuhr.js)
       this._muenzZaehler(ctx, Math.round(T * 0.3), uhrY + Math.round(T * 1.05), T);
+      if (this.world.map.encounters && !this.world.map.indoor && !this.world.map.dg && !this.world.map.dorf) {   // draußen: wann kommen neue Truhen?
+        const rest = Math.max(0, (zyklus() + 1) * TRUHEN_TAKT_MIN * 60 - Date.now() / 1000);
+        const tx = `Neue Truhen in ${Math.floor(rest / 60)}:${String(Math.floor(rest % 60)).padStart(2, '0')}`;
+        ctx.font = `bold ${Math.round(T * 0.4)}px "Trebuchet MS", Arial, sans-serif`;
+        ctx.textBaseline = 'top';
+        const ty = uhrY + Math.round(T * 1.65);
+        ctx.fillStyle = '#1d1a2e';
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctx.fillText(tx, Math.round(T * 0.3) + ox, ty + oy);
+        ctx.fillStyle = '#e8dcb0';
+        ctx.fillText(tx, Math.round(T * 0.3), ty);
+        ctx.textBaseline = 'alphabetic';
+      }
     }
     this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dorf.render(ctx, canvas.width, canvas.height, T);
+    this.aufwertBild?.render(ctx, canvas.width, canvas.height, T);   // Aufwert-Feier (src/ui/aufwertszene.js)
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.auswahl.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);

@@ -7,7 +7,7 @@
 //   Vorraum  Lagertruhe (Sachen aus dem Beutel ablegen und wieder holen), Heilbrunnen, Portal nach Hause.
 
 import { MAPS } from '../../data/maps/index.js';
-import { VORRAUM, VORRAUM_ANKUNFT, ANZAHL_KAMMERN } from '../../data/maps/dungeon.js';
+import { VORRAUM, VORRAUM_ANKUNFT, ANZAHL_KAMMERN, kammerId, torVon, KAMMERN } from '../../data/maps/dungeon.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
 import { GEGNER_ARTEN } from './abenteuer.js';
@@ -15,10 +15,17 @@ import { kammerBeute } from './dungeonbeute.js';
 import { waffeFinden } from './waffenwahl.js';
 import { ruestungFinden } from './ruestung.js';
 import { jingle } from '../core/audio.js';
+import { kopfgeldZaehlen } from './kopfgeld.js';
 
 const fanfare = () => { if (typeof window !== 'undefined') jingle(); };   // in Tests (ohne Browser) still
 
 const name = (id) => ITEMS[id]?.name ?? DORF_ITEMS[id]?.name ?? id;
+
+/** Ab dieser Kammer darf man starten, wenn man den Boss davor einmal besiegt hat. */
+export const ABKUERZUNG_KAMMER = 6;
+
+/** Sekunden als „m:ss“. */
+export function zeitText(s) { const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 
 export class Dungeon {
   constructor(g) {
@@ -26,8 +33,9 @@ export class Dungeon {
     this.hatteGegner = false;
   }
 
-  get lauf() { return (this.g.flags.dgLauf ??= { klar: {}, offen: {}, fremdOffen: {} }); }
-  neuerLauf() { this.g.flags.dgLauf = { klar: {}, offen: {}, fremdOffen: {} }; }
+  get lauf() { return (this.g.flags.dgLauf ??= { klar: {}, offen: {}, fremdOffen: {}, start: Date.now() }); }
+  neuerLauf(abkuerzung = false) { this.g.flags.dgLauf = { klar: {}, offen: {}, fremdOffen: {}, start: Date.now(), abk: abkuerzung }; }
+  get rekord() { return (this.g.flags.dgRekord ??= { kammer: 0, zeit: 0, solo: 0, zuZweit: 0 }); }
   imDungeon(map = this.g.world?.map) { return !!map?.dg; }
   klar(n) { return !!this.lauf.klar[n]; }
 
@@ -54,10 +62,17 @@ export class Dungeon {
 
   /** Oben aus der 10. Kammer hinaus: alle Kammern geschafft. */
   fertig() {
+    const l = this.lauf, r = this.rekord;
+    const zeit = Math.round((Date.now() - (l.start ?? Date.now())) / 1000);
+    const zuZweit = !!this.g.online?.zusammenHier?.();
+    if (zuZweit) r.zuZweit++; else r.solo++;
+    r.kammer = ANZAHL_KAMMERN;
+    const neu = !l.abk && zeit > 0 && (!r.zeit || zeit < r.zeit);       // Bestzeit zählt nur für ganze Läufe ab Kammer 1
+    if (neu) r.zeit = zeit;
     this.neuerLauf();
     this.g.flags.dgSiege = (this.g.flags.dgSiege ?? 0) + 1;
     fanfare();
-    this.g.dialog.open(['Du hast alle zehn Kammern bezwungen!', `Das ist dein ${this.g.flags.dgSiege}. Sieg. Die Kammern füllen sich wieder mit Gegnern ...`, 'Bereit für den nächsten Lauf? Die Truhen sind wieder voll.']);
+    this.g.dialog.open(['Du hast alle zehn Kammern bezwungen!', `Das ist dein ${this.g.flags.dgSiege}. Sieg${l.abk ? ' (ab Kammer 6)' : ` in ${zeitText(zeit)}`}.${neu ? ' NEUE BESTZEIT!' : ''}`, 'Die Kammern füllen sich wieder mit Gegnern ... Bereit für den nächsten Lauf?']);
   }
 
   /** Nach jedem Kartenwechsel (nachdem die Gegner aufgestellt sind). */
@@ -78,6 +93,12 @@ export class Dungeon {
   /** Kammer leer: Tor auf, Truhen erscheinen. selbst = hier besiegt (sonst kam es vom Mitspieler). */
   _geschafft(n, selbst) {
     this.lauf.klar[n] = true;
+    if (n > this.rekord.kammer) this.rekord.kammer = n;                 // Rekordtafel: tiefste Kammer
+    if (selbst) this.g.kopfgeldLohn?.(kopfgeldZaehlen(this.g.flags, 'kammer', n));
+    if (n === ABKUERZUNG_KAMMER - 1 && !this.g.flags.dgAbkuerzung) {    // Flammenschädel besiegt: Abkürzung frei
+      this.g.flags.dgAbkuerzung = true;
+      this.g.dorf.meldung('Die linke Dämonenstatue im Vorraum erwacht: Abkürzung zu Kammer 6!');
+    }
     const w = this.g.world, a = this.g.abenteuer;
     if (w.map.dg?.kammer === n && a) {
       const t = w.map.dg.tor;
@@ -161,6 +182,34 @@ export class Dungeon {
       return;
     }
     if (was === 'lager') this._lager();
+    if (was === 'abkuerzung') this._abkuerzung();
+    if (was === 'rekorde') this._rekorde();
+  }
+
+  /** Linke Statue: nach dem Sieg über den Flammenschädel direkt in Kammer 6 (die Truhen 1–5 gibt es dann nicht). */
+  _abkuerzung() {
+    const g = this.g;
+    if (!g.flags.dgAbkuerzung) { g.dialog.open(['Eine Dämonenstatue. In den Sockel ist geritzt:', '„Wer den Flammenschädel in Kammer 5 bezwingt, dem öffne ich den Weg in die Tiefe.“']); return; }
+    g.auswahl.open({
+      title: 'Die Statue flüstert: Wohin?',
+      rows: [{ label: 'Kammer 1 (ganzer Lauf, Bestzeit zählt)', n: 1 }, { label: `Kammer ${ABKUERZUNG_KAMMER} (Abkürzung)`, n: ABKUERZUNG_KAMMER }, { label: 'Hierbleiben', zurueck: true }],
+      footer: 'Mit der Abkürzung fehlen die Truhen der Kammern 1 bis 5.',
+      onWahl: (row) => {
+        if (row.zurueck || row.n === 1) return;
+        this.neuerLauf(true);
+        const z = torVon(KAMMERN[ABKUERZUNG_KAMMER - 1]);
+        g.ton?.('wirbel');
+        g._warp({ map: kammerId(ABKUERZUNG_KAMMER), x: z.unten.x, y: z.unten.y - 2, dir: 'up' });
+      },
+    });
+  }
+
+  /** Rechte Statue: Rekordtafel. */
+  _rekorde() {
+    const r = this.rekord;
+    this.g.dialog.open(['Die Augen der Statue glühen. Auf dem Sockel erscheinen Zahlen:',
+      `Tiefste Kammer: ${r.kammer || '–'} von ${ANZAHL_KAMMERN}   Bestzeit: ${r.zeit ? zeitText(r.zeit) : '–'}`,
+      `Siege allein: ${r.solo}   Siege zu zweit: ${r.zuZweit}`]);
   }
 
   /** Lagertruhe: Sachen aus dem Beutel einlagern oder herausholen (flags.dgLager). */

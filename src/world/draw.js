@@ -61,7 +61,27 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const pick = (n, shift) => (h >> shift) % n;
 
   // ---------- Bausteine ----------
+  const duesterGras = () => {
+    r(0, 0, 16, 16, '#3c6338');
+    r(pick(14, 17), pick(14, 21), 1, 1, '#32552f');
+    r(pick(14, 25), pick(14, 1), 1, 1, '#466f40');
+    r(2 + pick(4, 2), 3 + pick(3, 5), 2, 1, '#2a4826');
+    r(9 + pick(4, 7), 10 + pick(4, 9), 2, 1, '#2a4826');
+    r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#557d48');
+    const nahBaum = ['tree', 'pine'].some((n) => [nb(0, -1), nb(-1, 0), nb(1, 0)].includes(n));
+    if (nahBaum && h % 3 === 0) {                                   // Wurzeln kriechen aus dem Wald
+      const W1 = '#3a2a1c', W2 = '#57412b';
+      r(0, 2 + pick(3, 3), 5, 1, W1); r(4, 3 + pick(3, 3), 4, 1, W1); r(7, 4 + pick(3, 3), 1, 3, W1); r(1, 1 + pick(3, 3), 3, 1, W2);
+    }
+    if (h % 11 === 0) {                                              // Dornenranke
+      const D1 = '#2a1e24', D2 = '#4a3240';
+      r(2, 11, 11, 1, D1); r(3, 10, 1, 1, D2); r(6, 12, 1, 1, D2); r(9, 10, 1, 1, D2); r(12, 12, 1, 1, D2);
+      r(5, 9, 1, 2, D1); r(10, 12, 1, 2, D1);
+    }
+    if (h % 7 === 1) { r(4 + pick(6, 3), 5 + pick(6, 6), 2, 1, '#6a5030'); r(9 + pick(4, 8), 2 + pick(5, 10), 1, 1, '#7a5a34'); }   // welkes Laub
+  };
   const grass = () => {
+    if (fx.duester) { duesterGras(); return; }                      // düsterer Wald: dunkles Moos, Wurzeln, Dornen, welkes Laub
     r(0, 0, 16, 16, '#6cc04a');                                     // eine Farbe über alle Felder: kein Schachbrett, keine Vierecke
     r(pick(14, 17), pick(14, 21), 1, 1, '#5fb042');                 // feine Sprenkel (je Feld anders)
     r(pick(14, 25), pick(14, 1), 1, 1, '#79cc56');
@@ -266,6 +286,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     leaf: { O: '#173d1d', h: '#7fd46a', m: '#4caa48', d: '#2f8038', D: '#1f5a2a', canopy: '#1b4a24' },
     pine: { O: '#132f22', h: '#6cc48a', m: '#36905a', d: '#25704a', D: '#1a5238', canopy: '#16402c' },
     kirsch: { O: '#4a1a32', h: '#ffd8ec', m: '#f4a8cc', d: '#d878a8', D: '#a85080', canopy: '#7a3058' },
+    leafDuester: { O: '#0c1f10', h: '#3f7a3c', m: '#2a5c2c', d: '#1e4622', D: '#143318', canopy: '#0f2814' },
+    pineDuester: { O: '#0a1a14', h: '#3a6e50', m: '#22503a', d: '#183e2e', D: '#112e22', canopy: '#0c2219' },
+    tot: { O: '#1a1410', h: '#7a6a58', m: '#544638', d: '#3e342a', D: '#2a221c', canopy: '#1f1a15' },   // welker, kahler Baum
   };
   const LEAF = [
     '.....OOOOOO.....',
@@ -304,7 +327,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (g === 'grass') grass(); else drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);
   };
   const treeTile = (pine, obst = null) => {
-    const C = obst === 'kirsch' ? TREE_COL.kirsch : TREE_COL[pine ? 'pine' : 'leaf'];
+    const C = obst === 'kirsch' ? TREE_COL.kirsch : fx.duester ? (!pine && h % 9 === 0 ? TREE_COL.tot : TREE_COL[pine ? 'pineDuester' : 'leafDuester']) : TREE_COL[pine ? 'pine' : 'leaf'];
     const g = groundName();
     const dy = fx.nurKrone ? -KRONE_UEBERHANG : 0;                  // Krone ragt nach oben ins Feld dahinter (wie bei den DS-Spielen)
     if (!fx.nurKrone) {
@@ -367,16 +390,18 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       groundShadow();
       break;
 
-    case 'path':
-      r(0, 0, 16, 16, '#dcc48e');
-      r(0, 0, 16, 1, '#e8d4a2');
-      r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, '#c8ac74');
-      r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, '#c8ac74');
-      if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, '#a88c58');
-      edges(wegRand, 2, '#c4a870', '#e8d4a2');                      // Wegrand zum Gras (und Schnee, Asche) hin
-      rundeEcken(wegRand, '#c4a870');                                 // runde Ecken statt Vierecke
+    case 'path': {
+      const P = fx.duester ? ['#8a7650', '#9a8660', '#76643e', '#5e4e30', '#706040'] : ['#dcc48e', '#e8d4a2', '#c8ac74', '#a88c58', '#c4a870'];   // düsterer Wald: matschiger Pfad
+      r(0, 0, 16, 16, P[0]);
+      r(0, 0, 16, 1, P[1]);
+      r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, P[2]);
+      r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, P[2]);
+      if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, P[3]);
+      edges(wegRand, 2, P[4], P[1]);                                  // Wegrand zum Gras (und Schnee, Asche) hin
+      rundeEcken(wegRand, P[4]);                                      // runde Ecken statt Vierecke
       groundShadow();
       break;
+    }
 
     case 'sand':
       r(0, 0, 16, 16, '#f0dca0');
@@ -396,16 +421,17 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
 
     case 'water': {
-      r(0, 0, 16, 16, '#3a7bd5');
-      r(0, 8, 16, 8, '#2f68bd');                                     // tieferes Wasser unten
+      const Wc = fx.duester ? ['#1e3a44', '#16303a', '#4a7a80', '#3a6670', '#2a525c', '#7aa0a0', '#5a8488'] : ['#3a7bd5', '#2f68bd', '#9fcdf8', '#7fb4ee', '#5a97e0', '#e4f6ff', '#8ec8f5'];   // düsterer Wald: schwarzer Weiher
+      r(0, 0, 16, 16, Wc[0]);
+      r(0, 8, 16, 8, Wc[1]);                                         // tieferes Wasser unten
       const wave = Math.floor(time * 2 + tx + ty) % 2;
-      r(1 + wave * 5, 3, 5, 1, '#9fcdf8');
-      r(9 - wave * 5, 6, 4, 1, '#7fb4ee');
-      r(2 + wave * 4, 11, 5, 1, '#5a97e0');
-      r(10 - wave * 3, 13, 4, 1, '#7fb4ee');
-      if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, '#ffffff');   // Glitzern
-      edges((n) => !!n && n !== 'water' && n !== 'seerose' && n !== 'bruecke', 2, '#e4f6ff', '#8ec8f5');      // Uferschaum
-      rundeEcken((n) => !!n && BODEN_FARBE[n] !== undefined, '#e4f6ff');   // runde Buchten statt eckiger Ufer
+      r(1 + wave * 5, 3, 5, 1, Wc[2]);
+      r(9 - wave * 5, 6, 4, 1, Wc[3]);
+      r(2 + wave * 4, 11, 5, 1, Wc[4]);
+      r(10 - wave * 3, 13, 4, 1, Wc[3]);
+      if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, fx.duester ? '#a0c8c0' : '#ffffff');   // Glitzern
+      edges((n) => !!n && n !== 'water' && n !== 'seerose' && n !== 'bruecke', 2, Wc[5], Wc[6]);      // Uferschaum
+      rundeEcken((n) => !!n && BODEN_FARBE[n] !== undefined, Wc[5]);   // runde Buchten statt eckiger Ufer
       break;
     }
 
@@ -419,7 +445,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
 
     case 'tallgrass': {                                              // hohes Gras: Büschel versetzt wie Ziegel, Wind wiegt die Spitzen als Welle über das Feld
-      r(0, 0, 16, 16, '#2c7c2e');                                    // eine Farbe über alle Felder: keine Quadrate
+      r(0, 0, 16, 16, fx.duester ? '#1e4a24' : '#2c7c2e');           // eine Farbe über alle Felder: keine Quadrate (düsterer Wald: dunkler)
       r(0, 7, 16, 1, 'rgba(8,40,18,0.22)');
       const STAMP = [                                               // L hell, M mittel, D dunkel, . leer
         '....L....',
@@ -431,7 +457,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         '..DMMMD..',
         '...DDD...',
       ];
-      const COL = { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };
+      const COL = fx.duester ? { L: '#7aa860', M: '#3a7a34', D: '#1e5424' } : { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };   // düsterer Wald: gedämpft
       // Windwelle: wandert langsam in Weltkoordinaten von links nach rechts, dadurch hängen benachbarte Büschel zusammen
       const wind = (gx, gy) => Math.sin(time * 2.1 - gx * 0.045 - gy * 0.02) + 0.45 * Math.sin(time * 3.7 - gx * 0.09);
       const stamp = (sx, sy) => {
@@ -865,6 +891,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     // ---------- Wald und Höhle ----------
     case 'forestFloor':
+      if (fx.duester) { r(0, 0, 16, 16, '#26392a'); r(pick(14, 17), pick(14, 21), 1, 1, '#1e2f22'); r(1 + pick(10, 3), 2 + pick(10, 6), 2, 1, '#5a3e22'); r(6 + pick(8, 9), 9 + pick(5, 12), 2, 1, '#6a4a28'); r(2 + pick(6, 14), 12, 3, 1, '#1c2c1e'); break; }   // düsterer Waldboden
       r(0, 0, 16, 16, '#3f8a3a');
       r(pick(14, 17), pick(14, 21), 1, 1, '#367c32');                // feine Sprenkel statt Schachbrett
       r(1 + pick(10, 3), 2 + pick(10, 6), 2, 1, '#b8742c');         // Laub

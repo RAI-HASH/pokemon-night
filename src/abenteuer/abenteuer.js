@@ -201,6 +201,25 @@ export class Abenteuer {
   /** Alle Herzen wieder voll (Pflegehaus, Gasthof, Aufwachen). */
   heilen() { this.herzen.hp = this.herzen.max; }
 
+  /** Zu zweit wiederbelebt: aufstehen mit zwei Herzen, kurz unverwundbar. */
+  beleben() {
+    if (!this.ohnmacht) return;
+    this.ohnmacht = null;
+    this.herzen.hp = Math.min(this.herzen.max, 4);
+    this.unverwundbar = 2;
+    const p = this._spieler;
+    if (p) { this._heilFunken(p); for (let i = 0; i < 3; i++) this.ringe.push({ x: p.fx + 0.5, y: p.fy + 0.6, t: -i * 0.1, dauer: 0.45, gross: 1 + i * 0.5, farbe: i % 2 ? '#ffffff' : '#9affc0' }); }
+    this.ton('kombo');
+  }
+
+  /** Steht man neben dem liegenden Mitspieler? (partnerLiegt = seine Mitte, gesetzt von game.js) */
+  _belebeNah(world) {
+    const q = this.partnerLiegt;
+    if (!q || this.ohnmacht) return false;
+    const [px, py] = this._mitte(world.p);
+    return Math.hypot(px - q[0], py - q[1]) < 1.6;
+  }
+
   /** Neue Karte betreten: Gegner verteilen, alte Funde weg. */
   neueKarte(world) {
     this._spieler = world.p;
@@ -316,7 +335,8 @@ export class Abenteuer {
 
   /** A gedrückt und vor dir ist nichts zum Reden: Schwertschlag (Krieger) oder Arkankugel (Magier). */
   schwert(world) {
-    if (world.p.sprung || world.p.rutsch || this.sprint || this.schild) return;
+    if (world.p.sprung || world.p.rutsch || this.sprint || this.schild || this.ohnmacht) return;
+    if (this._belebeNah(world)) return;                                  // neben dem liegenden Mitspieler: A = wiederbeleben
     const doppel = this.time - (this._aT ?? -9) < 0.32;
     this._aT = this.time;
     const v = this._v ?? { x: 0, y: 0 };
@@ -419,6 +439,32 @@ export class Abenteuer {
     this.ton('wurf');
   }
 
+  /** Zu zweit: „Hilfe!“ über dem Liegenden, beim anderen ein Ring mit Fortschritt und „A halten“. */
+  _belebenBild(ctx, world, T, camX, camY) {
+    const schrift = (text, x, y, farbe) => {
+      ctx.font = `bold ${Math.round(T * 0.4)}px "Trebuchet MS", Arial, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1d1a2e';
+      for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) ctx.fillText(text, x + ox, y + oy);
+      ctx.fillStyle = farbe; ctx.fillText(text, x, y);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    };
+    if (this.ohnmacht) {
+      const p = world.p, x = (p.fx + 0.5) * T - camX, y = (p.fy - 0.4) * T - camY;
+      schrift(`Hilfe! (${Math.ceil(this.ohnmacht.dauer - this.ohnmacht.t)})`, x, y, Math.floor(this.time * 3) % 2 ? '#ffb0b0' : '#ffffff');
+    }
+    const q = this.partnerLiegt;
+    if (q) {
+      const x = q[0] * T - camX, y = q[1] * T - camY, f = Math.min(1, (this.belebenT ?? 0) / 2);
+      ctx.strokeStyle = '#9affc0'; ctx.lineWidth = Math.max(2, T * 0.08);
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(this.time * 6);
+      ctx.beginPath(); ctx.ellipse(x, y + T * 0.2, T * 0.8, T * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (f > 0) { ctx.lineWidth = Math.max(3, T * 0.12); ctx.beginPath(); ctx.arc(x, y - T * 0.6, T * 0.35, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke(); }
+      schrift(this._belebeNah(world) ? 'A halten: aufhelfen' : 'Hilf deinem Freund!', x, y - T * 1.2, '#9affc0');
+    }
+  }
+
   /** Magier lädt den Felswurf: Funken werden zur Hand gesogen, der Ton steigt, bereit = schneller Takt. */
   _ladeSog(px, py, dt) {
     const l = this.laden, lz = this._ladeZeit(true), f = Math.min(1, l.t / lz);
@@ -454,6 +500,7 @@ export class Abenteuer {
     const k = this.kombo && this.time - this.kombo.t < 1.6 ? this.kombo : { n: 0 };
     k.n++; k.t = this.time; k.pop = 0.15;
     this.kombo = k;
+    if (k.n >= 10 && k.n % 5 === 0) this.onKombo?.(k.n);
     if (k.n !== 10 && k.n !== 25 && k.n !== 50) return;
     const p = this._spieler;
     if (!p) return;
@@ -500,6 +547,18 @@ export class Abenteuer {
     if (this._ruck?.t > 0) this._ruck.t -= dt;            // Treffer-Stopp: alles hält kurz an
     this.unverwundbar = Math.max(0, this.unverwundbar - dt);
     const p = world.p;
+    if (this.ohnmacht) {                                                 // zu zweit umgefallen: liegen bleiben, bis der andere hilft
+      this.ohnmacht.t += dt;
+      if (this.ohnmacht.t >= this.ohnmacht.dauer || !this.zuZweit?.()) { this.ohnmacht = null; this.heilen(); this.onTod(); return false; }
+      input = null;
+    }
+    if (this._belebeNah(world) && input?.isDown?.('a')) {                // A halten neben dem Liegenden: nach 2 Sekunden steht er wieder
+      this.belebenT = (this.belebenT ?? 0) + dt;
+      if (Math.floor(this.belebenT * 8) !== Math.floor((this.belebenT - dt) * 8)) this.teilchen.push({ x: this.partnerLiegt[0] + (this.zufall() - 0.5), y: this.partnerLiegt[1], vx: 0, vy: -1.6, farbe: '#9affc0', t: 0, dauer: 0.5, fall: -0.1, hell: true });
+      if (this.belebenT >= 2) { this.belebenT = 0; this.onBeleben?.(); this.ton('kombo'); this.partnerLiegt = null; }
+      const echt = input;                                                // nicht gleichzeitig zaubern oder laufen
+      input = Object.assign(Object.create(echt), { isDown: (k) => (k === 'a' ? false : echt.isDown(k)), vec: { x: 0, y: 0 } });
+    } else this.belebenT = 0;
     this._w = werte(this.flags);                                         // Rüstung und Waffe: Wirkungen für dieses Bild
     if (this._w.heil) {                                                  // Lebensstein: heilt langsam von selbst
       this._heilT = (this._heilT ?? 0) + dt;
@@ -1109,6 +1168,7 @@ export class Abenteuer {
     this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.35, gross: 1.5, farbe: '#ffe8a0' });
     if (!o.fern) this.onGegnerWeg?.(g.boss ? 'boss' : g.id);
     if (!o.fern) { this.serie = (this.serie ?? 0) + 1; if (this.serie === 10 || this.serie === 25 || this.serie === 50) this._serieMeldung(); }
+    if (!o.fern) this.onBesiegt?.(g);                                     // Kopfgelder, Pech-Schutz (game.js)
     this.gegner.splice(this.gegner.indexOf(g), 1);
     if (o.element === 'seele' && !o.fern && !g.boss) this._seelenKnall(world, gx, gy);   // Seelenwaffe: der Besiegte explodiert
     if (g.boss) {                                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
@@ -1389,6 +1449,7 @@ export class Abenteuer {
 
   /** Schaden in halben Herzen (Gegner, Kugeln, Flammen). true = zusammengebrochen. */
   schaden(n = 1) {
+    if (this.ohnmacht) return false;
     if (this.unverwundbar > 0 || this.sprint) return false;
     if (this.schild) { this._blocken(); return false; }
     if (this._w.schutz && this.zufall() < this._w.schutz) {             // Rüstung: der Treffer prallt ab
@@ -1411,6 +1472,10 @@ export class Abenteuer {
     this.serie = 0;
     const sp = this._spieler;
     if (sp) this.zahlen.push({ x: sp.fx + 0.5, y: sp.fy - 0.3, n: `-${n}`, t: 0, farbe: '#ff6a6a', stark: true, vx: 0 });
+    if (this.herzen.hp <= 0 && this.zuZweit?.()) {                     // zu zweit: liegen bleiben, der andere kann helfen (12 Sekunden)
+      this.herzen.hp = 0; this.schub = { x: 0, y: 0 }; this.ohnmacht = { t: 0, dauer: 12 }; this.laden = null; this.schlag = null; this.sprint = null; this.schild = null;
+      return true;
+    }
     if (this.herzen.hp <= 0) { this.heilen(); this.schub = { x: 0, y: 0 }; this.onTod(); return true; }
     return false;
   }
@@ -1612,6 +1677,7 @@ export class Abenteuer {
       const sch = this.schild;
       out.push({ y: p.fy + 0.02, draw: () => zeichneSchild(ctx, mx, my, T, blickWinkel(p), this.time, sch.treffer > 0 ? (sch.treffer -= 1 / 60) : 0) });
     }
+    if (this.ohnmacht || this.partnerLiegt) out.push({ y: 998.6, draw: () => this._belebenBild(ctx, world, T, camX, camY) });
     out.push({ y: 999, draw: () => {
       zeichneTreffer(ctx, T, camX, camY, this);
       for (const g of this.gegner) if (g.ko > 0) zeichneSterne(ctx, (g.fx + 0.5) * T - camX, (g.fy - 0.15 - g.hoch * 0.45) * T - camY, T, this.time);

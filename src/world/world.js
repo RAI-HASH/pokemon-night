@@ -8,6 +8,7 @@ import { drawTile, drawPlayer, drawPerson, drawSitzend, drawPlate, MIT_KRONE } f
 import { jetActive, forcedDir } from './movement.js';
 import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
+import { WALD_KARTEN } from '../../data/maps/stimmung.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
 import { ringOffen } from './platz.js';
 import { zeichneTier } from '../dorf/tierbild.js';
@@ -51,7 +52,7 @@ export class World {
     this.hinweise = new Set();      // frei laufend: welche Sperren-Hinweise auf dieser Karte schon kamen (einmal pro Besuch)
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
     this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
-    if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; }   // Aussehen der Arena-Dreher
+    if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; this.fx.duester = WALD_KARTEN.has(map.id); }   // düsterer Wald: dunkle Farben (draw.js)   // Aussehen der Arena-Dreher
   }
 
   /** Das Zeichen eines Feldes; aufgehobene Fundstücke sind weg (an ihrer Stelle steht "leave" oder Gras). */
@@ -440,8 +441,10 @@ export class World {
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     if (this.env && isOutdoor(this.map)) {
-      drawCritters(ctx, this.critters, { time: this.time, T, camX, camY, W, H, phase: this.env.phase, weather: this.env.weather });   // Schmetterlinge, Glühwürmchen
-      drawBirds(ctx, { time: this.time, T, W, H, phase: this.env.phase, weather: this.env.weather });
+      if (!this.fx.duester) {                                          // im düsteren Wald: Motten und Krähen statt Schmetterlinge und Vögel (stimmung.js)
+        drawCritters(ctx, this.critters, { time: this.time, T, camX, camY, W, H, phase: this.env.phase, weather: this.env.weather });   // Schmetterlinge, Glühwürmchen
+        drawBirds(ctx, { time: this.time, T, W, H, phase: this.env.phase, weather: this.env.weather });
+      }
       drawAtmosphere(ctx, W, H, T, this.time, this.env);   // Tageszeit und Wetter
     }
 

@@ -402,6 +402,15 @@ export class Online {
     return { id: ortVon(m) ?? 'startdorf', name, text: MAPS[m]?.name ?? m };
   }
 
+  /** Dem liegenden Mitspieler aufhelfen. */
+  belebenSenden() {
+    if (!this.kanal || !this.zusammenHier()) return;
+    this.kanal.send({ type: 'broadcast', event: 'beleben', payload: { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id) } });
+  }
+
+  /** Liegt der andere gerade am Boden (am selben Ort)? Dann seine Mitte, sonst null. */
+  partnerLiegt() { return this.zusammenHier() && this.andere?.k ? this.partnerMitte() : null; }
+
   /** Körpermitte des anderen in Feldern (damit die Gegner auch auf ihn losgehen). */
   partnerMitte() {
     const a = this.andere;
@@ -467,6 +476,9 @@ export class Online {
       this.andere = { ...payload, t: performance.now(), sx: gleich ? a.sx : payload.x, sy: gleich ? a.sy : payload.y, hx: gleich ? a.hx : undefined, hy: gleich ? a.hy : undefined };
     });
     k.on('broadcast', { event: 'beute' }, ({ payload }) => this._beuteBekommen(payload));
+    k.on('broadcast', { event: 'beleben' }, ({ payload }) => {           // der andere hat mir aufgeholfen
+      if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) { this.g.abenteuer?.beleben(); this.g.dorf?.meldung(`${this.freund()?.name ?? 'Dein Mitspieler'} hilft dir auf!`); }
+    });
     k.on('broadcast', { event: 'gegnerweg' }, ({ payload }) => {        // der andere hat am selben Ort einen Gegner besiegt
       if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.abenteuer?.entfernen(this.g.world, payload.id);
     });
@@ -507,6 +519,7 @@ export class Online {
     const p = this.g.world.p;
     const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir8?.includes(p.dir) ? p.dir8 : p.dir, w: !!p.moving };
     if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];
+    if (this.g.abenteuer?.ohnmacht) pos.k = 1;                          // liegt am Boden: der andere kann helfen
     const ok = outfitKey(this.g.flags);
     if (ok) pos.o = ok;                                                             // dein Outfit (Magier/Krieger)   // sitzt gerade (Bank, Lagerfeuer ...)
     const tier = this.g.world.map.dorf ? this.g.dorf.leben.haustierPos?.() : null;

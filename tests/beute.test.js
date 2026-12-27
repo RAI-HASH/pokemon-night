@@ -166,3 +166,27 @@ test('Doppelte Waffen machen sie stärker (bis +5), danach werden sie zu Edelste
   const a = new Abenteuer({ flags: { ...flags, klasse: 'krieger', waffe: { krieger: 'eisenklinge' } }, herzen: { max: 6, hp: 6 } });
   assert.equal(a.waffe().bonus, WAFFEN.eisenklinge.bonus + 5, 'die Waffe ist stärker');
 });
+
+test('Zu zweit: wer umfällt, bleibt liegen; der andere hilft mit 2 Sekunden A halten', () => {
+  const opfer = new Abenteuer({ flags: { herzen: { max: 6, hp: 1 } }, onTod: () => { opfer.tot = true; } });
+  opfer.zuZweit = () => true;
+  opfer._spieler = { fx: 5, fy: 5 };
+  opfer.unverwundbar = 0;
+  opfer.schaden(1);
+  assert.ok(opfer.ohnmacht, 'liegt am Boden statt heimzumüssen');
+  assert.equal(opfer.tot, undefined);
+  assert.equal(opfer.schaden(1), false, 'am Boden kein weiterer Schaden');
+  opfer.beleben();
+  assert.equal(opfer.ohnmacht, null);
+  assert.equal(opfer.herzen.hp, 4);
+  const allein = new Abenteuer({ flags: { herzen: { max: 6, hp: 1 } }, onTod: () => { allein.tot = true; } });
+  allein.unverwundbar = 0; allein._spieler = { fx: 5, fy: 5 };
+  allein.schaden(1);
+  assert.equal(allein.tot, true, 'allein: wie bisher heim');
+  const helfer = new Abenteuer({ flags: {} });
+  helfer.partnerLiegt = [5.5, 5.6];
+  let geholfen = 0;
+  helfer.onBeleben = () => geholfen++;
+  const p = { fx: 5, fy: 5, x: 5, y: 5, dir: 'down' };
+  assert.equal(helfer._belebeNah({ p }), true);
+});

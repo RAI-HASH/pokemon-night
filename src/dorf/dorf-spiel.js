@@ -2,7 +2,7 @@
 // kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
 
 import { OUTFITS, OUTFIT_TEILE, outfitVon, outfitTeile } from '../../data/abenteuer/outfits.js';
-import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN, SAMMELWAFFEN } from '../../data/abenteuer/waffen.js';
+import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN, SAMMELWAFFEN, SELTENHEIT } from '../../data/abenteuer/waffen.js';
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
@@ -28,7 +28,8 @@ import { formular } from '../ui/formular.js';
 import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN, GIESSEN_ANSEHEN, GIESSEN_ANSEHEN_TAG } from '../../data/dorf/zusammen.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
-import { HERZAMULETT } from '../../data/dorf/schaetze.js';
+import { HERZAMULETT, EDELSTEINE } from '../../data/dorf/schaetze.js';
+import { kopfgelder, tagesbonus, steinTausch } from '../abenteuer/kopfgeld.js';
 
 const M = 'M';                                   // kurz für Münzen in Listen
 const name = (id) => DORF_ITEMS[id]?.name ?? id;
@@ -145,6 +146,11 @@ export class DorfSpiel {
       if (wieder) this.karteNeu();
     }
     if (auftraegeAuffrischen(this.dorf, dorfStufe(this.dorf)) && w.map.id === 'heimatdorf') this.meldung('Neuer Auftrag an der Tafel!');
+    const daheim = w.map.id === 'heimatdorf';                          // Heimatdorf betreten / verlassen
+    let gegruesst = true;
+    if (daheim && !this._warDaheim && this.g.abenteuer) gegruesst = this._begruessung();   // läuft gerade ein Dialog: in einer Sekunde nochmal
+    if (!daheim && this._warDaheim) this.g.flags.weg = { t: Date.now(), truhe: truheAnzahl(this.dorf) };
+    if (gegruesst) this._warDaheim = daheim;
     const projektNeu = projekteFreischalten(this.dorf, this.g.online?.partner?.dorf?.projekt);   // der andere hat das Projekt fertig gemacht
     if (projektNeu.length) {
       this._projektLohn(projektNeu);
@@ -437,14 +443,28 @@ export class DorfSpiel {
     this._menue('Waffenhaus', [
       { label: 'Waffen', was: 'waffen', right: `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length}/${SAMMELWAFFEN.length}`, hinweis: 'Alle gefundenen Waffen: anlegen oder ablegen. Doppelte machen sie stärker (bis +5).' },
       { label: 'Fähigkeiten', was: 'kraft', right: KLASSEN[kl].name, hinweis: 'Was du kannst und auf welcher Stufe.' },
+      { label: 'Sammelbuch', was: 'buch', right: `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length}/${SAMMELWAFFEN.length}`, hinweis: 'Alle Waffen des Spiels: gefundene mit Werten, die anderen als ???.' },
       { label: 'Outfit', was: 'outfit', right: outfitVon(g.flags)?.name ?? 'keins', hinweis: 'Fünf Looks pro Klasse.' },
       { label: 'Klasse wechseln', was: 'klasse', right: KLASSEN[kl].name, hinweis: 'Krieger oder Magier (wie am Runenstein).' },
     ], (row) => {
       if (row.was === 'outfit') { this._outfitWahl(() => this._waffenhaus()); return; }
       if (row.was === 'klasse') { this._runenstein(); return; }
+      if (row.was === 'buch') {                                          // Sammelbuch: nach Seltenheit sortiert
+        const liste = [...SAMMELWAFFEN].sort((a, b) => WAFFEN[a].selten - WAFFEN[b].selten);
+        const zeilen = liste.map((id) => {
+          const w = WAFFEN[id], hat = !!g.flags.waffen?.[id], plus = g.flags.waffenPlus?.[id] ?? 0;
+          const wo = w.selten >= 4 ? 'im Dungeon der zehn Kammern' : 'in Truhen draußen und bei Bossen';
+          return hat ? { label: `${w.name}${plus ? ` +${plus}` : ''}`, right: w.klasse === 'magier' ? 'Magier' : 'Krieger', hinweis: waffenText(w, plus), info: true }
+            : { label: '???', right: SELTENHEIT[w.selten]?.name ?? ['', 'gewöhnlich', 'selten', 'sehr selten'][w.selten] ?? '', hinweis: `Noch nicht gefunden. Zu finden ${wo}.`, info: true };
+        });
+        this._menue('Sammelbuch', zeilen, () => {}, `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length} von ${SAMMELWAFFEN.length} Waffen gefunden.`, () => this._waffenhaus());
+        return;
+      }
       if (row.was === 'kraft') {
-        const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === kl).map(([id, f]) => ({ label: `${f.name}  ${'★'.repeat(st(id))}${'☆'.repeat(3 - st(id))}`, right: f.taste, hinweis: f.stufen[st(id) - 1], info: true }));
-        if (kl === 'krieger') zeilen.push({ label: 'Schild', right: 'stehen + B halten', hinweis: 'Schützt rundum, bis zu 5 Sekunden (kleine Uhr über dem Kopf).', info: true });
+        const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === kl).map(([id, f]) => {
+          const s = Math.min(MAX_STUFE, Math.max(1, st(id)));
+          return { label: `${f.name}  ${s}/${MAX_STUFE}${s >= MAX_STUFE ? ' ★' : ''}`, right: rang(s), hinweis: `${f.taste}. ${stufenText(id, s)}`, info: true };
+        });
         this._menue(`Fähigkeiten (${KLASSEN[kl].name})`, zeilen, () => {}, kl === 'krieger' ? 'Aufwerten beim Schmied.' : 'Aufwerten beim Zauberer im Magierturm.', () => this._waffenhaus());
         return;
       }
@@ -745,11 +765,56 @@ export class DorfSpiel {
     return Object.entries(will).map(([id, n]) => `${n} ${name(id)}`).join(', ');
   }
 
+  /** Edelsteine tauschen beim Schmied: erst welchen abgeben (3 Stück), dann welchen bekommen. */
+  _steinTausch(zurueck) {
+    const g = this.g;
+    const steine = Object.keys(EDELSTEINE).filter((id) => id !== 'edel_sternsplitter');
+    this._menue('Welchen Edelstein abgeben?', steine.map((id) => ({ label: name(id), id, right: `${g.items[id] ?? 0}`, disabled: (g.items[id] ?? 0) < 3, grund: 'Du brauchst 3 davon.' })), (von) => {
+      this._menue(`3 ${name(von.id)} tauschen gegen …`, steine.filter((id) => id !== von.id).map((id) => ({ label: name(id), id, right: `${g.items[id] ?? 0}` })), (nach) => {
+        if (steinTausch(g.items, von.id, nach.id)) { g.ton?.('fund'); this.meldung(`-3 ${name(von.id)}  +1 ${name(nach.id)}`); g.save(); }
+        this._steinTausch(zurueck);
+      }, 'Der Schmied schleift die Steine um.', () => this._steinTausch(zurueck));
+    }, 'Zwerge kennen sich mit Steinen aus.', zurueck);
+  }
+
+  /** Beim Betreten des Heimatdorfs: Tagesbonus (Serie) und „Während du weg warst …“. */
+  _begruessung() {
+    const g = this.g;
+    if (g.dialog.active || g.auswahl?.active) return false;
+    const zeilen = [];
+    const weg = g.flags.weg;
+    if (weg && Date.now() - weg.t > 5 * 60000) {
+      const neu = truheAnzahl(this.dorf) - (weg.truhe ?? 0);
+      const min = Math.round((Date.now() - weg.t) / 60000);
+      const teile = [];
+      if (neu > 0) teile.push(`Der Bauer hat ${neu} Sachen in die Farmtruhe gelegt.`);
+      const auftr = (this.dorf.auftraege?.liste ?? []).filter((a) => !a.leer).length;
+      if (auftr) teile.push(`An der Auftragstafel hängen ${auftr} Aufträge.`);
+      const kg = kopfgelder(g.flags).filter((k) => !k.fertig).length;
+      if (kg) teile.push(`${kg} Kopfgelder von heute warten noch.`);
+      if (teile.length) zeilen.push(`Während du weg warst (${min >= 60 ? `${Math.floor(min / 60)} Std.` : `${min} Min.`}) …`, ...teile);
+    }
+    g.flags.weg = null;
+    const b = tagesbonus(g.flags);
+    if (b) {
+      g.money += b.muenzen;
+      if (b.splitter) g.items.edel_sternsplitter = (g.items.edel_sternsplitter ?? 0) + 1;
+      zeilen.unshift(`Tagesbonus, Tag ${b.serie} von 7: +${b.muenzen} ${MONEY_NAME}${b.splitter ? ' und ein Sternsplitter!' : '.'}`, b.serie < 7 ? 'Komm morgen wieder, dann gibt es mehr!' : 'Sieben Tage am Stück! Morgen beginnt die Serie von vorn.');
+      g.jingle?.();
+    }
+    if (zeilen.length) { g.dialog.open(zeilen); g.save(); }
+    return true;
+  }
+
   /** Auftragstafel: liefern, was die Leute sich wünschen. */
   _auftraege() {
     const g = this.g;
     const d = this.dorf;
     auftraegeAuffrischen(d, dorfStufe(d));
+    const kg = kopfgelder(g.flags).map((k) => ({                         // tägliche Kopfgelder (Lohn kommt sofort, wenn erledigt)
+      label: `${k.fertig ? '✓ ' : ''}Kopfgeld: ${k.text}`, right: k.fertig ? 'erledigt' : `${k.stand}/${k.ziel}`, kopfgeld: true,
+      hinweis: `Lohn: ${k.lohn} ${MONEY_NAME}${k.splitter ? ' und ein Sternsplitter' : ''}. Jeden Tag gibt es drei neue.`,
+    }));
     const rows = d.auftraege.liste.map((a, i) => {
       if (a.leer) return { label: 'Noch kein neuer Auftrag', right: `${Math.max(1, Math.ceil((a.ab - Date.now()) / 60000))} Min`, disabled: true, grund: 'Hier hängt bald ein neuer Auftrag.' };
       const fehlt = fehltFuer(a, g.items, d.truhe);
@@ -760,10 +825,12 @@ export class DorfSpiel {
       };
     });
     const schritt = naechsterSchritt(d);
+    rows.unshift(...kg);
     if (schritt) rows.unshift({ label: `Ziel: ${schritt.text}`, ziel: true, right: `+${schritt.muenzen}`, hinweis: 'Erste Schritte: kleine Ziele mit Belohnung.' });
     if (d.auftraege.liste.some((a) => !a.leer)) rows.push({ label: 'Auftrag ablehnen …', ablehnen: true, hinweis: 'Passt dir ein Wunsch nicht? Nimm das Blatt ab, bald hängt ein neues da.' });
     this._menue('Auftragstafel', rows, (row) => {
       if (row.ziel) { g.dialog.open([`Nächstes Ziel: ${schritt.text}.`, `Dafür gibt es ${schritt.muenzen} ${MONEY_NAME}.`]); return; }
+      if (row.kopfgeld) { g.dialog.open([row.label, row.hinweis]); return; }
       if (row.ablehnen) {
         const offen = d.auftraege.liste.map((a, i) => ({ a, i })).filter(({ a }) => !a.leer);
         this._menue('Welchen ablehnen?', offen.map(({ a, i }) => ({ label: a.wer, right: `${a.muenzen} ${M}`, i, hinweis: `Wünscht sich: ${this._wunschText(a.will)}` })), (r) => {
@@ -967,7 +1034,8 @@ export class DorfSpiel {
         rows.push({ label: HERZAMULETT.name, right: `${HERZAMULETT.preis} ${M}`, amulett: true, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Ein Herz mehr im Abenteuer. Braucht: ${HERZAMULETT.preis} ${MONEY_NAME} und ${kostenText(HERZAMULETT.kosten)}` });
       }
     }
-    if (o.art === 'schmiede') rows.push({ label: 'Kampftechnik (Krieger)', technik: true, right: '★', hinweis: 'Der Schmied verbessert Schwerthieb, Rundumschlag und Sprintschlag (je 3 Stufen).' });
+    if (o.art === 'schmiede') rows.push({ label: 'Kampftechnik (Krieger)', technik: true, right: '★', hinweis: 'Der Schmied verbessert Schwerthieb, Rundumschlag, Sprintschlag und Schild (bis Stufe 20).' });
+    if (o.art === 'schmiede') rows.push({ label: 'Edelsteine tauschen', tausch: true, right: '3 → 1', hinweis: 'Drei gleiche Edelsteine gegen einen anderen, den du brauchst.' });
     if (o.art === 'lagerhaus') {
       const zahl = Object.values(this.dorf.lager ?? {}).reduce((s, n) => s + n, 0);
       rows.push({ label: 'Lagerbestand', lager: true, right: `${zahl}`, hinweis: 'Alles, was der Lagerist eingesammelt hat.' });
@@ -986,6 +1054,7 @@ export class DorfSpiel {
         this._gebaeude(o);
       }
       if (row.technik) { this._aufwerten('krieger', 'Schmied', () => this._gebaeude(o)); return; }
+      if (row.tausch) { this._steinTausch(() => this._gebaeude(o)); return; }
       if (row.lager) { this._lager(o); return; }
       if (row.pause) {
         const a = this.dorf.arbeiter[row.pause];

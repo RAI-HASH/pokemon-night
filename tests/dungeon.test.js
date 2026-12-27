@@ -175,3 +175,31 @@ test('Kammer leer: Tor öffnet sich, Truhen erscheinen, nach dem Tod beginnt der
   assert.equal(d.klar(1), false);
   assert.ok(MAPS && m.wiederbeginnKarte === VORRAUM);
 });
+
+test('Abkürzung zu Kammer 6 nach dem Flammenschädel, Rekordtafel zählt Kammer, Bestzeit und Siege', async () => {
+  const { ABKUERZUNG_KAMMER, zeitText } = await import('../src/abenteuer/dungeon.js');
+  const flags = {};
+  let ziel = null, wahl = null, text = [];
+  const g = { flags, abenteuer: null, world: { map: { id: VORRAUM, dg: { vorraum: true } } }, online: null, dorf: { meldung() {} }, dialog: { open(z) { text = z; } }, auswahl: { open(o) { wahl = o; } }, save() {}, _warp(z) { ziel = z; }, money: 0, items: {} };
+  const d = new Dungeon(g);
+  d.interact('abkuerzung');
+  assert.equal(wahl, null, 'noch gesperrt');
+  assert.match(text.join(' '), /Flammenschädel/);
+  d._geschafft(ABKUERZUNG_KAMMER - 1, true);
+  assert.equal(flags.dgAbkuerzung, true);
+  assert.equal(d.rekord.kammer, 5);
+  d.interact('abkuerzung');
+  wahl.onWahl(wahl.rows[1]);
+  assert.equal(ziel.map, kammerId(6));
+  assert.equal(d.lauf.abk, true);
+  assert.equal(fest(KARTEN[ziel.map], ziel.x, ziel.y), false, 'Ziel ist frei');
+  d.fertig();
+  assert.equal(d.rekord.solo, 1);
+  assert.equal(d.rekord.zeit, 0, 'Abkürzung zählt nicht als Bestzeit');
+  flags.dgLauf.start = Date.now() - 754000;
+  d.fertig();
+  assert.equal(d.rekord.zeit, 754);
+  assert.equal(zeitText(754), '12:34');
+  d.interact('rekorde');
+  assert.match(text.join(' '), /12:34/);
+});

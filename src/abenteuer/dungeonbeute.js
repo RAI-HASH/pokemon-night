@@ -41,6 +41,7 @@ export function kammerBeute(n, flags, rnd = Math.random, boss = null) {
     let r = rnd() * summe;
     for (const [id, w] of STEINE) { r -= w; if (r < 0) { items[id] = (items[id] ?? 0) + 1; break; } }
   }
+  if (boss === 'daemonenfuerst' || n >= 10) items.edel_sternsplitter = Math.max(1, items.edel_sternsplitter ?? 0);   // letzte Kammer: immer ein Sternsplitter
   const waffeChance = boss ? 1 : 0.12 + n * 0.035;
   const ruestChance = boss === 'daemonenfuerst' ? 0.7 : boss ? 0.45 : 0.06 + n * 0.025;
   let waffe = null, ruestung = null, selten = null;

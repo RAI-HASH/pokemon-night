@@ -238,8 +238,8 @@ function baueVorraum() {
       '2,3': { dg: 'lager' },
       '10,3': { dg: 'brunnen' },
       '6,10': { dg: 'heim' },
-      '2,8': ['Eine Dämonenstatue. In den Sockel ist geritzt:', '„Zehn Kammern. Wer fällt, erwacht hier. Wer siegt, wird reich.“'],
-      '10,8': ['Eine Dämonenstatue. Ihre Augen folgen dir ...', 'Tipp: Hinter jedem Dämonentor wartet für jeden von euch eine eigene Truhe.'],
+      '2,8': { dg: 'abkuerzung' },                                          // Dämonenstatue: nach dem Sieg über den Flammenschädel direkt in Kammer 6
+      '10,8': { dg: 'rekorde' },                                            // Dämonenstatue: Rekordtafel
     },
   };
 }

@@ -7,6 +7,7 @@ import { C, text, pill, heading, rr } from './theme.js';
 import { MAPS } from '../../data/maps/index.js';
 import { WELTKARTE, KANTEN, ART, bekannte, naechster, ortVon, zaehle } from '../systems/weltkarte/weltkarte.js';
 import { fortschritt, komplettZaehler } from '../systems/chronik/chronik.js';
+import { zyklus } from '../abenteuer/beute.js';
 
 export class WorldMapView {
   /**
@@ -151,6 +152,8 @@ export class WorldMapView {
       zeichnePunkt(ctx, sx, sy, T, WELTKARTE[id].typ, !!visited[id], flug.has(id));
       this._punkte.push({ id, x: sx, y: sy });
       if (visited[id] && fortschritt(id, flags)?.komplett) zeichneStern(ctx, sx + T * 0.34, sy - T * 0.34, T * 0.2);
+      const m = MAPS[id];                                                // hier wartet noch eine Truhe (diesen 20-Minuten-Abschnitt)
+      if (visited[id] && m?.encounters && !m.indoor && !flags.truhen?.[id]?.includes?.(zyklus())) zeichneTruhenFunkeln(ctx, sx - T * 0.36, sy - T * 0.36, T, this.time + sx * 0.01);
     }
 
     // Cursor
@@ -239,6 +242,18 @@ function zeichnePunkt(ctx, x, y, T, typ, besucht, flugziel) {
     ctx.fill();
   }
   if (!besucht) text(ctx, '?', x, y - T * 0.17, { size: Math.round(T * 0.34), color: '#fff', align: 'center' });
+}
+
+/** Kleine Truhe mit Funkeln: an diesem Ort wartet eine ungeöffnete Truhe. */
+function zeichneTruhenFunkeln(ctx, x, y, T, time) {
+  const b = Math.round(T * 0.3), h = Math.round(T * 0.22);
+  ctx.fillStyle = '#1d1a2e'; ctx.fillRect(x - b / 2 - 1, y - h / 2 - 1, b + 2, h + 2);
+  ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - b / 2, y - h / 2, b, h);
+  ctx.fillStyle = '#e8b830'; ctx.fillRect(x - b / 2, y - 1, b, 2); ctx.fillRect(x - 1, y - h / 2, 2, h);
+  const f = 0.5 + 0.5 * Math.sin(time * 5), l = T * 0.18 * (0.5 + f * 0.5);
+  ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = Math.max(1, T * 0.04); ctx.globalAlpha = 0.4 + f * 0.6;
+  ctx.beginPath(); ctx.moveTo(x + b * 0.5 - l, y - h); ctx.lineTo(x + b * 0.5 + l, y - h); ctx.moveTo(x + b * 0.5, y - h - l); ctx.lineTo(x + b * 0.5, y - h + l); ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 /** Kleiner goldener Stern (Ort komplett erledigt). */
