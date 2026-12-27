@@ -69,6 +69,7 @@ export const WELTKARTE = {
   frostzinne: s(20, 7),
   schneeglanz: s(22.5, 7),
   raureifhof: d(20, 9.5),
+  frostheiligtum: o(24, 8.5),
   eisbach: d(22.5, 9.5),
   aeternum: s(20, 4.5),
   ruinenrast: d(17.5, 4.5),

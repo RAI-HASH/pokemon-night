@@ -451,9 +451,9 @@ export const QUESTS = [
     reward: { money: 9000, items: { goldstein: 1, lebenssaft: 2 } },
   },
   {
-    id: 'entdecker_59', title: 'Wandas Karte V', kind: 'visited', n: 73, hint: 'Wanda (Startdorf): alle 73 Orte besuchen',
+    id: 'entdecker_59', title: 'Wandas Karte V', kind: 'visited', n: 74, hint: 'Wanda (Startdorf): alle 74 Orte besuchen',
     ask: ['Wanda|Alle Orte, jeden Punkt der Karte. Dann ist sie vollständig, und ich kann endlich ausruhen.'],
-    again: ['Wanda|Alle 73 Orte. Schau auf der Karte nach, wo noch ein graues Fragezeichen steht.'],
+    again: ['Wanda|Alle 74 Orte. Schau auf der Karte nach, wo noch ein graues Fragezeichen steht.'],
     done: ['Wanda|Alle 73! Die Karte ist fertig.', 'Wanda|Und du hast sie mit deinen Füßen gezeichnet. Danke!'],
     reward: { money: 20000, items: { goldstein: 3, lebenssaft: 5 } },
     after: ['Wanda|Die Karte hängt in meinem Haus. Jeder Punkt hat einen Namen, und jeder Name eine Geschichte.'],

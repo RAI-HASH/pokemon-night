@@ -494,6 +494,23 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
+    case 'runenstein': {                                    // aufrechter Stein mit leuchtenden Runen (Frostheiligtum)
+      ground();
+      r(2, 14, 12, 2, 'rgba(0,0,0,0.22)');
+      r(3, 1, 10, 14, OUT);
+      r(2, 3, 12, 11, OUT);
+      r(4, 2, 8, 12, '#8f95a8');
+      r(3, 4, 10, 9, '#8f95a8');
+      r(4, 2, 8, 1, '#b9bfd0');
+      r(3, 4, 1, 8, '#a7adc0');
+      r(11, 4, 2, 9, '#6f7488');
+      const glanz = '#7fd4ff';
+      r(6, 4, 1, 4, glanz); r(6, 4, 3, 1, glanz); r(8, 6, 1, 3, glanz);   // Rune oben
+      r(5, 10, 5, 1, glanz); r(7, 9, 1, 3, glanz);                          // Rune unten
+      r(3, 1, 3, 1, '#f4f8ff'); r(4, 2, 2, 1, '#f4f8ff');                   // Schnee auf der Kante
+      break;
+    }
+
     // ---------- Häuser ----------
     case 'roofGreen': roof('Green', false); break;
     case 'eaveGreen': roof('Green', true); break;

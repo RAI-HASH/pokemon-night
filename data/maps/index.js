@@ -28,6 +28,7 @@ import aschendorf from './aschendorf.js';
 import perlinsel from './perlinsel.js';
 import frostpfad from './frostpfad.js';
 import frostzinne from './frostzinne.js';
+import frostheiligtum from './frostheiligtum.js';
 import windkamm_ruine from './windkamm_ruine.js';
 import aeternum from './aeternum.js';
 import kampfturm from './kampfturm.js';
@@ -69,10 +70,10 @@ export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
     voltburg, floszroute, route3, felsheim, bergwerk, pflegehausVB, ladenVB, kraftwerk, arenaElektro, pflegehausFH, ladenFH, arenaGestein,
     route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
-    route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
+    route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
-    .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: STORY_EVENTS[m.id] ?? [] }]),
+    .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = withUmwelt(MAPS[id]);

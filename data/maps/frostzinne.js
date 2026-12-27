@@ -27,7 +27,7 @@ export default {
     'iieeeeiiiiiiiiiiiieeeeeeiiiii^',
     '^iiiiiiiiiiiiiiiiieeeeeeiiiti^',
     '^iiiiiiiiiitiiiiiieeeeeeiiiii^',
-    '^iiiieeeeeeiiiiiiiiiiiiieiiii^',
+    '^iiiieeeeeeiiiiiiiiiiiiieiiiii',
     '^iiieeeeeeeiiiiiiiiiiiiiiiiii^',
     '^iiiieeeeeeiitiiiiiiieeeeeeei^',
     '^iitieeeeeeiiiiiiiiiieeeeeeei^',
@@ -41,6 +41,7 @@ export default {
     '10,4': { map: 'laden_fz', x: 4, y: 6, dir: 'up' },
     '17,4': { map: 'arena_eis', x: 4, y: 7, dir: 'up' },
     '0,14': { map: 'frostpfad', x: 28, y: 7, dir: 'left' },
+    '29,17': { map: 'frostheiligtum', x: 1, y: 17, dir: 'right' },     // Hang zum Frostheiligtum
     '25,0': { map: 'aeternum', x: 16, y: 24, dir: 'up', requires: { all: [{ ability: 'ruinenschluessel1' }, { ability: 'ruinenschluessel2' }, { ability: 'ruinenschluessel3' }] }, lockedText: ['Ein uraltes Tor mit drei Schlössern.', 'Dir fehlen noch Ruinenschlüssel.', 'Einer liegt auf Perlinsel, einer in Frostzinne, einer in Windkamm.'] },
   },
 

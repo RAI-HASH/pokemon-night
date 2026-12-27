@@ -59,21 +59,23 @@ export function verdichte(map, rollen, ankuenfte = []) {
     }
     return frei(x0 + 2, y0 + 3) || name(x0 + 2, y0 + 3) === 'path';                                // vor der Tür
   };
-  /** Kürzester Weg über Boden vom Feld vor der Tür bis zu einem Weg-Feld (oder null). */
+  // Ziel eines neuen Weges: ein Weg-Feld oder der Vorplatz einer Haustür (Schneestädte haben kaum Wege)
+  const ziel = (x, y) => name(x, y) === 'path' || (g[y - 1]?.[x] === 'D' && begehbar(x, y));
+  /** Kürzester Weg über Boden vom Feld vor der Tür bis zu einem Weg-Feld oder Türvorplatz (oder null). */
   const wegZurStrasse = (sx, sy, x0, y0) => {
     const imHaus = (x, y) => x >= x0 && x <= x0 + 3 && y >= y0 && y <= y0 + 2;
     const vor = new Map([[`${sx},${sy}`, null]]);
     const q = [[sx, sy]];
     while (q.length) {
       const [x, y] = q.shift();
-      if (name(x, y) === 'path') {
+      if (ziel(x, y)) {
         const weg = [];
         for (let k = `${x},${y}`; k; k = vor.get(k)) weg.push(k.split(',').map(Number));
-        return weg.slice(1);                                      // ohne das Weg-Feld selbst
+        return name(x, y) === 'path' ? weg.slice(1) : weg;        // ohne das Weg-Feld selbst (Türvorplatz wird gepflastert)
       }
       for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) {
         const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
-        if (vor.has(k) || imHaus(nx, ny) || !(name(nx, ny) === 'path' || frei(nx, ny))) continue;
+        if (vor.has(k) || imHaus(nx, ny) || !(ziel(nx, ny) || frei(nx, ny))) continue;
         if (vor.size > 400) return null;
         vor.set(k, `${x},${y}`);
         q.push([nx, ny]);
@@ -83,13 +85,16 @@ export function verdichte(map, rollen, ankuenfte = []) {
   };
 
   // Kandidaten: alle freien Plätze, die nahe an einem Weg liegen (kurzer Weg zur Tür = schöner Ortsplan)
-  const kandidaten = [];
-  for (let y0 = 1; y0 + 4 < H - 1; y0++) for (let x0 = 1; x0 + 4 < W - 1; x0++) {
-    if (!platzFrei(x0, y0)) continue;
-    const weg = name(x0 + 2, y0 + 3) === 'path' ? [] : wegZurStrasse(x0 + 2, y0 + 3, x0, y0);
-    if (weg && weg.length <= 8) kandidaten.push({ x0, y0, weg });
-  }
-  kandidaten.sort((a, b) => a.weg.length - b.weg.length || a.y0 - b.y0 || a.x0 - b.x0);
+  // (nach jedem Haus neu gesucht: neue Häuser dürfen an die Wege der vorigen anschließen)
+  const sucheKandidaten = () => {
+    const liste = [];
+    for (let y0 = 1; y0 + 4 < H - 1; y0++) for (let x0 = 1; x0 + 4 < W - 1; x0++) {
+      if (!platzFrei(x0, y0)) continue;
+      const weg = name(x0 + 2, y0 + 3) === 'path' ? [] : wegZurStrasse(x0 + 2, y0 + 3, x0, y0);
+      if (weg && weg.length <= 8) liste.push({ x0, y0, weg });
+    }
+    return liste.sort((a, b) => a.weg.length - b.weg.length || a.y0 - b.y0 || a.x0 - b.x0);
+  };
 
   const thema = KARTEN[map.id]?.thema ?? map.leben?.thema ?? 'stadt';
   const texte = THEMEN[thema]?.texte ?? THEMEN.stadt.texte;
@@ -99,7 +104,7 @@ export function verdichte(map, rollen, ankuenfte = []) {
   const innen = [];
   const gebaut = [];
   for (const rolle of rollen) {
-    const k = kandidaten.find((c) => platzFrei(c.x0, c.y0) && c.weg.every(([x, y]) => name(x, y) === 'path' || frei(x, y)));
+    const k = sucheKandidaten()[0];
     if (!k) break;
     const { x0, y0 } = k;
     const zahl = {};

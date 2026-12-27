@@ -8,7 +8,7 @@ export const CLIMATE_OF = {
   salzbucht: 'nass', floszroute: 'nass', nebelmoor: 'nass', route5: 'nass',
   felsheim: 'sandig', route4: 'sandig', route3: 'sandig',
   aschendorf: 'aschig', route6: 'aschig',
-  frostpfad: 'kalt', frostzinne: 'kalt', nachtgipfel: 'kalt',
+  frostpfad: 'kalt', frostzinne: 'kalt', frostheiligtum: 'kalt', nachtgipfel: 'kalt',
 };
 
 // Monster, die nur nachts auftauchen (zusätzlich zur normalen Tabelle der Karte).
@@ -61,6 +61,7 @@ export const HIDDEN_ITEMS = {
   perlinsel: [['goldstein', 1], ['lebenssaft', 1]],
   frostpfad: [['kraftelixier', 3]],
   frostzinne: [['goldstein', 1]],
+  frostheiligtum: [['mondstein', 1], ['hyperheiler', 1]],
   aeternum: [['lebenssaft', 2], ['goldstein', 1]],
   nachtgipfel: [['goldstein', 2]],
   // Wildnis-Wege (werden erst später gebaut, siehe mitFunden)

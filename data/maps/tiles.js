@@ -108,5 +108,6 @@ export const TILE_INFO = {
   J: { name: 'sofa', solid: true },                            // Sofa
   x: { name: 'rug', solid: false },                            // Teppich
   U: { name: 'stairs', solid: false },                         // Treppe ins andere Stockwerk
+  s: { name: 'runenstein', solid: true },                        // Runenstein (Frostheiligtum), mit A lesen
   v: { name: 'ladder', solid: false },                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
 };

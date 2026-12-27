@@ -233,6 +233,7 @@ export class Game {
         this.save();
       });
     }
+    if (entry.lesen) this._lesen(entry.lesen);
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
     if (entry.shop) {
@@ -241,6 +242,21 @@ export class Game {
         this.save();
       }));
     }
+  }
+
+  /**
+   * Runenstein, Altar und Ähnliches: { text, sets?, requires?, sonst? }. Setzt den Merker beim Lesen.
+   * Öffnet das Lesen ein Tor auf der Karte (gates), gibt es einen Hinweis.
+   */
+  _lesen(l) {
+    const offen = () => Object.values(this.world.map.gates ?? {}).filter((g) => meets(this.flags, g.requires)).length;
+    const vorher = offen();
+    const ok = meets(this.flags, l.requires);
+    if (ok && l.sets) this.flags.set[l.sets] = true;
+    const lines = [].concat(ok ? l.text : (l.sonst ?? l.text));
+    if (offen() > vorher) { lines.push('Irgendwo knirscht Eis. Ein Durchgang hat sich geöffnet!'); jingle(); }
+    this.dialog.open(lines);
+    this.save();
   }
 
   /** Nebenquest-Figur (data/story/quests.js): nimmt Aufgaben an, prüft sie und zahlt die Belohnung aus. */
