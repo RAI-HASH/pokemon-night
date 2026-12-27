@@ -74,4 +74,8 @@ export const KLASSEN = {
 };
 
 /** Waffen, die man finden kann (ohne Startwaffen), nach Seltenheit. */
+/** Alle Waffen, die man sammeln kann (Fund- und Dungeon-Waffen): für den Zähler im Waffenhaus. */
+export const SAMMELWAFFEN = Object.keys(WAFFEN).filter((id) => WAFFEN[id].selten > 0);
+/** Doppelt gefunden: die Waffe wird stärker, bis +5. Danach wird sie zu Edelsteinen eingeschmolzen. */
+export const WAFFEN_PLUS_MAX = 5;
 export const FUNDWAFFEN = Object.keys(WAFFEN).filter((id) => WAFFEN[id].selten > 0 && WAFFEN[id].selten <= 3);

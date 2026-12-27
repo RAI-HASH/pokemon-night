@@ -2,7 +2,7 @@
 // kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
 
 import { OUTFITS, OUTFIT_TEILE, outfitVon, outfitTeile } from '../../data/abenteuer/outfits.js';
-import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN } from '../../data/abenteuer/waffen.js';
+import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN, SAMMELWAFFEN } from '../../data/abenteuer/waffen.js';
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
@@ -435,7 +435,7 @@ export class DorfSpiel {
     const kl = g.flags.klasse === 'magier' ? 'magier' : 'krieger';
     const st = (id) => g.flags.kraft?.[id] ?? 1;
     this._menue('Waffenhaus', [
-      { label: 'Waffen', was: 'waffen', right: `${Object.keys(g.flags.waffen ?? {}).length}/${FUNDWAFFEN.length}`, hinweis: 'Alle gefundenen Waffen: anlegen oder ablegen.' },
+      { label: 'Waffen', was: 'waffen', right: `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length}/${SAMMELWAFFEN.length}`, hinweis: 'Alle gefundenen Waffen: anlegen oder ablegen. Doppelte machen sie stärker (bis +5).' },
       { label: 'Fähigkeiten', was: 'kraft', right: KLASSEN[kl].name, hinweis: 'Was du kannst und auf welcher Stufe.' },
       { label: 'Outfit', was: 'outfit', right: outfitVon(g.flags)?.name ?? 'keins', hinweis: 'Fünf Looks pro Klasse.' },
       { label: 'Klasse wechseln', was: 'klasse', right: KLASSEN[kl].name, hinweis: 'Krieger oder Magier (wie am Runenstein).' },
@@ -458,7 +458,8 @@ export class DorfSpiel {
     const zeilen = Object.keys(WAFFEN).filter((id) => WAFFEN[id].selten === 0 || g.flags.waffen?.[id]).map((id) => {
       const w = WAFFEN[id];
       const an = ausgeruestet(g.flags, w.klasse) === id;
-      return { label: `${an ? '▶ ' : ''}${w.name}`, id, right: `${w.klasse === 'magier' ? 'Magier' : 'Krieger'} +${w.bonus}`, hinweis: `${waffenText(w)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
+      const plus = g.flags.waffenPlus?.[id] ?? 0;
+      return { label: `${an ? '▶ ' : ''}${w.name}${plus ? ` +${plus}` : ''}`, id, right: `${w.klasse === 'magier' ? 'Magier' : 'Krieger'} +${w.bonus + plus}`, hinweis: `${waffenText(w, plus)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
     });
     this._menue('Waffen', zeilen, (row) => {
       const w = WAFFEN[row.id];
@@ -467,7 +468,7 @@ export class DorfSpiel {
       else { g.flags.waffe[w.klasse] = row.id; g.ton?.('fund'); this.meldung(`${w.name} angelegt`); }
       g.save();
       this._waffenListe();
-    }, `${Object.keys(g.flags.waffen ?? {}).length} von ${FUNDWAFFEN.length} gefunden. Waffen liegen in Truhen und bei Bossen.`, () => this._waffenhaus());
+    }, `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length} von ${SAMMELWAFFEN.length} gefunden. Waffen liegen in Truhen, bei Bossen und im Dungeon.`, () => this._waffenhaus());
   }
 
   /** Fähigkeiten aufwerten: Krieger beim Schmied, Magier beim Zauberer. Je 3 Stufen. */

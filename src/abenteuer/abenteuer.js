@@ -33,7 +33,7 @@ import { werte } from './ruestung.js';
 import { zeichneRunenkreis } from './runenbild.js';
 import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht } from './stufen.js';
-import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, BODEN_EFFEKTE } from './stufenbild.js';
+import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
 import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
 
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
@@ -189,7 +189,10 @@ export class Abenteuer {
   waffe() {
     const k = this.klasse();
     const id = this.flags.waffe?.[k];
-    return WAFFEN[id]?.klasse === k ? { id, ...WAFFEN[id] } : { id: START_WAFFE[k], ...WAFFEN[START_WAFFE[k]] };
+    const w = WAFFEN[id]?.klasse === k ? { id, ...WAFFEN[id] } : { id: START_WAFFE[k], ...WAFFEN[START_WAFFE[k]] };
+    const plus = this.flags.waffenPlus?.[w.id] ?? 0;                     // doppelt gefunden: stärker
+    if (plus) w.bonus = (w.bonus ?? 0) + plus;
+    return w;
   }
 
   /** Bonus-Schaden: Waffe plus Schwert aus der Schmiede. */
@@ -219,7 +222,7 @@ export class Abenteuer {
     this.schub = { x: 0, y: 0 };
     const m = world.map;
     this._stufe = m.dg ? m.dg.stufe ?? 1 : gefahr(m);
-    this._muenzFaktor = m.dg?.kammer ? 2 + m.dg.kammer : 1;              // Dungeon: Münzen sind viel mehr wert (Farm-Paradies)
+    this._muenzFaktor = m.dg?.kammer ? 1 + m.dg.kammer * 0.5 : 1;        // Dungeon: Münzen sind mehr wert, tiefer noch mehr
     this._lageT = -9;
     this._rufZahl = 0;
     for (const h of HERZTEILE) {                                          // Herzteile liegen, bis man sie aufhebt
@@ -394,7 +397,7 @@ export class Abenteuer {
       const a = winkel + (this.zufall() - 0.5) * 1.6;
       this.teilchen.push({ x: hx, y: hy, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, farbe: w.farben[1], t: 0, dauer: 0.16, fall: 0 });
     }
-    this.ton('zauber');
+    this.ton('zauber', this.kraft('kugel'));
   }
 
   /** Magier, A losgelassen nach dem Aufladen: Felsbrocken fliegt im Bogen und schlägt ein. */
@@ -409,11 +412,33 @@ export class Abenteuer {
     this.wurf = { t: 0, winkel, gross: true };
     if (weltenbrecher(this, zx, zy, meister)) { this.ton('wurf'); return; }   // Meisterstufe mit Meister-Ladung: Weltenbrecher
     const radius = art.radius;
-    const fels = (nx, ny, t0) => this.geschosse.push({ art: 'fels', vonX: art.meteor ? nx + 2.2 : px, vonY: art.meteor ? ny - 0.4 : py - 0.2, x: px, y: py, nachX: nx, nachY: ny, t: t0, radius, schaden: 3 + (st >= 3 ? 1 : 0) + stufenSchaden(st) + this._bonus(), element: this.waffe().element, farbe: this.waffe().farben, gross: altStufe(st), meteor: art.meteor, krater: art.krater, splitter: art.splitter, rang: rangVon(st) });
+    const fels = (nx, ny, t0) => this.geschosse.push({ art: 'fels', vonX: art.meteor ? nx + 3.5 : px, vonY: art.meteor ? ny - 0.4 : py - 0.2, x: px, y: py, nachX: nx, nachY: ny, t: t0, radius, schaden: 3 + (st >= 3 ? 1 : 0) + stufenSchaden(st) + this._bonus(), element: this.waffe().element, farbe: this.waffe().farben, gross: altStufe(st), meteor: art.meteor, krater: art.krater, splitter: art.splitter, rang: rangVon(st), stufe: st });
     fels(zx, zy, 0);
     if (art.n >= 3) { fels(zx + Math.cos(winkel + 1.6) * 1.4, zy + Math.sin(winkel + 1.6) * 1.4, -0.12); fels(zx + Math.cos(winkel - 1.6) * 1.4, zy + Math.sin(winkel - 1.6) * 1.4, -0.24); }   // Meteorhagel
     if (art.n >= 5) { fels(zx + Math.cos(winkel) * 2, zy + Math.sin(winkel) * 2, -0.32); fels(zx - Math.cos(winkel) * 1.8, zy - Math.sin(winkel) * 1.8, -0.4); }
     this.ton('wurf');
+  }
+
+  /** Magier lädt den Felswurf: Funken werden zur Hand gesogen, der Ton steigt, bereit = schneller Takt. */
+  _ladeSog(px, py, dt) {
+    const l = this.laden, lz = this._ladeZeit(true), f = Math.min(1, l.t / lz);
+    const st = this.kraft('fels');
+    const farbe = l.meister ? ['#ffe27a', '#ffffff'] : st >= 10 ? ['#ff8a30', '#ffd060'] : ['#b040ff', '#e8dcff'];
+    l._sog = (l._sog ?? 0) + dt;
+    while (l._sog > 1 / 50) {
+      l._sog -= 1 / 50;
+      const w = this.zufall() * Math.PI * 2, d = 1.6;
+      this.teilchen.push({ x: px + Math.cos(w) * d, y: py - 0.5 + Math.sin(w) * d * 0.7, vx: -Math.cos(w) * 6, vy: -Math.sin(w) * 4.2, farbe: farbe[this.zufall() < 0.5 ? 0 : 1], t: 0, dauer: 0.25, fall: 0, hell: true });
+    }
+    l._takt = (l._takt ?? 0) + dt;
+    const takt = l.bereit ? 0.05 : 0.07;
+    if (l._takt >= takt) { l._takt = 0; this.ton('laden', l.bereit ? 1 : f); }
+  }
+
+  /** Runenkreis am Boden unter dem ladenden Magier (wächst mit der Ladung). */
+  _ladeKreis(ctx, x, y, T, l, ladeZeit) {
+    const f = Math.min(1, l.t / ladeZeit), st = this.kraft('fels');
+    zeichneRunenkreis(ctx, x, y, T * (0.8 + 0.6 * f), { t: 0.3 + f, dauer: 99, farbe: l.meister ? '#ffd040' : st >= 10 ? '#ff6a20' : '#b040ff', time: this.time, runen: Math.min(20, 8 + Math.max(0, st - 5)), gegen: !!l.meister, hell: 0.6 + f * 0.6 });
   }
 
   /** Treffer-Stopp, höchstens 0,12 Sekunden je 0,3 Sekunden (sonst stocken schnelle Kombos). */
@@ -548,12 +573,14 @@ export class Abenteuer {
     } else if (this.laden) {
       if (aGehalten) {
         this.laden.t += dt;
+        if (magier) this._ladeSog(px0, py0, dt);                          // Aufladen: Sog-Funken, Runenkreis, steigender Ton
         if (!this.laden.bereit && this.laden.t >= this._ladeZeit(magier)) { this.laden.bereit = true; this.ton('bereit'); }
         else if (this.laden.bereit && !this.laden.meister && this.laden.t >= this._ladeZeit(magier) + MEISTER_LADEN && meisterBereit(this, magier ? 'fels' : 'wirbel')) {
           this.laden.meister = true;                                         // Meister-Ladung: goldener Ring, kurzer Blitz
           this.ringe.push({ x: px0, y: py0, t: 0, dauer: 0.5, gross: 1.8, farbe: '#ffe27a' });
           blitzlicht(this, 0.18);
           this.ton('boss');
+          if (magier) this.ton('meisterLaden');
         }
       } else {
         if (this.laden.bereit && magier) this._fels(world, !!this.laden.meister);
@@ -949,7 +976,7 @@ export class Abenteuer {
           }
         }
         k.x += k.vx * dt; k.y += k.vy * dt;
-        if (k.spur) { k.spur.push(k.x, k.y); if (k.spur.length > 2 * (3 + (k.rang ?? 0) * 2)) k.spur.splice(0, 2); }   // Kometenschweif, länger je Rang
+        if (k.spur) { k.spur.push(k.x, k.y); if (k.spur.length > 2 * Math.round(3 + (k.stufe ?? 1) * 0.5)) k.spur.splice(0, 2); }   // Kometenschweif, länger je Stufe
         this.teilchen.push({ x: k.x, y: k.y, vx: (this.zufall() - 0.5) * 1.5, vy: (this.zufall() - 0.5) * 1.5, farbe: this.zufall() < 0.5 ? k.farbe[0] : k.farbe[1], t: 0, dauer: 0.2, fall: 0 });
         for (const kg of this.kugeln) {                                    // gegnerische Zauberkugeln lösen sich auf
           if (!kg.weg && Math.hypot(kg.fx + 0.5 - k.x, kg.fy + 0.6 - k.y) < k.r + 0.3) { kg.weg = true; this._wolke(kg.fx, kg.fy, '#ffb070', 6); }
@@ -980,7 +1007,7 @@ export class Abenteuer {
         if (k.t < 0) continue;                                             // Meteorhagel: kommt etwas später
         const f = Math.min(1, k.t / FELS_DAUER);
         k.x = k.vonX + (k.nachX - k.vonX) * f; k.y = k.vonY + (k.nachY - k.vonY) * f;
-        k.hoch = k.meteor ? (1 - f) * 6 : Math.sin(f * Math.PI) * 1.7;   // ab Stufe 10 stürzt er als Meteor von oben
+        k.hoch = k.meteor ? (1 - f) * 9 : Math.sin(f * Math.PI) * 1.7;   // ab Stufe 10 stürzt er als Meteor von oben
         k.dreh = f * 8;
         if (f >= 1) { k.weg = true; this._einschlag(world, k); }
       }
@@ -997,7 +1024,9 @@ export class Abenteuer {
     this.wackeln = Math.max(this.wackeln, 0.32);
     this.stopp = Math.max(this.stopp, 0.09);
     const rad = k.radius ?? FELS_RADIUS;
-    this.runen.push({ x: k.x, y: k.y, t: 0, dauer: 1.5, r: rad * 1.15, farbe: '#b040ff' });   // Runenkreis mit Pentagramm am Einschlag
+    const st = k.stufe ?? 1;
+    this.runen.push({ x: k.x, y: k.y, t: 0, dauer: 1.5, r: rad * 1.15 + Math.max(0, st - 5) * 0.05, farbe: st >= 20 ? '#ffd040' : st >= 10 ? '#ff6a20' : '#b040ff', runen: Math.min(20, 8 + Math.max(0, st - 5)), gegen: st >= 15 });   // Runenkreis: mehr Runen je Stufe
+    if (k.meteor) this.ton('meteor', this._meteorNr = ((this._meteorNr ?? 0) + 1) % 5);   // jeder Meteor etwas tiefer
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; this.teilchen.push({ x: k.x + Math.cos(a) * rad, y: k.y + Math.sin(a) * rad * 0.6, vx: 0, vy: -2.2, farbe: i % 2 ? '#d080ff' : '#ff4ad0', t: 0, dauer: 0.8, fall: -0.15 }); }
     this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.4, gross: rad * 1.25, farbe: '#e8d0a0' });
     this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.25, gross: rad * 0.7, farbe: k.farbe?.[0] ?? '#ffffff' });
@@ -1351,7 +1380,7 @@ export class Abenteuer {
     if (r < herzChance) this.funde.push({ x, y, art: 'herz', t: 0 });
     else if (r < herzChance + Math.min(0.95, muenzChance * (f > 1 ? 1.8 : 1) * (1 + gier))) {
       const st = this._stufe ?? 1;                                       // weiter draußen sind Münzen mehr wert
-      const wert = Math.round((this.zufall() < 0.2 ? 5 * st : st + Math.floor(this.zufall() * 3)) * f * (1 + gier) * this.serieBonus());
+      const wert = Math.round((this.zufall() < 0.2 ? 8 * st : 3 * st + Math.floor(this.zufall() * 3)) * f * (1 + gier) * this.serieBonus());
       if (f > 1) {                                                        // Dungeon: ein kleiner Münzregen (drei Münzen)
         for (let i = 0; i < 3; i++) this.funde.push({ x: x + (i - 1) * 0.45, y: y + (i === 1 ? -0.3 : 0.1), art: 'muenze', wert: Math.max(1, Math.round(wert / 3)), t: 0 });
       } else this.funde.push({ x, y, art: 'muenze', wert, t: 0 });
@@ -1437,7 +1466,7 @@ export class Abenteuer {
     this.ringe.push({ x: px, y: py, t: 0, dauer: 0.25, gross: 1, farbe: f[0] });
     for (let i = 0; i < 10; i++) { const a = winkel + Math.PI + (this.zufall() - 0.5) * 1.6; this.teilchen.push({ x: px, y: py + 0.3, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 - 1, farbe: art === 'blink' ? f[i % 2] : '#d8c8a8', t: 0, dauer: 0.35, fall: 0.4 }); }
     this.wackeln = Math.max(this.wackeln, 0.08);
-    this.ton(art === 'blink' ? 'zauber' : 'schlag3');
+    this.ton(art === 'blink' ? 'blink' : 'schlag3');
   }
 
   /** Während des Sprints: jeden Gegner auf dem Weg umhauen (0,5 Sekunden k. o.), Kugeln zurückwerfen, Gras schneiden. */
@@ -1506,6 +1535,8 @@ export class Abenteuer {
   /** Was die Welt zwischen ihre Figuren sortiert: [{ y, draw }]. */
   figuren(world, ctx, camX, camY, T) {
     this._spieler = world.p;
+    this._kam = { camX, camY, T };                                        // für den Lichtkegel beim Abdunkeln
+    const hell = this.dunkel > 0.05 || this.grau > 0.05;                  // Meister-Moment: eigene Zauber über die Dunkelheit legen
     const out = [];
     const p = world.p;
     for (const f of this.funde) {
@@ -1513,12 +1544,12 @@ export class Abenteuer {
       out.push({ y: f.y - 0.1, draw: () => zeichneFund(ctx, f, f.x * T - camX, f.y * T - camY, T, this.time) });
     }
     for (const f of this.felder) out.push({ y: -1e9, draw: () => zeichneRunenkreis(ctx, f.x * T - camX, f.y * T - camY, f.r * T, { t: f.t, dauer: f.dauer, farbe: '#ff2a4a', warnung: true, time: this.time }) });
-    for (const r of this.runen) out.push({ y: -1e9 + 1, draw: () => zeichneRunenkreis(ctx, r.x * T - camX, r.y * T - camY, r.r * T, { t: r.t, dauer: r.dauer, farbe: r.farbe, time: this.time }) });
+    for (const r of this.runen) out.push({ y: hell ? 998.3 : -1e9 + 1, draw: () => zeichneRunenkreis(ctx, r.x * T - camX, r.y * T - camY, r.r * T, { t: r.t, dauer: r.dauer, farbe: r.farbe, time: this.time, runen: r.runen ?? 8, gegen: r.gegen, hell: hell ? 1.4 : 1 }) });
     for (const e of this.effekte) {                                       // Stufen-Effekte: Bodenteil unter den Figuren, Leuchtteil ganz oben
       out.push({ y: -1e9 + 2, draw: () => zeichneBodenEffekt(ctx, e, T, camX, camY, this.time) });
       if (!BODEN_EFFEKTE.has(e.art)) out.push({ y: 998.5, draw: () => zeichneEffekt(ctx, e, T, camX, camY, this.time) });
     }
-    if (this.dunkel > 0.01) out.push({ y: 998, draw: () => zeichneAbdunkeln(ctx, this) });
+    if (this.dunkel > 0.01 || this.grau > 0.01 || this.sterneT > 0 || this.himmelRiss > 0) out.push({ y: 998, draw: () => zeichneAbdunkeln(ctx, this) });
     for (const g of this.gegner) {
       const zittern = g.zustand === 'ausholen' ? Math.sin(this.time * 80) * T * 0.06 : 0;
       const ansturm = g.zustand === 'ansturm';
@@ -1568,11 +1599,13 @@ export class Abenteuer {
     if (this.klasse() === 'magier' && !p.sitz) {                          // Magier: Stab immer in der Hand
       const a = this.wurf?.winkel ?? blickWinkel(p);
       const l = this.laden;
-      out.push({ y: p.fy + (hinten(a) || p.dir === 'up' ? -0.01 : 0.01), draw: () => zeichneStab(ctx, mx, my, T, a, w, { wurf: this.wurf ? this.wurf.t / 0.22 : -1, gross: this.wurf?.gross, laden: l, time: this.time }) });
+      const rang = rangVon(this.kraft('kugel')), ladeZeit = this._ladeZeit(true);
+      out.push({ y: p.fy + (hinten(a) || p.dir === 'up' ? -0.01 : 0.01), draw: () => zeichneStab(ctx, mx, my, T, a, w, { wurf: this.wurf ? this.wurf.t / 0.22 : -1, gross: this.wurf?.gross, laden: l, ladeZeit, rang, time: this.time }) });
+      if (l) out.push({ y: -1e9 + 1.5, draw: () => this._ladeKreis(ctx, mx, my + T * 0.42, T, l, ladeZeit) });
     }
     for (const k of this.geschosse) {
       if (k.t < 0) continue;                                              // Meteorhagel: noch nicht geworfen
-      out.push({ y: k.y + 0.4, draw: () => (k.art === 'welle' ? zeichneWelle(ctx, k, T, camX, camY) : zeichneGeschoss(ctx, k, T, camX, camY, this.time)) });
+      out.push({ y: hell ? 998.4 : k.y + 0.4, draw: () => (k.art === 'welle' ? zeichneWelle(ctx, k, T, camX, camY) : zeichneGeschoss(ctx, k, T, camX, camY, this.time)) });
     }
     if (this.sprint) { const sp = this.sprint; out.push({ y: p.fy - 0.02, draw: () => zeichneSpur(ctx, sp, T, camX, camY, sp.art === 'blink' ? w.farben : ['#ffffff', w.farben[1]]) }); }
     if (this.schild) {
@@ -1585,17 +1618,25 @@ export class Abenteuer {
       if (this.schild) zeichneUhr(ctx, mx, my - T * 1.15, T, Math.min(1, this.schild.t / this._schildDauer()));
       const ts = Math.max(2, Math.round(T * 0.12));
       ctx.lineWidth = ts * 0.8;
-      for (const t of this.teilchen) {
-        ctx.globalAlpha = 1 - t.t / t.dauer;
-        const x = t.x * T - camX, y = t.y * T - camY;
-        if (t.vx * t.vx + t.vy * t.vy > 16) {                              // schnelle Funken als Striche in Flugrichtung
-          ctx.strokeStyle = t.farbe;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - t.vx * T * 0.03, y - t.vy * T * 0.03); ctx.stroke();
-        } else {
-          ctx.fillStyle = t.farbe;
-          ctx.fillRect(Math.round(x - ts / 2), Math.round(y - ts / 2), ts, ts);
+      const teilchen = (leuchtend) => {
+        for (const t of this.teilchen) {
+          if (!!t.hell !== leuchtend) continue;
+          ctx.globalAlpha = (1 - t.t / t.dauer) * (t.alpha ?? 1);
+          const x = t.x * T - camX, y = t.y * T - camY;
+          if (t.vx * t.vx + t.vy * t.vy > 16) {                            // schnelle Funken als Striche in Flugrichtung
+            ctx.strokeStyle = t.farbe;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - t.vx * T * 0.03, y - t.vy * T * 0.03); ctx.stroke();
+          } else {
+            const g = ts * (t.gross ?? 1) * (t.gross ? 1 + t.t / t.dauer : 1);   // Rauch wird beim Aufsteigen größer
+            ctx.fillStyle = t.farbe;
+            ctx.fillRect(Math.round(x - g / 2), Math.round(y - g / 2), Math.round(g), Math.round(g));
+          }
         }
-      }
+      };
+      teilchen(false);                                                     // Staub, Rauch
+      ctx.globalCompositeOperation = 'lighter';
+      teilchen(true);                                                      // Funken glühen (ein Wechsel pro Bild)
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       zeichneBlitzlicht(ctx, this);
     } });
@@ -1604,6 +1645,7 @@ export class Abenteuer {
 
   /** Herzen oben links, darunter (nur in Dungeons) die kleinen Schlüssel. */
   hud(ctx, W, H, T, schluessel = null) {
+    zeichneBanner(ctx, this, W, H, T);                                   // Name des Meister-Angriffs
     const { max, hp } = this.herzen;
     const s = Math.max(1, Math.round(T / 16));            // Pixelgröße eines Herzens (9x8 Pixel)
     const knapp = hp <= 2 && max > 2;

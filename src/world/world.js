@@ -371,6 +371,8 @@ export class World {
     camX = Math.round(camX) + wx;
     camY = Math.round(camY) + wy;
     this.kamera = { camX, camY, T };                                   // für Anzeigen über der Welt (z. B. Bauvorschau im Dorf)
+    const zoom = this.abenteuer?.zoom ?? 0;                            // Meister-Angriff und große Einschläge: kurzer Zoom-Ruck
+    if (zoom > 0.002) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(1 + zoom, 1 + zoom); ctx.translate(-W / 2, -H / 2); }
 
     ctx.fillStyle = '#0b0b14';
     ctx.fillRect(0, 0, W, H);
@@ -454,5 +456,6 @@ export class World {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     }
+    if (zoom > 0.002) ctx.restore();
   }
 }

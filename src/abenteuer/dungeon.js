@@ -123,7 +123,7 @@ export class Dungeon {
     this.g.money += b.muenzen;
     for (const [id, k] of Object.entries(b.items)) this.g.items[id] = (this.g.items[id] ?? 0) + k;
     const zeilen = [`Schatztruhe der ${n}. Kammer!`, `+${b.muenzen} ${MONEY_NAME}${Object.keys(b.items).length ? '   ' + Object.entries(b.items).map(([id, k]) => `+${k} ${name(id)}`).join('  ') : ''}`];
-    if (b.waffe) zeilen.push(...waffeFinden(this.g.flags, b.waffe));
+    if (b.waffe) zeilen.push(...waffeFinden(this.g.flags, b.waffe, this.g.items));
     if (b.ruestung) zeilen.push(...ruestungFinden(this.g.flags, b.ruestung));
     this.g.online?.dgTruhe?.(n);
     fanfare();

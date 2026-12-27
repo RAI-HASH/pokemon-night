@@ -4,6 +4,8 @@
 //
 // Alle Effekte liegen in a.effekte als { art, t, dauer, ... }; TICK[art] lässt sie wirken, stufenbild.js malt sie.
 
+import { FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
+
 /** Abklingzeit der Meister-Angriffe (Sekunden). */
 export const MEISTER_PAUSE = { schlag: 4, wirbel: 6, sprint: 6, kugel: 3, fels: 8, sprung: 6, schild: 0 };
 /** So lange A halten (über die normale Ladezeit hinaus), bis die Meister-Ladung bereit ist (Klingensturm, Weltenbrecher). */
@@ -24,7 +26,7 @@ export const wachstum = (s) => (Math.max(1, Math.min(20, s)) - 1) / 19;
 
 /** Farben je Rang: [Grund, Glanz]. Ab Rang 1 weißer Kern, ab Rang 3 goldener Rand, Meister schillert. */
 export function rangFarben(rang, basis, time) {
-  if (rang >= 4) { const h = Math.floor(time * 220) % 360; return [`hsl(${h},100%,68%)`, `hsl(${(h + 70) % 360},100%,86%)`]; }
+  if (rang >= 4) { const h = (Math.floor(time * 220 / 30) % 12) * 30; return [`hsl(${h},100%,68%)`, `hsl(${(h + 60) % 360},100%,86%)`]; }   // 12 Farbtöne: Leuchtbilder bleiben vorgemalt
   if (rang >= 3) return [basis[0], '#ffe27a'];
   if (rang >= 1) return [basis[0], '#ffffff'];
   return basis;
@@ -33,7 +35,13 @@ export function rangFarben(rang, basis, time) {
 // ---------------- Meister bereit? ----------------
 
 export function meisterBereit(a, id) { return a.kraft(id) >= 20 && a.time >= (a._meisterT?.[id] ?? 0); }
-export function meisterNutzen(a, id) { a._meisterT ??= {}; a._meisterT[id] = a.time + MEISTER_PAUSE[id]; a._meisterMeldung = null; }
+export function meisterNutzen(a, id) {
+  a._meisterT ??= {};
+  a._meisterT[id] = a.time + MEISTER_PAUSE[id];
+  a.banner = { text: (FAEHIGKEITEN[id]?.meister ?? '').toUpperCase(), t: 0 };   // Schriftzug mit dem Namen des Angriffs
+  a.grau = 0.95;                                                         // kurzer Zeitstillstand: die Welt wird grau, nur der Zauber leuchtet
+  a.zoom = Math.max(a.zoom ?? 0, 0.06);
+}
 
 /** Goldene Funken um die Figur, solange ein Meister-Angriff bereit ist; ein Klang, sobald er wieder bereit wird. */
 export function meisterAura(a, dt) {
@@ -90,15 +98,27 @@ function schneiden(a, world, x, y, r) {
 }
 
 export function blitzlicht(a, n) { a.blitzlicht = Math.max(a.blitzlicht ?? 0, n); }
-export function abdunkeln(a, n, dauer) { a.dunkel = Math.max(a.dunkel ?? 0, n); a.dunkelT = Math.max(a.dunkelT ?? 0, dauer); }
+export function abdunkeln(a, n, dauer, x = null, y = null) {
+  a.dunkel = Math.max(a.dunkel ?? 0, n); a.dunkelT = Math.max(a.dunkelT ?? 0, dauer);
+  if (x != null) a.dunkelOrt = [x, y];                                   // Lichtkegel auf den Zauber, der Rest wird dunkel
+  else if (a._spieler) a.dunkelOrt = a._mitte(a._spieler);
+}
 export function saeule(a, x, y, farbe, breite = 0.5, dauer = 0.55) { a.effekte.push({ art: 'saeule', x, y, t: 0, dauer, farbe, breite }); }
 
 /** Große Explosion: Ringe, Funken, Trümmer. */
 export function explosion(a, x, y, r, farben, n = 24, truemmer = true) {
+  a.effekte.push({ art: 'kern', x, y, t: 0, dauer: 0.3, r, farbe: farben[0] });   // Kern-Blitz: erst weiß, dann farbig
+  a.zoom = Math.max(a.zoom ?? 0, 0.04);
+  const rauch = Math.min(16, 6 + Math.round(r * 3));
+  for (let i = 0; i < rauch; i++) {                                     // Rauch steigt langsam auf
+    const w = a.zufall() * Math.PI * 2, d = a.zufall() * r * 0.6;
+    a.teilchen.push({ x: x + Math.cos(w) * d, y: y + Math.sin(w) * d * 0.6, vx: (a.zufall() - 0.5) * 0.8, vy: -0.8 - a.zufall() * 0.6, farbe: i % 2 ? '#2a2238' : '#3a3048', t: 0, dauer: 0.9 + a.zufall() * 0.4, fall: -0.05, gross: 2 + Math.floor(a.zufall() * 2), alpha: 0.5 });
+  }
+  for (let i = 0; i < 8; i++) a.teilchen.push({ x: x + (a.zufall() - 0.5) * r, y: y + (a.zufall() - 0.5) * r * 0.6, vx: (a.zufall() - 0.5) * 2, vy: -0.6, farbe: i % 2 ? '#ffd060' : '#ff8a30', t: 0, dauer: 1.2, fall: -0.08, hell: true });   // Glut glimmt nach
   for (let i = 0; i < 3; i++) a.ringe.push({ x, y, t: -i * 0.06, dauer: 0.4 + i * 0.08, gross: r * (0.7 + i * 0.35), farbe: i === 1 ? '#ffffff' : farben[i % 2] });
   for (let i = 0; i < n; i++) {
     const w = (i / n) * Math.PI * 2 + a.zufall() * 0.4, v = (3 + a.zufall() * 4) * Math.max(1, r * 0.6);
-    a.teilchen.push({ x, y, vx: Math.cos(w) * v, vy: Math.sin(w) * v * 0.7 - (truemmer ? 1.5 : 0), farbe: i % 3 === 0 ? '#ffffff' : farben[i % 2], t: 0, dauer: 0.45 + a.zufall() * 0.3, fall: truemmer ? 0.6 : 0 });
+    a.teilchen.push({ x, y, vx: Math.cos(w) * v, vy: Math.sin(w) * v * 0.7 - (truemmer ? 1.5 : 0), farbe: i % 3 === 0 ? '#ffffff' : farben[i % 2], t: 0, dauer: 0.45 + a.zufall() * 0.3, fall: truemmer ? 0.6 : 0, hell: true });
   }
 }
 
@@ -142,8 +162,8 @@ export function schlagStufe(a, world, n, winkel, px, py) {
     const ziel = a._zielen(px, py, 6) ?? [px + Math.cos(winkel) * 2.5, py + Math.sin(winkel) * 2.5];
     a.effekte.push({ art: 'himmel', x: ziel[0], y: ziel[1], t: 0, dauer: 1.3, fall: 0.38, r: 2.3, schaden: 7 + stufenSchaden(s) + a._bonus(), element: w.element, risse: risse(a, 9) });
     a.runen.push({ x: ziel[0], y: ziel[1], t: 0, dauer: 1.2, r: 2.4, farbe: '#ffd040' });
-    abdunkeln(a, 0.5, 0.4);
-    a.ton('bereit');
+    abdunkeln(a, 0.5, 0.4, ziel[0], ziel[1]);
+    a.ton('meister');
   }
 }
 
@@ -191,6 +211,8 @@ export function sprintEnde(a, world, s, px, py) {
     return;
   }
   // Arkansprung
+  a.effekte.push({ art: 'nachbild', x: px, y: py, t: 0, dauer: 0.35, farbe: '#ffffff' });
+  if (s.st < 3) a.ringe.push({ x: px, y: py, t: 0, dauer: 0.3, gross: 0.8, farbe: '#e8dcff' });
   if (s.st >= 15) kette(a, world, px, py, 6, 2 + stufenSchaden(s.st), 4);
   if (s.meister) {
     const [x0, y0] = s.start;
@@ -198,20 +220,21 @@ export function sprintEnde(a, world, s, px, py) {
     flaeche(a, world, px, py, 3, 4 + stufenSchaden(s.st) + a._bonus(), { meister: true, farbe: '#e0a0ff' });
     kette(a, world, px, py, 8, 2 + stufenSchaden(s.st), 5);
     explosion(a, px, py, 3, ['#b040ff', '#ff4ad0'], 36, false);
-    a.runen.push({ x: px, y: py, t: 0, dauer: 1.4, r: 3.1, farbe: '#b040ff' });
+    a.runen.push({ x: px, y: py, t: 0, dauer: 1.4, r: 3.1, farbe: '#b040ff', runen: 14, gegen: true });
     blitzlicht(a, 0.5); a.wackeln = Math.max(a.wackeln, 0.45);
-    a.ton('krach');
+    a.ton('donner');
   }
 }
 
 /** Sprint beginnt: Meister-Komet (Krieger) oder Riss der Welten (Magier) vormerken, Arkanriss am Absprung (ab 10). */
 export function sprintBeginn(a, s, px, py) {
   s.start = [px, py];
+  if (s.art === 'blink') a.effekte.push({ art: 'nachbild', x: px, y: py, t: 0, dauer: 0.45, farbe: '#e8dcff' });   // Silhouette bleibt am Absprung
   const id = s.art === 'blink' ? 'sprung' : 'sprint';
   if (meisterBereit(a, id)) {
     meisterNutzen(a, id);
     s.meister = true;
-    if (s.art === 'blink') { a.stopp = Math.max(a.stopp, 0.22); abdunkeln(a, 0.55, 0.6); blitzlicht(a, 0.2); a.ton('meister'); }
+    if (s.art === 'blink') { a.stopp = Math.max(a.stopp, 0.22); abdunkeln(a, 0.55, 0.6); a.sterneT = 1; blitzlicht(a, 0.2); a.ton('meister'); }
     else { s.weite += 1.5; s.dauer *= 1.3; abdunkeln(a, 0.3, 0.5); a.ton('meister'); }
   }
   if (s.art === 'blink' && s.st >= 10) a.effekte.push({ art: 'riss', x: px, y: py, t: 0, dauer: 0.7, zuend: 0.6, r: 1.6 + wachstum(s.st) * 0.6, schaden: 2 + stufenSchaden(s.st) });
@@ -273,7 +296,10 @@ export function sternenherz(a, hx, hy, winkel) {
   if (a._kugelZahl !== 0 || !meisterBereit(a, 'kugel')) return false;
   meisterNutzen(a, 'kugel');
   a.effekte.push({ art: 'sternherz', x: hx, y: hy, vx: Math.cos(winkel) * 5.2, vy: Math.sin(winkel) * 5.2, t: 0, dauer: 3, r: 0.3, strahl: 0.1, schaden: 6 + stufenSchaden(20) + a._bonus() });
-  abdunkeln(a, 0.3, 1);
+  saeule(a, hx, hy, '#fff2b0', 0.8, 0.4);                                // Lichtsäule am Stab
+  abdunkeln(a, 0.45, 1, hx, hy);
+  a.sterneT = 1.4;                                                       // Sternenhimmel erscheint
+  a.stopp = Math.max(a.stopp, 0.18);
   blitzlicht(a, 0.2);
   a.ton('meister');
   return true;
@@ -299,14 +325,17 @@ export function weltenbrecher(a, zx, zy, meister) {
   if (!meister || !meisterBereit(a, 'fels')) return false;
   meisterNutzen(a, 'fels');
   a.effekte.push({ art: 'weltenbrecher', x: zx, y: zy, t: 0, dauer: 1.7, fall: 1.05, r: 3.6, schaden: 9 + stufenSchaden(20) + a._bonus(), risse: risse(a, 12) });
-  a.runen.push({ x: zx, y: zy, t: 0, dauer: 1.9, r: 3.6, farbe: '#ff4a2a' });
-  abdunkeln(a, 0.62, 1.05);
+  a.runen.push({ x: zx, y: zy, t: 0, dauer: 1.9, r: 3.6, farbe: '#ff4a2a', runen: 14, gegen: true });
+  abdunkeln(a, 0.62, 1.05, zx, zy);
+  a.himmelRiss = 1.05; a.himmelOrt = [zx, zy];                           // oben reißt der Himmel auf
+  a.stopp = Math.max(a.stopp, 0.22);
   a.ton('meister');
   return true;
 }
 
 /** Ein Felsbrocken ist eingeschlagen: glühender Krater (ab 10), Flammensplitter (ab 15). */
 export function felsEinschlag(a, k) {
+  if ((k.stufe ?? 1) >= 3 && !k.krater) a.effekte.push({ art: 'brand', x: k.x, y: k.y, t: 0, dauer: 2, r: (k.radius ?? 1.6) * 0.5 });   // Brandfleck
   if (k.krater) a.effekte.push({ art: 'krater', x: k.x, y: k.y, t: 0, dauer: 1.8, r: (k.radius ?? 1.6) * 0.7, tick: 0.3 });
   if (k.splitter) a.effekte.push({ art: 'splitter', x: k.x, y: k.y, t: 0, dauer: 0.4, r: (k.radius ?? 1.6) * 1.5, w0: a.zufall() * 6, getroffen: new Set() });
 }
@@ -432,7 +461,7 @@ const TICK = {
     a.effekte.push({ art: 'krater', x: e.x, y: e.y, t: 0, dauer: 2.6, r: 2.2, tick: 0.4, gross: true });
     blitzlicht(a, 0.75); a.wackeln = Math.max(a.wackeln, 0.7); a.stopp = Math.max(a.stopp, 0.18);
     schneiden(a, world, e.x, e.y, e.r);
-    a.ton('krach'); a.ton('meister');
+    a.ton('donner'); a.ton('krach');
   },
   riss(a, world, e) {
     if (e.knall || e.t < e.zuend) return;
@@ -456,17 +485,22 @@ const TICK = {
     e.saeulen = true;
     for (let i = 0; i <= 7; i++) {
       const f = i / 7, sx = e.x0 + dx * f, sy = e.y0 + dy * f;
-      a.effekte.push({ art: 'saeule', x: sx, y: sy, t: -i * 0.04, dauer: 0.6, farbe: i % 2 ? '#e0a0ff' : '#ffffff', breite: 0.7 });
+      a.effekte.push({ art: 'saeule', x: sx, y: sy, t: -i * 0.08, dauer: 0.6, farbe: i % 2 ? '#e0a0ff' : '#ffffff', breite: 0.7 });
       for (const g of nahe(a, sx, sy, 1)) { if (e.getroffen.has(g)) continue; e.getroffen.add(g); const [gx, gy] = a._mitte(g); treffe(a, world, g, e.schaden, gx - sx, gy - sy, { meister: true, stark: true, farbe: '#e0a0ff' }); }
     }
     blitzlicht(a, 0.45); a.wackeln = Math.max(a.wackeln, 0.45);
-    a.ton('krach');
+    a.ton('donner');
   },
 };
 
 /** Jedes Bild: Effekte wirken lassen, Bildschirm-Blitz und Abdunkeln abklingen, Teilchen begrenzen, Meister-Aura. */
 export function effekteTick(a, world, dt) {
   a.blitzlicht = Math.max(0, (a.blitzlicht ?? 0) - dt * 2.4);
+  a.grau = Math.max(0, (a.grau ?? 0) - dt * 3.2);
+  a.zoom = Math.max(0, (a.zoom ?? 0) - dt * 0.25);
+  a.sterneT = Math.max(0, (a.sterneT ?? 0) - dt);
+  a.himmelRiss = Math.max(0, (a.himmelRiss ?? 0) - dt);
+  if (a.banner && (a.banner.t += dt) > 1.1) a.banner = null;
   if ((a.dunkelT ?? 0) > 0) a.dunkelT -= dt; else a.dunkel = Math.max(0, (a.dunkel ?? 0) - dt * 1.4);
   for (const e of a.effekte) { e.t += dt; if (e.t >= 0) TICK[e.art]?.(a, world, e, dt); }
   a.effekte = a.effekte.filter((e) => e.t < e.dauer && !e.weg);

@@ -44,7 +44,7 @@ export function truheSorte(stufe, zufall = Math.random) {
  */
 export function truheBeute(stufe, flags, zufall = Math.random, sorte = 'holz') {
   const s = TRUHEN[sorte] ?? TRUHEN.holz;
-  const muenzen = Math.round((15 * stufe + zufall() * 20 * stufe) * s.faktor);
+  const muenzen = Math.round((40 * stufe + zufall() * 25 * stufe) * s.faktor);
   const items = {};
   const steine = Object.keys(EDELSTEINE).filter((id) => id !== 'edel_sternsplitter');
   const stein = () => { const id = steine[Math.floor(zufall() * steine.length)]; items[id] = (items[id] ?? 0) + 1; };

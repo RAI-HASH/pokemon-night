@@ -1,12 +1,12 @@
 // Waffen finden und ausrüsten (ohne Zeichnen, damit es Tests leicht haben). Daten: data/abenteuer/waffen.js.
 
-import { WAFFEN, FUNDWAFFEN, START_WAFFE, SELTENHEIT } from '../../data/abenteuer/waffen.js';
+import { WAFFEN, FUNDWAFFEN, START_WAFFE, SELTENHEIT, WAFFEN_PLUS_MAX } from '../../data/abenteuer/waffen.js';
 
 const ELEMENT_TEXT = { feuer: 'brennt nach', eis: 'bremst Gegner', blitz: 'Blitz springt über', stern: 'durchbohrt Gegner', wucht: 'stößt weit weg', gift: 'vergiftet', seele: 'Besiegte explodieren' };
 
 /** Kurzer Text für Menüs: „+2 Schaden · brennt nach“. */
-export function waffenText(w) {
-  return [SELTENHEIT[w.selten]?.name, `+${w.bonus} Schaden`, ELEMENT_TEXT[w.element], w.raub ? `${Math.round(w.raub * 100)} % Lebensraub` : null, w.krit ? `${Math.round(w.krit * 100)} % Volltreffer` : null,
+export function waffenText(w, plus = 0) {
+  return [SELTENHEIT[w.selten]?.name, `+${w.bonus + plus} Schaden${plus ? ` (Stufe +${plus})` : ''}`, ELEMENT_TEXT[w.element], w.raub ? `${Math.round(w.raub * 100)} % Lebensraub` : null, w.krit ? `${Math.round(w.krit * 100)} % Volltreffer` : null,
     w.gier ? 'mehr Münzen' : null, w.reich > 0 ? 'mehr Reichweite' : null].filter(Boolean).join(' · ');
 }
 
@@ -20,13 +20,24 @@ export function ausgeruestet(flags, klasse) {
  * Eine Waffe finden. Ist sie besser als die ausgerüstete ihrer Klasse, wird sie gleich angelegt.
  * Gibt Textzeilen für den Dialog zurück.
  */
-export function waffeFinden(flags, id) {
+export function waffeFinden(flags, id, items = null, zufall = Math.random) {
   const w = WAFFEN[id];
   if (!w) return [];
   flags.waffen ??= {};
   const neu = !flags.waffen[id];
   flags.waffen[id] = true;
-  if (!neu) return [`${w.name}! Die hast du schon.`];
+  if (!neu) {                                                           // doppelt: die Waffe wird stärker (bis +5), danach eingeschmolzen
+    flags.waffenPlus ??= {};
+    const plus = flags.waffenPlus[id] ?? 0;
+    if (plus < WAFFEN_PLUS_MAX) {
+      flags.waffenPlus[id] = plus + 1;
+      return [`${w.name} – die hast du schon!`, `Du schmiedest sie zusammen: ${w.name} +${plus + 1}! Jetzt ${w.bonus + plus + 1} Schaden extra.`];
+    }
+    const steine = ['edel_topas', 'edel_rubin', 'edel_smaragd', 'edel_saphir', 'edel_amethyst'];
+    const a = steine[Math.floor(zufall() * steine.length)], b = steine[Math.floor(zufall() * steine.length)];
+    if (items) { items[a] = (items[a] ?? 0) + 1; items[b] = (items[b] ?? 0) + 1; }
+    return [`${w.name} +${WAFFEN_PLUS_MAX} ist schon am stärksten.`, 'Du schmilzt die Kopie zu zwei Edelsteinen ein.'];
+  }
   const zeilen = [`Du hast eine Waffe gefunden: ${w.name}!`, `${waffenText(w)} (${w.klasse === 'magier' ? 'Magier' : 'Krieger'})`];
   const jetzt = WAFFEN[ausgeruestet(flags, w.klasse)];
   if (w.bonus > (jetzt?.bonus ?? 0)) {

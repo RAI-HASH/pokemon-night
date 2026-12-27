@@ -14,6 +14,25 @@ function audio() {
   return ctx;
 }
 
+let haupt = null, rauschen = null;
+/** Ein gemeinsamer Ausgang mit Kompressor: viele Einschläge auf einmal klingen groß statt übersteuert. */
+function ausgang(a) {
+  if (haupt?.context === a) return haupt;
+  if (!a.createDynamicsCompressor) return a.destination;
+  haupt = a.createDynamicsCompressor();
+  haupt.threshold.value = -18; haupt.ratio.value = 6; haupt.attack.value = 0.003; haupt.release.value = 0.25;
+  haupt.connect(a.destination);
+  return haupt;
+}
+/** Rauschen einmal vormalen (1 Sekunde) statt bei jedem Rumms neu. */
+function rauschBuffer(a) {
+  if (rauschen?.sampleRate === a.sampleRate) return rauschen;
+  rauschen = a.createBuffer(1, a.sampleRate, a.sampleRate);
+  const d = rauschen.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return rauschen;
+}
+
 /** Ein Ton: Höhe in Hertz, Dauer in Sekunden, optional verzögert. */
 export function beep(freq = 880, duration = 0.18, delay = 0, volume = 0.12) {
   const a = audio();
@@ -25,7 +44,7 @@ export function beep(freq = 880, duration = 0.18, delay = 0, volume = 0.12) {
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(volume, t0);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  osc.connect(gain).connect(a.destination);
+  osc.connect(gain).connect(ausgang(a));
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
@@ -55,7 +74,7 @@ export function klang(von, bis, dauer, { typ = 'sawtooth', volume = 0.08, delay 
     f.frequency.value = tief;
     kette = osc.connect(f);
   }
-  kette.connect(gain).connect(a.destination);
+  kette.connect(gain).connect(ausgang(a));
   osc.start(t0);
   osc.stop(t0 + dauer + 0.05);
 }
@@ -100,12 +119,8 @@ export function rumms(dauer = 0.18, tief = 900, volume = 0.22, delay = 0) {
   const a = audio();
   if (!a) return;
   const t0 = a.currentTime + delay;
-  const n = Math.max(1, Math.floor(a.sampleRate * dauer));
-  const buf = a.createBuffer(1, n, a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const q = a.createBufferSource();
-  q.buffer = buf;
+  q.buffer = rauschBuffer(a);
   const f = a.createBiquadFilter();
   f.type = 'lowpass';
   f.frequency.setValueAtTime(tief, t0);
@@ -113,7 +128,7 @@ export function rumms(dauer = 0.18, tief = 900, volume = 0.22, delay = 0) {
   const g = a.createGain();
   g.gain.setValueAtTime(volume, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
-  q.connect(f).connect(g).connect(a.destination);
+  q.connect(f).connect(g).connect(ausgang(a));
   q.start(t0);
   q.stop(t0 + dauer + 0.02);
 }

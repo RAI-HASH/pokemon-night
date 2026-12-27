@@ -81,7 +81,16 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   treffer: () => { beep(220, 0.05); rumms(0.09, 1400, 0.16); },
   rumms: () => { beep(160, 0.06); rumms(0.16, 1100, 0.26); },                // dicker Treffer (dritter Kombo-Schlag, Wirbel)
   schlag3: () => { klang(900, 300, 0.12, { typ: 'square', volume: 0.06 }); },
-  zauber: () => { klang(1400, 500, 0.12, { typ: 'triangle', volume: 0.1 }); beep(1800, 0.03, 0, 0.05); },   // Arkankugel
+  zauber: (st = 1) => {                                                     // Arkankugel: höher und voller je Stufe
+    const h = 2 ** (st / 36);
+    klang(1400 * h, 500 * h, 0.12, { typ: 'triangle', volume: 0.1 }); beep(1800 * h, 0.03, 0, 0.05);
+    if (st >= 10) klang(700 * h, 250 * h, 0.12, { typ: 'triangle', volume: 0.06 });
+    if (st >= 15) klang(2800, 1400, 0.1, { typ: 'sine', volume: 0.04 });
+  },
+  blink: () => { klang(260, 2600, 0.09, { typ: 'sine', volume: 0.1 }); beep(1760, 0.05, 0.09, 0.06); },   // Arkansprung: Wusch-Ping
+  laden: (f = 0) => beep(220 + f * 880, 0.035, 0, 0.035),                  // Felswurf lädt: Ton steigt
+  meisterLaden: () => klang(80, 320, 1.45, { typ: 'sawtooth', volume: 0.05 }),
+  meteor: (i = 0) => rumms(0.3, 700 - i * 80, 0.26),                       // jeder Meteor etwas tiefer
   wurf: () => klang(200, 600, 0.25, { typ: 'triangle', volume: 0.1 }),
   block: () => { beep(1400, 0.04, 0, 0.12); beep(2100, 0.05, 0.03, 0.08); },   // etwas prallt am Schild ab
   schild: () => { beep(520, 0.05); beep(780, 0.08, 0.04); },               // Schild hoch
@@ -98,6 +107,7 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   meister: () => { klang(70, 440, 0.7, { typ: 'sawtooth', volume: 0.06 }); beep(523, 0.18, 0.08); beep(659, 0.18, 0.18); beep(784, 0.25, 0.28); beep(1047, 0.5, 0.4); },   // Meister-Angriff baut sich auf
   donner: () => { rumms(0.8, 420, 0.5); klang(90, 30, 0.9, { typ: 'sine', volume: 0.22 }); beep(60, 0.5, 0.04, 0.14); },   // gottgleicher Einschlag
 };
+const GEMEINSAM_GLUECK = 0.5;       // zu zweit: der andere bekommt die Hälfte deiner Münzen obendrauf (dir wird nichts abgezogen)
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
 const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
@@ -157,15 +167,15 @@ export class Game {
     this.dorf.vorbereiten();
     if (this.flags.profil) profilAnwenden(this.flags.profil);   // Aussehen der eigenen Figur
     this.auswahl = new Auswahl();
-    this.ton = (art) => ABENTEUER_TOENE[art]?.();
+    this.ton = (art, n) => ABENTEUER_TOENE[art]?.(n);
     this.jingle = jingle;
     this.warp = (t) => this._warp(t);
     this.online = new Online(this);  // Zusammen spielen über Supabase (src/online/online.js)
     this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
       flags: this.flags,
-      onGeld: (n) => { this.money += n; this._teilen({ muenzen: n }, true); },   // zu zweit: Hälfte für den anderen
+      onGeld: (n) => { this.money += n; this._teilen({ muenzen: n }, true); },   // zu zweit: der andere bekommt die Hälfte dazu
       onTod: () => this._zusammenbruch(),
-      ton: (art) => ABENTEUER_TOENE[art]?.(),
+      ton: (art, n) => ABENTEUER_TOENE[art]?.(n),
     });
     this.dungeon = new Dungeon(this);  // Dungeon der zehn Kammern (src/abenteuer/dungeon.js)
     if (this.abenteuer) {
@@ -189,8 +199,8 @@ export class Game {
         const geteilt = beute ? this._teilen({ muenzen: gold, items: beute.steine, waffe }) : null;
         this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : ['Die Kammer wird still. Der Schlafende ruht jetzt für immer.']),
           ...(beute ? ['Er hinterlässt funkelnde Edelsteine!', ...beute.zeilen, `+${gold} ${MONEY_NAME}`] : []),
-          ...(waffe ? waffeFinden(this.flags, waffe) : []),
-          ...(geteilt ? [`Fair geteilt: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`] : [])]);
+          ...(waffe ? waffeFinden(this.flags, waffe, this.items) : []),
+          ...(geteilt ? [`Gemeinsam-Glück: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`] : [])]);
         this.save();
       };
       this.abenteuer.onEdelstein = (id) => {                    // Edelstein aufgehoben: fürs Heimatdorf
@@ -221,9 +231,9 @@ export class Game {
         this.money += b.muenzen;
         for (const [id, n] of Object.entries(b.items)) this.items[id] = (this.items[id] ?? 0) + n;
         const zeilen = [`${sorte === 'gold' ? 'Eine GOLDTRUHE!' : sorte === 'silber' ? 'Eine Silbertruhe!' : 'Eine Truhe!'} +${b.muenzen} ${MONEY_NAME}`, ...Object.entries(b.items).map(([id, n]) => `+${n} ${ITEMS[id]?.name ?? id}`)];
-        if (b.waffe) zeilen.push(...waffeFinden(this.flags, b.waffe));
+        if (b.waffe) zeilen.push(...waffeFinden(this.flags, b.waffe, this.items));
         const geteilt = this._teilen({ muenzen: b.muenzen, items: b.items, waffe: b.waffe });
-        if (geteilt) zeilen.push(`Die Hälfte geht an ${this.online.freund()?.name ?? 'deinen Mitspieler'}: ${beuteText(geteilt)}.`);
+        if (geteilt) zeilen.push(`Gemeinsam-Glück für ${this.online.freund()?.name ?? 'deinen Mitspieler'}: ${beuteText(geteilt)}.`);
         if (b.waffe || sorte !== 'holz') { jingle(); this.dialog.open(zeilen); } else this.dorf.meldung(zeilen.join('  '));
         this.save();
       };
@@ -778,15 +788,15 @@ export class Game {
    */
   _teilen(beute, puffer = false) {
     if (!this.online?.zusammenHier?.() || this.world.map.dorf || this.world.map.dg) return null;   // im Dungeon hat jeder eigene Truhen und Münzen
-    const { seins } = teilen(beute, this.flags);
-    this.money -= seins.muenzen;
+    const { seins } = teilen({ ...beute, muenzen: 0 }, this.flags);  // Gegenstände: fair 50/50
+    seins.muenzen = Math.round((beute.muenzen ?? 0) * GEMEINSAM_GLUECK);   // Münzen: du behältst alles, der andere bekommt die Hälfte dazu
     for (const [id, n] of Object.entries(seins.items)) this.items[id] -= n;
     if (puffer) {                                                    // einzelne Münzen: gesammelt alle 2 Sekunden schicken
       this._teilPuffer ??= { muenzen: 0, items: {} };
       this._teilPuffer.muenzen += seins.muenzen;
       return seins;
     }
-    this.online.beuteSenden(seins);
+    if (!this.online.beuteSenden(seins)) for (const [id, n] of Object.entries(seins.items)) this.items[id] += n;   // nicht angekommen: zurück
     return seins;
   }
 

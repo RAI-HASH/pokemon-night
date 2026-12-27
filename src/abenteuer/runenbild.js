@@ -1,6 +1,9 @@
 // Runenkreis am Boden: zwei Ringe mit kreisenden Runenzeichen, innen ein blitzendes Pentagramm.
 // Für den Meteor des Magiers (lila), die Seelenwaffen und die Runenfelder des Dämonenfürsten (rot, warnt vor der Explosion).
 // Eigener Entwurf. Gezeichnet leicht flach gedrückt, damit er auf dem Boden zu liegen scheint.
+// Leuchten ohne shadowBlur (in Safari teuer): ein breiter, durchsichtiger Strich mit 'lighter' unter dem dünnen.
+
+import { glow } from './stufenbild.js';
 
 /** Kleine Runenzeichen als Strichlisten (in Einheiten von -1 bis 1). */
 const ZEICHEN = [
@@ -17,7 +20,7 @@ const ZEICHEN = [
  * @param {number} cx, cy  Mitte in Bildschirmpixeln;  r Radius in Pixeln
  * @param {{t:number, dauer:number, farbe:string, warnung?:boolean, time?:number}} o
  */
-export function zeichneRunenkreis(ctx, cx, cy, r, { t = 0, dauer = 1, farbe = '#b040ff', warnung = false, time = 0 } = {}) {
+export function zeichneRunenkreis(ctx, cx, cy, r, { t = 0, dauer = 1, farbe = '#b040ff', warnung = false, time = 0, runen = 8, gegen = false, hell = 1 } = {}) {
   const k = Math.min(1, t / dauer);
   let a;
   if (warnung) a = 0.35 + k * 0.65;                                      // Runenfeld: wird immer heller, bis es knallt
@@ -33,24 +36,33 @@ export function zeichneRunenkreis(ctx, cx, cy, r, { t = 0, dauer = 1, farbe = '#
   ctx.globalAlpha = a;
   ctx.lineCap = 'round';
 
-  // Leuchten am Boden
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.15);
-  g.addColorStop(0, warnung ? `rgba(255,40,70,${0.25 + 0.25 * Math.abs(Math.sin(time * 10))})` : 'rgba(200,90,255,0.35)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0, 0, R * 1.15, 0, Math.PI * 2); ctx.fill();
+  // Leuchten am Boden (vorgemaltes Leuchtbild)
+  ctx.restore();
+  glow(ctx, cx, cy, R * 1.25, warnung ? '#ff2846' : farbe, a * hell * (warnung ? 0.5 + 0.4 * Math.abs(Math.sin(time * 10)) : 0.75));
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, 0.62);
+  ctx.globalAlpha = a;
+  ctx.lineCap = 'round';
 
   const breit = Math.max(1.5, R * 0.05);
+  const ring = (rr, b) => {
+    const op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * 0.35 * hell;
+    ctx.lineWidth = b * 3;
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalCompositeOperation = op;
+    ctx.globalAlpha = a;
+    ctx.lineWidth = b;
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+  };
   ctx.strokeStyle = farbe;
-  ctx.shadowColor = farbe;
-  ctx.shadowBlur = R * 0.25;
-  ctx.lineWidth = breit;
-  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();               // äußerer Ring
-  ctx.lineWidth = breit * 0.7;
-  ctx.beginPath(); ctx.arc(0, 0, R * 0.78, 0, Math.PI * 2); ctx.stroke();        // innerer Ring
+  ring(R, breit);                                                         // äußerer Ring
+  ring(R * 0.78, breit * 0.7);                                            // innerer Ring
 
-  // Runenzeichen zwischen den Ringen, kreisen langsam
-  const n = 8, rz = R * 0.89, gz = R * 0.075;
+  // Runenzeichen zwischen den Ringen, kreisen langsam (mehr Runen bei höherer Stufe)
+  const n = runen, rz = R * 0.89, gz = R * 0.075;
   ctx.lineWidth = Math.max(1, breit * 0.6);
   for (let i = 0; i < n; i++) {
     const w = dreh + (i / n) * Math.PI * 2;
@@ -61,6 +73,22 @@ export function zeichneRunenkreis(ctx, cx, cy, r, { t = 0, dauer = 1, farbe = '#
     for (const [x1, y1, x2, y2] of ZEICHEN[i % ZEICHEN.length]) { ctx.moveTo(x1 * gz, y1 * gz); ctx.lineTo(x2 * gz, y2 * gz); }
     ctx.stroke();
     ctx.restore();
+  }
+
+  if (gegen) {                                                             // ab Stufe 15: ein zweiter Runenring dreht doppelt so schnell gegenläufig
+    ctx.globalAlpha = a * 0.8;
+    for (let i = 0; i < n; i++) {
+      const w = -dreh * 2 + (i / n) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(Math.cos(w) * R * 1.12, Math.sin(w) * R * 1.12);
+      ctx.rotate(w - Math.PI / 2);
+      ctx.beginPath();
+      for (const [x1, y1, x2, y2] of ZEICHEN[(i + 3) % ZEICHEN.length]) { ctx.moveTo(x1 * gz, y1 * gz); ctx.lineTo(x2 * gz, y2 * gz); }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = a;
+    ring(R * 1.24, breit * 0.6);
   }
 
   // Pentagramm: dreht sich andersherum und blitzt

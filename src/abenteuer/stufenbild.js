@@ -10,7 +10,7 @@ function glowBild(farbe) {
   if (typeof document === 'undefined') return null;
   let c = GLOW.get(farbe);
   if (c) return c;
-  if (GLOW.size > 48) return null;
+  if (GLOW.size > 96) return null;
   c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -31,7 +31,7 @@ export function glow(ctx, x, y, r, farbe, alpha = 1) {
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = Math.min(1, alpha);
-  const b = farbe.startsWith('hsl') ? null : glowBild(farbe);
+  const b = glowBild(farbe);
   if (b) ctx.drawImage(b, x - r, y - r, r * 2, r * 2);
   else { ctx.globalAlpha = Math.min(1, alpha) * 0.3; ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(x, y, r * 0.75, 0, Math.PI * 2); ctx.fill(); }
   ctx.globalCompositeOperation = op;
@@ -97,6 +97,14 @@ function bodenrisse(ctx, x, y, T, risse, k, farbe) {
 /** Was in den Boden gehört (Glut, Krater, Riss am Absprung): unter den Figuren. */
 export function zeichneBodenEffekt(ctx, e, T, camX, camY, time) {
   const x = e.x * T - camX, y = e.y * T - camY, k = Math.max(0, e.t) / e.dauer;
+  if (e.art === 'brand') {                                                 // Brandfleck nach dem Einschlag
+    ctx.globalAlpha = 0.35 * (1 - k);
+    ctx.fillStyle = '#1a0c08';
+    ctx.beginPath(); ctx.ellipse(x, y, e.r * T, e.r * T * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (k < 0.5) glow(ctx, x, y, e.r * T * 0.8, '#ff6a20', 0.5 - k);
+    return;
+  }
   if (e.art === 'glut') {
     const f = 1 - k;
     glow(ctx, x, y, T * 0.7, e.gold ? '#ffd040' : '#ff6a20', f);
@@ -132,13 +140,30 @@ export function zeichneBodenEffekt(ctx, e, T, camX, camY, time) {
   }
 }
 
-export const BODEN_EFFEKTE = new Set(['glut', 'krater', 'riss']);
+export const BODEN_EFFEKTE = new Set(['brand', 'glut', 'krater', 'riss']);
 
 /** Leuchtende Effekte über allem (nach dem Abdunkeln, damit sie strahlen). */
 export function zeichneEffekt(ctx, e, T, camX, camY, time) {
   if (e.t < 0) return;
   const x = e.x * T - camX, y = e.y * T - camY, k = e.t / e.dauer;
   switch (e.art) {
+    case 'kern': {                                                         // Kern-Blitz: 0,08 s weiß, dann farbig
+      if (e.t < 0.08) glow(ctx, x, y, e.r * T * 1.1, '#ffffff', 1);
+      glow(ctx, x, y, e.r * T * (0.9 + k * 0.5), e.farbe, (1 - k) * 0.9);
+      break;
+    }
+    case 'nachbild': {                                                     // leuchtende Silhouette (Absprung und Landung)
+      const f = 1 - k, op = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55 * f; ctx.fillStyle = e.farbe;
+      const s = T * (1 + k * 0.25);
+      ctx.beginPath(); ctx.ellipse(x, y + s * 0.08, s * 0.28, s * 0.36, 0, 0, Math.PI * 2); ctx.fill();   // Körper mit Robe
+      ctx.beginPath(); ctx.arc(x, y - s * 0.38, s * 0.2, 0, Math.PI * 2); ctx.fill();                       // Kopf
+      ctx.beginPath(); ctx.moveTo(x - s * 0.26, y - s * 0.5); ctx.lineTo(x, y - s * 0.95); ctx.lineTo(x + s * 0.26, y - s * 0.5); ctx.fill();   // Hut
+      ctx.globalCompositeOperation = op; ctx.globalAlpha = 1;
+      glow(ctx, x, y, T * 0.9, e.farbe, f * 0.6);
+      break;
+    }
     case 'saeule': {
       const f = 1 - k, b = e.breite * T * (0.4 + 0.6 * f) * (e.t < 0.08 ? e.t / 0.08 : 1);
       const op = ctx.globalCompositeOperation;
@@ -246,10 +271,10 @@ export function zeichneEffekt(ctx, e, T, camX, camY, time) {
     case 'weltenbrecher': {
       if (e.knall) { glow(ctx, x, y, T * 4 * (1 - k), '#ff8a30', 1 - k); break; }
       const f = Math.min(1, e.t / e.fall), fall = f * f;
-      const mx = x + (1 - fall) * T * 5, my = y - (1 - fall) * T * 10, r = T * 1.25;
-      for (let i = 6; i >= 1; i--) {                                       // Feuerschweif
+      const mx = x + (1 - fall) * T * 5, my = y - (1 - fall) * T * 10, r = T * 1.8;
+      for (let i = 8; i >= 1; i--) {                                       // Feuerschweif
         const tx = mx + i * T * 0.55, ty = my - i * T * 1.1;
-        glow(ctx, tx, ty, r * (1.6 - i * 0.18), i % 2 ? '#ff4a10' : '#ffa030', 0.75 - i * 0.08);
+        glow(ctx, tx, ty, r * (1.6 - i * 0.14), i % 2 ? '#ff4a10' : '#ffa030', 0.8 - i * 0.07);
       }
       glow(ctx, mx, my, r * 2.6, '#ff6a20', 1);
       ctx.fillStyle = '#2a1a14';
@@ -268,6 +293,18 @@ export function zeichneEffekt(ctx, e, T, camX, camY, time) {
       const auf = Math.min(1, e.t / 0.3), f = 1 - k;
       const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
       const punkte = e.zack.map((z, i) => { const s = i / (e.zack.length - 1); return [x0 + (x1 - x0) * s + (nx / nl) * z.k * T * 0.9 * auf, y0 + (y1 - y0) * s + (ny / nl) * z.k * T * 0.9 * auf]; });
+      ctx.lineJoin = 'round';                                              // im Riss: schwarzes All mit Sternen
+      ctx.globalAlpha = 0.92 * f; ctx.strokeStyle = '#05010f'; ctx.lineWidth = Math.max(2, T * 1.2 * auf);
+      ctx.beginPath(); punkte.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const s = ((i * 7) % 12) / 12, j = Math.floor(s * (punkte.length - 1)), [ax, ay] = punkte[j], [bx, by] = punkte[Math.min(punkte.length - 1, j + 1)];
+        const u = s * (punkte.length - 1) - j, sx = ax + (bx - ax) * u + Math.sin(i * 3.1) * T * 0.3 * auf, sy = ay + (by - ay) * u + Math.cos(i * 2.3) * T * 0.3 * auf;
+        const fun = 0.5 + 0.5 * Math.sin(time * 9 + i * 1.7);
+        ctx.globalAlpha = f * fun; ctx.fillStyle = i % 3 ? '#ffffff' : '#ffe27a';
+        const g = Math.max(1, Math.round(T * (0.05 + 0.04 * fun)));
+        ctx.fillRect(Math.round(sx - g / 2), Math.round(sy - g / 2), g, g);
+      }
+      ctx.globalAlpha = 1;
       const op = ctx.globalCompositeOperation;
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineJoin = 'round';
@@ -284,13 +321,97 @@ export function zeichneEffekt(ctx, e, T, camX, camY, time) {
 }
 
 /** Abdunkeln (Meister-Angriff baut sich auf) über der Welt, unter den Effekten. */
+let vignette = null;
+/** Vorgemalter Lichtkegel: innen durchsichtig, außen tiefes Violett-Schwarz. */
+function vignettenBild() {
+  if (vignette || typeof document === 'undefined') return vignette;
+  vignette = document.createElement('canvas');
+  vignette.width = vignette.height = 256;
+  const g = vignette.getContext('2d');
+  const v = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  v.addColorStop(0, 'rgba(10,4,24,0)');
+  v.addColorStop(0.35, 'rgba(10,4,24,0)');
+  v.addColorStop(1, 'rgba(10,4,24,1)');
+  g.fillStyle = v; g.fillRect(0, 0, 256, 256);
+  return vignette;
+}
+
+/** Meister-Moment: Welt wird kurz grau, dunkel mit Lichtkegel auf dem Zauber, Sterne erscheinen, der Himmel reißt auf. */
 export function zeichneAbdunkeln(ctx, a) {
-  if (!(a.dunkel > 0.01)) return;
+  const m = ctx.getTransform();
+  const kam = a._kam;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = Math.min(0.75, a.dunkel);
-  ctx.fillStyle = '#0a0418';
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  if (a.grau > 0.01) {                                                     // Zeitstillstand: alles grau, Zauber werden danach farbig gemalt
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = Math.min(1, a.grau);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (a.dunkel > 0.01) {
+    const n = Math.min(0.78, a.dunkel);
+    const vb = vignettenBild();
+    if (vb && a.dunkelOrt && kam) {                                        // Lichtkegel um den Zauber
+      const sx = (a.dunkelOrt[0] * kam.T - kam.camX) * m.a + m.e, sy = (a.dunkelOrt[1] * kam.T - kam.camY) * m.d + m.f;
+      const r = Math.max(W, H) * 0.42;
+      ctx.globalAlpha = n;
+      ctx.drawImage(vb, sx - r, sy - r, r * 2, r * 2);
+      ctx.fillStyle = '#0a0418';                                           // außerhalb des Bildes: ganz dunkel
+      ctx.fillRect(0, 0, W, Math.max(0, sy - r)); ctx.fillRect(0, sy + r, W, H);
+      ctx.fillRect(0, Math.max(0, sy - r), Math.max(0, sx - r), r * 2); ctx.fillRect(sx + r, Math.max(0, sy - r), W, r * 2);
+      ctx.globalAlpha = n * 0.35;                                          // etwas Dunkel auch innen
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.globalAlpha = n;
+      ctx.fillStyle = '#0a0418';
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+  if (a.sterneT > 0) {                                                     // Sternenhimmel
+    const f = Math.min(1, a.sterneT * 2), g = Math.max(1, Math.round(W / 300));
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 40; i++) {
+      const sx = ((i * 0.618034) % 1) * W, sy = ((i * 2.71828 + 0.13) % 1) * H * 0.75;   // gleichmäßig verteilt, immer an derselben Stelle
+      const fun = 0.4 + 0.6 * Math.abs(Math.sin((a.time ?? 0) * 3 + i * 1.3));
+      ctx.globalAlpha = f * fun;
+      ctx.fillStyle = i % 5 ? '#ffffff' : '#ffe27a';
+      const gg = i % 7 ? g : g * 2;
+      ctx.fillRect(Math.round(sx), Math.round(sy), gg, gg);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (a.himmelRiss > 0 && kam && a.himmelOrt) {                            // Weltenbrecher: oben reißt der Himmel rot auf
+    const f = 1 - a.himmelRiss / 1.05, sx = ((a.himmelOrt[0] + 5) * kam.T - kam.camX) * m.a + m.e;
+    const b = kam.T * 6 * m.a, h = kam.T * 0.4 * m.a * (0.3 + f * 1.7);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#ff3a1a';
+    ctx.beginPath(); ctx.ellipse(sx, h * 1.2, b * (0.4 + f * 0.6), h * 1.6, 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(sx, h * 1.2, b * (0.25 + f * 0.45), h * 0.45, 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+}
+
+/** Schriftzug mit dem Namen des Meister-Angriffs (Pixelschrift, gold mit dunklem Rand). */
+export function zeichneBanner(ctx, a, W, H, T) {
+  const b = a.banner;
+  if (!b || !b.text) return;
+  const rein = Math.min(1, b.t / 0.12), raus = b.t > 0.9 ? Math.max(0, 1 - (b.t - 0.9) / 0.2) : 1;
+  const gr = T * 0.9 * (1.8 - 0.8 * rein);
+  ctx.save();
+  ctx.globalAlpha = raus;
+  ctx.font = `bold ${Math.round(gr)}px monospace`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const y = H * 0.3;
+  ctx.lineWidth = Math.max(3, gr * 0.18); ctx.strokeStyle = '#a8300a'; ctx.lineJoin = 'round';
+  ctx.strokeText(b.text, W / 2, y);
+  ctx.fillStyle = '#ffe27a';
+  ctx.fillText(b.text, W / 2, y);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(W / 2 - ctx.measureText(b.text).width / 2, y - gr * 0.08, ctx.measureText(b.text).width * rein, Math.max(1, gr * 0.06));   // Glanzstreifen
   ctx.restore();
 }
 

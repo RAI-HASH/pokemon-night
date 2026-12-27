@@ -172,9 +172,20 @@ export function zeichneStab(ctx, cx, cy, T, a, w, o = {}) {
   ctx.beginPath(); ctx.arc(kx, ky, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = glanz;
   ctx.fillRect(Math.round(kx - r * 0.5), Math.round(ky - r * 0.5), Math.max(1, Math.round(r * 0.5)), Math.max(1, Math.round(r * 0.5)));
+  if (zaubert && !o.gross) {                                                // Kugel: Stabspitze blitzt auf, ab Rang 2 mit Sternkreuz
+    const rg = o.rang ?? 0, f = 1 - o.wurf;
+    glow(ctx, kx, ky, T * (0.5 + rg * 0.15), glanz, f);
+    if (rg >= 2) {
+      ctx.globalAlpha = f; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, T * 0.05);
+      const l = T * 0.35 * (0.6 + f * 0.4);
+      ctx.beginPath(); ctx.moveTo(kx - l, ky); ctx.lineTo(kx + l, ky); ctx.moveTo(kx, ky - l); ctx.lineTo(kx, ky + l); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
   if (zaubert && o.wurf < 0.6) runenKreis(ctx, hx + Math.cos(a) * T * 0.35, hy + Math.sin(a) * T * 0.35, T * (0.25 + o.wurf * 0.5), 1 - o.wurf / 0.6, glanz, (o.time ?? 0) * 8, o.gross);
   if (o.laden) {                                                            // Felsbrocken sammelt sich über der Hand
-    const f = Math.min(1, o.laden.t / 0.65);
+    const f = Math.min(1, o.laden.t / (o.ladeZeit ?? 0.65));
+    glow(ctx, kx, ky, T * (0.4 + f * 0.6), o.laden.meister ? '#ffe27a' : kugel, 0.4 + f * 0.6);   // Licht am Stab wird stärker
     const fx = cx, fy = cy - T * (0.95 + 0.06 * Math.sin((o.time ?? 0) * 10));
     for (let i = 0; i < 4; i++) {                                           // Steinchen kreisen und ziehen sich zusammen
       const w2 = (o.time ?? 0) * 7 + (i * Math.PI) / 2;
@@ -264,6 +275,13 @@ export function zeichneGeschoss(ctx, k, T, camX, camY, time) {
   ctx.beginPath(); ctx.arc(x - r * 0.2, y - r * 0.2, r * 0.45, 0, Math.PI * 2); ctx.fill();
   if (k.element === 'stern') stern(ctx, x, y, r * 1.4, '#ffffff', f1);
   if (rang >= 2) stern(ctx, x, y, r * (1.2 + 0.3 * Math.sin(time * 25)), '#ffffff', f1);   // funkelnder Kern
+  const um = Math.floor((k.stufe ?? 1) / 4);                                // umkreisende Funken: mehr je Stufe (0 bis 5)
+  for (let i = 0; i < um; i++) {
+    const w = time * 9 + (i / um) * Math.PI * 2, d = r * 1.6;
+    const g = Math.max(2, Math.round(T * 0.08));
+    ctx.fillStyle = i % 2 ? '#ffffff' : f1;
+    ctx.fillRect(Math.round(x + Math.cos(w) * d - g / 2), Math.round(y + Math.sin(w) * d * 0.8 - g / 2), g, g);
+  }
 }
 
 /** Stoßwellen, Blitze und Schadenszahlen (über allem). */
@@ -359,11 +377,13 @@ export function zeichneUhr(ctx, x, y, T, k) {
 export function zeichneSpur(ctx, s, T, camX, camY, farben) {
   const n = s.spur.length;
   ctx.save();
+  if (s.art === 'blink') ctx.globalCompositeOperation = 'lighter';         // Arkansprung: Spur leuchtet
+  const dick = s.art === 'blink' ? (s.st ?? 1) * 0.015 : 0;
   for (let i = 0; i < n - 1; i++) {
     const a = s.spur[i], b = s.spur[i + 1];
     ctx.globalAlpha = ((i + 1) / n) * 0.75;
     ctx.strokeStyle = i % 2 ? farben[1] : farben[0];
-    ctx.lineWidth = Math.max(2, T * (0.12 + 0.35 * (i / n)));
+    ctx.lineWidth = Math.max(2, T * (0.12 + dick + 0.35 * (i / n)));
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(a.x * T - camX, a.y * T - camY); ctx.lineTo(b.x * T - camX, b.y * T - camY); ctx.stroke();
   }

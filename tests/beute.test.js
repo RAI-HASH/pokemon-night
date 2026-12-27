@@ -152,3 +152,17 @@ test('Outfit in Teilen: Kopf ist am Anfang aus (Gesicht bleibt), jedes Teil einz
     for (const kl of ['krieger', 'magier']) for (const dir of ['down', 'up', 'left', 'right'])
       zeichneOutfit(ctx, 0, 0, 16, dir, null, { ...(await import('../data/abenteuer/outfits.js')).OUTFITS[kl][4], teile }, 3, 3, 1);
 });
+
+test('Doppelte Waffen machen sie stärker (bis +5), danach werden sie zu Edelsteinen', () => {
+  const flags = {}, items = {};
+  waffeFinden(flags, 'eisenklinge', items);
+  for (let i = 1; i <= 5; i++) {
+    assert.match(waffeFinden(flags, 'eisenklinge', items)[1], new RegExp(`\\+${i}`));
+    assert.equal(flags.waffenPlus.eisenklinge, i);
+  }
+  waffeFinden(flags, 'eisenklinge', items, () => 0);
+  assert.equal(flags.waffenPlus.eisenklinge, 5);
+  assert.equal(items.edel_topas, 2, 'eingeschmolzen: zwei Edelsteine');
+  const a = new Abenteuer({ flags: { ...flags, klasse: 'krieger', waffe: { krieger: 'eisenklinge' } }, herzen: { max: 6, hp: 6 } });
+  assert.equal(a.waffe().bonus, WAFFEN.eisenklinge.bonus + 5, 'die Waffe ist stärker');
+});
