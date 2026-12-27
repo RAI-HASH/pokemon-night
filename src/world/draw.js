@@ -22,7 +22,7 @@ KANTE_FARBEN.deepSnow = KANTE_FARBEN.snow;
 const ECKE = [5, 3, 2, 1];   // Viertelkreis: so viele Pixel Boden in den ersten Zeilen ab der Ecke
 
 // Dachfarben: [hell, mittel, dunkel, ganz dunkel]
-const ROOFS = {
+export const ROOFS = {
   Green: ['#8be86e', '#3fae4a', '#26762f', '#144a1e'],
   Blue: ['#7aa3f2', '#3d6fd0', '#27479a', '#182c64'],
   Yellow: ['#f6d870', '#e0b030', '#a8801c', '#6e5210'],
@@ -37,7 +37,7 @@ export const KRONE_UEBERHANG = 5;
 /** Felder mit Krone, die die Welt zwischen die Figuren sortiert. */
 export const MIT_KRONE = new Set(['tree', 'pine', 'obstApfel', 'obstKirsche']);
 // Wandfarben im Heimatdorf (Umfärben): [Wand, Schatten-Sockel, helle Kante]
-const WAENDE = { creme: ['#f2e8cc', '#b8aa88', '#d4c8a4'], rosa: ['#f8d8e0', '#c8a0a8', '#e8bcc8'], mint: ['#d4f0dc', '#98b8a0', '#b8dcc4'], himmel: ['#d8e8f8', '#a0b0c8', '#bcd0e8'], holz: ['#c89058', '#8a5a2e', '#a87040'], stein: ['#c4c4d0', '#8a8a98', '#a8a8b6'] };
+export const WAENDE = { creme: ['#f2e8cc', '#b8aa88', '#d4c8a4'], rosa: ['#f8d8e0', '#c8a0a8', '#e8bcc8'], mint: ['#d4f0dc', '#98b8a0', '#b8dcc4'], himmel: ['#d8e8f8', '#a0b0c8', '#bcd0e8'], holz: ['#c89058', '#8a5a2e', '#a87040'], stein: ['#c4c4d0', '#8a8a98', '#a8a8b6'] };
 
 export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
   const u = T / 16;
@@ -523,15 +523,16 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
-    case 'itemBall':
+    case 'itemBall': {                                               // Fundstück: kleine Holztruhe mit Goldbeschlag (A öffnet sie)
       ground();
-      r(4, 4, 8, 8, OUT);
-      r(5, 5, 6, 3, '#e8483c');
-      r(5, 8, 6, 3, '#f4f4f4');
-      r(5, 7, 6, 1, OUT);
-      r(7, 7, 2, 2, '#ffffff');
-      r(5, 5, 2, 1, '#ff9a8c');
+      r(2, 13, 12, 2, 'rgba(20,16,30,0.3)');
+      r(2, 4, 12, 10, OUT);
+      r(3, 5, 10, 3, '#b06a2c'); r(3, 5, 10, 1, '#d08a4a'); r(3, 9, 10, 4, '#8a4e22'); r(3, 8, 10, 1, OUT);
+      r(5, 5, 1, 8, '#e0b040'); r(10, 5, 1, 8, '#e0b040');
+      r(7, 7, 2, 3, '#f8d860'); r(7, 9, 2, 1, OUT);
+      if (Math.floor(time * 2 + tx * 3) % 5 === 0) r(12, 3, 1, 1, '#ffffff');   // kurzes Funkeln
       break;
+    }
 
     case 'planks':
       r(0, 0, 16, 16, '#7a5330');
@@ -1315,6 +1316,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(13, 2, 2, 1, '#8a90a4');
       break;
     }
+
+    case 'gebaeudeBau':                                              // Bäckerei, Scheune, Ställe: das große Bild malt dorfleben.js darüber
+      ground();
+      break;
 
     case 'schmiedeBau':                                              // Zwergenschmiede: das große Bild malt dorfleben.js darüber
       r(0, 0, 16, 16, '#5e5a68');

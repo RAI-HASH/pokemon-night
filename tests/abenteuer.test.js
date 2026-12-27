@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world/world.js';
 import { Abenteuer, START_HERZEN, SCHWERT_DAUER, WIRBEL_LADEN, WIRBEL_DAUER, UNVERWUNDBAR, GEGNER_ARTEN, ZAUBER_DAUER } from '../src/abenteuer/abenteuer.js';
 import { LAUF, blockiert } from '../src/abenteuer/lauf.js';
-import { SICHERE_ORTE } from '../data/spielmodus.js';
+import { SICHERE_ORTE, OHNE_LEUTE } from '../data/spielmodus.js';
 import { MAPS } from '../data/maps/index.js';
 
 /** Eingabe zum Testen: Richtung als Vektor, A frisch gedrückt / gehalten, B gehalten. */
@@ -231,4 +231,12 @@ test('Dichter Busch: sperrt den Weg, A davor schlägt ihn mit dem Schwert ab, da
   assert.equal(w.charAt(1, 1), '.', 'abgeschlagen');
   lauf(w, 0.6, eingabe({ y: 1 }));
   assert.ok(w.p.y >= 1, 'jetzt kommt man durch');
+});
+
+test('Keine Leute in Höhlen und Dungeons, wohl aber in Städten und Arenen', () => {
+  assert.ok(OHNE_LEUTE(MAPS.wurzeltempel));
+  assert.ok(OHNE_LEUTE(MAPS.kristallhoehle));
+  assert.ok(!OHNE_LEUTE(MAPS.startdorf));
+  assert.ok(!OHNE_LEUTE(MAPS.kristallstadt));
+  assert.ok(!OHNE_LEUTE(MAPS.arena_geist));
 });

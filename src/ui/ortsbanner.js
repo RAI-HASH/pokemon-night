@@ -33,7 +33,7 @@ export class OrtsBanner {
     const x = Math.round((W - w) / 2);
     const y = Math.round(-h + (h + T * 0.45) * this.slide);
     ctx.save();
-    ctx.shadowColor = 'rgba(10,12,30,0.5)';
+    ctx.shadowColor = 'rgba(4,10,6,0.5)';
     ctx.shadowBlur = T * 0.3;
     ctx.shadowOffsetY = T * 0.1;
     rr(ctx, x, y, w, h, T * 0.25);

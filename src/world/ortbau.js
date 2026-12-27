@@ -230,7 +230,7 @@ export function findeAnschluss(eltern, seite, spec, belegt) {
         const [x, y] = [ex + dx * d, ey + dy * d];
         const quer = dx ? [[x, y - 1], [x, y], [x, y + 1]] : [[x - 1, y], [x, y], [x + 1, y]];
         if (quer.every(([a, b]) => okBoden(at(a, b)))) {
-          if (!nah(x, y, 4) && gang.length) kand.push([ex, ey, x, y, dir, gang.slice()]);
+          if (!nah(x, y, 4) && gang.length) kand.push([ex, ey, gang[0][0], gang[0][1], dir, gang.slice()]);   // Ankunft gleich hinter dem Rand
           break;
         }
         if (!randig(at(x, y))) break;

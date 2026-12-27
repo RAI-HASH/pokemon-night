@@ -198,8 +198,14 @@ export class DorfSpiel {
     g.save();
   }
 
-  _menue(title, rows, onWahl, footer) {
-    this.g.auswahl.open({ title, rows: [...rows, { label: 'Zurück', zurueck: true }], footer, onWahl: (row) => { if (!row.zurueck) onWahl(row); } });
+  /** Menü mit Zeile „Zurück“. zurueck = vorheriges Menü (B und „Zurück“ führen dorthin). Die zuletzt gewählte Zeile bleibt markiert. */
+  _menue(title, rows, onWahl, footer, zurueck = null) {
+    const alle = [...rows, { label: 'Zurück', zurueck: true }];
+    this._pos ??= {};
+    this.g.auswahl.open({
+      title, rows: alle, footer, start: this._pos[title] ?? null, onZurueck: zurueck ?? undefined,
+      onWahl: (row, i) => { if (row.zurueck) { zurueck?.(); return; } this._pos[title] = i; onWahl(row); },
+    });
   }
 
   _portal() {
@@ -499,10 +505,10 @@ export class DorfSpiel {
     const g = this.g;
     const waren = this._waren();
     if (!waren.length) { g.dialog.open(['Du hast nichts zum Verkaufen.', 'Ernte Felder, sammle Eier oder bau Erz ab!']); return; }
-    const summe = waren.reduce((s, w) => s + w.n * w.wert, 0);
-    const rows = [{ label: 'Alles verkaufen', right: `${summe} ${M}`, alles: true }, ...waren.map((w) => ({ label: `${name(w.id)} ×${w.n}`, right: `${w.n * w.wert} ${M}`, ware: w }))];
+    const summe = waren.filter((w) => !w.id.startsWith('edel_')).reduce((s, w) => s + w.n * w.wert, 0);
+    const rows = [{ label: 'Alles verkaufen', right: `${summe} ${M}`, alles: true, hinweis: 'Edelsteine behältst du (einzeln verkaufbar).' }, ...waren.map((w) => ({ label: `${name(w.id)} ×${w.n}`, right: `${w.n * w.wert} ${M}`, ware: w }))];
     this._menue('Verkaufen', rows, (row) => {
-      const liste = row.alles ? waren : [row.ware];
+      const liste = row.alles ? waren.filter((w) => !w.id.startsWith('edel_')) : [row.ware];   // Edelsteine nur einzeln verkaufen
       let geld = 0;
       for (const w of liste) { geld += w.n * w.wert; g.items[w.id] = 0; }
       g.money += geld;
@@ -636,7 +642,13 @@ export class DorfSpiel {
           hinweis: [b.text, b.kosten ? `Braucht auch: ${kostenText(b.kosten)}` : ''].filter(Boolean).join(' ') || undefined,
         };
       });
-      this._menue(row.gruppe, rows, (r) => { this.platz = { art: r.art }; }, `${g.money} ${MONEY_NAME}`);
+      this._menue(row.gruppe, rows, (r) => {
+        this.platz = { art: r.art };
+        if (!g.flags.bauTipp) {                                         // einmal erklären, wie Bauen geht
+          g.flags.bauTipp = true;
+          g.dialog.open(['So baust du: Das leuchtende Feld vor dir zeigt den Platz.', 'Lauf herum, bis es grün ist, dann A. Rot heißt: geht hier nicht. B = fertig.']);
+        }
+      }, `${g.money} ${MONEY_NAME}`, () => this._bauMenue());
     }, `${this._stufeText()} · Wähle, was du bauen willst.`);
   }
 
@@ -811,11 +823,19 @@ export class DorfSpiel {
         g.save();
       } else if (this.platz.farbe) {
         this._farbMenue(z.o);
-      } else if (this.platz.abriss) {
-        const geld = reisseAb(this.dorf, z.o);
-        g.money += geld;
-        this.meldung(geld ? `Abgerissen (+${geld} ${M})` : 'Abgerissen');
-        this.karteNeu();
+      } else if (this.platz.abriss) {                                   // erst nachfragen: Abreißen lässt sich nicht rückgängig machen
+        const b = BAUPLAENE[z.o.art];
+        const leute = Object.entries(ARBEITER).filter(([w, a]) => a.ort === z.o.art && this.dorf.arbeiter[w]).map(([, a]) => a.name);
+        this._menue(`${b.name} abreißen?`, [{
+          label: 'Ja, abreißen', right: `+${Math.floor((b.preis ?? 0) / 2)} ${M}`,
+          hinweis: leute.length ? `${leute.join(', ')} verlässt dann das Dorf!` : 'Du bekommst die Hälfte des Preises zurück.',
+        }], () => {
+          const geld = reisseAb(this.dorf, z.o);
+          g.money += geld;
+          this.meldung(geld ? `Abgerissen (+${geld} ${M})` : 'Abgerissen');
+          this.karteNeu();
+          g.save();
+        });
       } else {
         const b = BAUPLAENE[this.platz.art];
         g.money -= b.preis;
@@ -870,7 +890,7 @@ export class DorfSpiel {
           : pl.tragen ? `${BAUPLAENE[pl.tragen.art].name} tragen · A: hinstellen · B: abbrechen`
             : pl.farbe ? 'Umfärben · A: Farben · B: fertig'
               : `${BAUPLAENE[pl.art].name} (${BAUPLAENE[pl.art].preis} ${M}) · A: bauen · B: fertig`;
-      pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2b2f4a' });
+      pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W - T * 0.6 });
     }
     let y = T * 1.25;                                                   // Meldungen oben in der Mitte
     for (const m of this.meldungen) {
@@ -878,7 +898,7 @@ export class DorfSpiel {
       ctx.globalAlpha = a;
       ctx.font = `bold ${Math.round(T * 0.42)}px "Trebuchet MS", Arial, sans-serif`;
       const breite = ctx.measureText(m.text).width;
-      pill(ctx, (W - breite) / 2 - T * 0.3, y - m.t * T * 0.15, m.text, { size: Math.round(T * 0.42), bg: '#2f7d32' });
+      pill(ctx, (W - breite) / 2 - T * 0.3, y - m.t * T * 0.15, m.text, { size: Math.round(T * 0.42), bg: '#1e2e22', fg: '#e8d8a0', maxW: W - T * 0.6 });
       ctx.globalAlpha = 1;
       y += T * 0.75;
     }

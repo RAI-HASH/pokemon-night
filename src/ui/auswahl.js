@@ -16,7 +16,7 @@ export class Auswahl {
    * @param {(row, index) => void} o.onWahl     gewählte Zeile (das Menü ist dann schon zu)
    * @param {() => void} [o.onZurueck]
    */
-  open({ title, rows, footer = '', onWahl, onZurueck }) {
+  open({ title, rows, footer = '', onWahl, onZurueck, start = null }) {
     this.active = true;
     this.title = title;
     this.rows = rows;
@@ -24,7 +24,7 @@ export class Auswahl {
     this.basisFooter = footer;
     this.onWahl = onWahl;
     this.onZurueck = onZurueck;
-    this.index = Math.max(0, rows.findIndex((r) => !r.disabled));
+    this.index = start != null && start >= 0 && start < rows.length ? start : Math.max(0, rows.findIndex((r) => !r.disabled));   // start: zuletzt gewählte Zeile
     this._hinweis();
   }
 

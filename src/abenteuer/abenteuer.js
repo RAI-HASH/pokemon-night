@@ -14,6 +14,9 @@
 //   boss      Knochenritter: stürmt los, wenn du in einer Linie mit ihm stehst, prallt an der Wand ab und ist kurz benommen
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
+import { ORTE } from '../../data/maps/orte.js';
+
+const DOERFER = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
 import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
 import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
@@ -105,7 +108,7 @@ export class Abenteuer {
       }
       return;
     }
-    if (SICHERE_ORTE.has(m.id)) return;                                 // sicherer Ort (Aufwachort): keine Gegner
+    if (SICHERE_ORTE.has(m.id) || m.fly || DOERFER.has(m.id)) return;   // Startdorf, Städte und Dörfer: keine Gegner zwischen den Leuten
     const felder = [];
     for (let y = 0; y < world.h; y++) {
       for (let x = 0; x < world.w; x++) {

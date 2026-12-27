@@ -44,7 +44,7 @@ export default {
     '26,4': { map: 'laden_wk', x: 4, y: 6, dir: 'up' },
     '23,10': { map: 'flugschule', x: 4, y: 6, dir: 'up' },
     '31,13': { map: 'frostpfad', x: 1, y: 7, dir: 'right' },     // hinter der Felswand: Weg nach Frostzinne
-    '0,13': { map: 'windkamm_ruine', x: 10, y: 18, dir: 'up' },  // hinter der Felswand: die Windkamm-Ruine
+    '0,13': { map: 'windkamm_ruine', x: 20, y: 11, dir: 'left' },  // hinter der Felswand: die Windkamm-Ruine
     '16,25': { map: 'route4', x: 10, y: 1, dir: 'down' },
   },
 

@@ -9,7 +9,7 @@ export const THEMEN = {
       ['Frisches Gras, gute Luft.', 'Ein Tag wie gemalt!'],
       ['Mein Monster liebt es, im Gras zu liegen.', 'Ich komme kaum noch nach Hause.'],
       ['Heute Nacht leuchten hier Glühwürmchen.', 'Schau mal nach der Dämmerung vorbei!'],
-      ['Im hohen Gras raschelt es immer.', 'Ich gehe da nur mit vollem Team rein.'],
+      ['Im hohen Gras draußen raschelt es immer.', 'Ich gehe da nur mit einem guten Schwert hin.'],
       ['Früher kannte hier jeder jeden.', 'Heute kommen ständig Reisende vorbei.'],
       ['Beeren wachsen an den Büschen.', 'Man darf pflücken, aber nur eine Handvoll!'],
       ['Meine Oma sagt: Wer läuft, sieht mehr.', 'Recht hat sie.'],

@@ -178,3 +178,14 @@ test('Neue Felder lassen sich zeichnen (Rohstoffe, Tafeln, Schilder, Dächer mit
   }
   assert.ok(Object.values(BAUPLAENE).filter((b) => b.plan).length >= 5);
 });
+
+test('Aufträge wünschen am Anfang nur, was das Dorf auch herstellen kann', async () => {
+  const { machbar } = await import('../src/dorf/auftraege.js');
+  const d = neuesDorf(0);
+  d.auftraege ??= { liste: [] };
+  assert.equal(machbar(d, 'weizen'), true);
+  assert.equal(machbar(d, 'ei'), false, 'ohne Hühnerstall keine Eier');
+  assert.equal(machbar(d, 'brot'), false, 'ohne Bäckerei kein Brot');
+  assert.equal(machbar(d, 'holz'), false, 'ohne Waldstück kein Holz');
+  for (let i = 0; i < 60; i++) for (const id of Object.keys(neuerAuftrag(d, 1, Math.random).will)) assert.ok(machbar(d, id), id);
+});

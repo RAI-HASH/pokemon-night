@@ -8,10 +8,11 @@
 import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo } from './dorf.js';
 import { SAATEN, KORB_VOLL, SPRUECHE, TIER_LAUTE, ARBEITER, BAUPLAENE, DORF_ITEMS, TIERE } from '../../data/dorf/bauplaene.js';
 import { drawPerson } from '../world/draw.js';
+import { GEBAEUDE_BILDER } from './gebaeudebild.js';
 import { zeichneTier, zeichneHaustier } from './tierbild.js';
 import { HAUSTIERE, SAISONS } from '../../data/dorf/natur.js';
 import {
-  zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneSchornstein, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
+  zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
 } from './dorfbilder.js';
 import { beep, muh, gack, maeh, grunz, wuff, miau } from '../core/audio.js';
 
@@ -455,7 +456,7 @@ export class DorfLeben {
     const zwergDrin = this.npc('schmied')?.drin;
     for (const o of d.objekte) {
       if (o.art === 'schmiede') this.teile.push({ art: 'rauch', x: o.x + 3.22 + zufall(-0.1, 0.1), y: o.y - 0.95, vx: zufall(0.15, 0.35), vy: -zufall(0.45, 0.7), t: 0, dauer: zufall(2.2, 3), dunkel: !!zwergDrin });
-      if (o.art === 'baeckerei' && d.arbeiter?.baecker && Math.random() < 0.6) this.teile.push({ art: 'rauch', x: o.x + 3.25, y: o.y - 0.4, vx: zufall(0.1, 0.3), vy: -zufall(0.35, 0.55), t: 0, dauer: zufall(1.8, 2.6) });
+      if (o.art === 'baeckerei' && d.arbeiter?.baecker && Math.random() < 0.6) this.teile.push({ art: 'rauch', x: o.x + 3.31, y: o.y - 0.9, vx: zufall(0.1, 0.3), vy: -zufall(0.35, 0.55), t: 0, dauer: zufall(1.8, 2.6) });
     }
   }
 
@@ -625,8 +626,13 @@ export class DorfLeben {
       if (o.art === 'schmiede') out.push({ y: o.y + 2, draw: () => zeichneSchmiede(ctx, sx(o.x), sy(o.y), T, zeit, { glut: zwerg?.drin ? 1 : zwerg?.arbeit ? 0.6 : 0.35 }) });
       if (o.art === 'muehle') out.push({ y: o.y + 2, draw: () => zeichneMuehle(ctx, sx(o.x), sy(o.y), T, zeit) });
       if (o.art === 'gewaechshaus') out.push({ y: o.y + 2, draw: () => zeichneGewaechshaus(ctx, sx(o.x), sy(o.y), T, zeit) });
-      if (o.art === 'imkerei') out.push({ y: o.y + 3.5, draw: () => zeichneBienen(ctx, sx(o.x + 0.6), sy(o.y + 3.3), T, zeit, 5) });
-      if (o.art === 'baeckerei') out.push({ y: o.y + 2, draw: () => zeichneSchornstein(ctx, sx(o.x), sy(o.y), T) });
+      if (o.art === 'imkerei') out.push({ y: o.y + 3.5, draw: () => zeichneBienen(ctx, sx(o.x + 3.4), sy(o.y + 2.4), T, zeit, 3) });   // bei den Körben
+      const sichtbar = sx(o.x) < ctx.canvas.width && sx(o.x) + 5 * T > 0 && sy(o.y) - 2 * T < ctx.canvas.height && sy(o.y) + 4 * T > 0;
+      if (GEBAEUDE_BILDER[o.art] && sichtbar) {                         // eigene Gebäudebilder (src/dorf/gebaeudebild.js), nur wenn im Bild
+        const b = BAUPLAENE[o.art];
+        const ofen = o.art === 'baeckerei' && d.arbeiter?.baecker ? 0.8 : 0.35;
+        out.push({ y: o.y + 2, draw: () => GEBAEUDE_BILDER[o.art](ctx, sx(o.x), sy(o.y), T, zeit, { dach: o.dach ?? b.haus.dach, wand: o.wand ?? b.wandStandard ?? 'creme', ofen }) });
+      }
       if (o.art === 'schmiede' && zwerg?.arbeit) {
         const amb = anbauOrt(d, o);
         if (amb) out.push({ y: amb.y + 0.01, draw: () => zeichneGlut(ctx, sx(amb.x), sy(amb.y), T, zeit) });
@@ -668,7 +674,7 @@ export class DorfLeben {
           if (t.art === 'konfetti') { ctx.globalAlpha = Math.min(1, a * 2); ctx.fillStyle = t.farbe; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u * (1 + (Math.sin(t.t * 12 + t.vx) > 0))), Math.ceil(u)); ctx.globalAlpha = 1; }
           if (t.art === 'text') {
             ctx.globalAlpha = Math.min(1, a * 2);
-            ctx.font = `bold ${Math.round(T * 0.36)}px "Trebuchet MS", Arial, sans-serif`;
+            ctx.font = `bold ${Math.round(T * 0.46)}px "Trebuchet MS", Arial, sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillStyle = '#1d1a2e';
             ctx.fillText(t.text, x + 1, y + 1);

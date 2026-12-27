@@ -13,3 +13,6 @@ export const ABENTEUER_SPERREN = {
 
 // Abenteuer: Orte ohne Gegner. Im Startdorf wacht man nach dem Umfallen auf, dort soll man in Ruhe durchatmen können.
 export const SICHERE_ORTE = new Set(['startdorf']);
+
+// Abenteuer: In Höhlen, Ruinen und Dungeons stehen keine Leute, nur in Städten und Dörfern (Arenen gehören zur Stadt).
+export const OHNE_LEUTE = (m) => !!(m.cave || m.dungeon) && !m.id.startsWith('arena');

@@ -79,9 +79,9 @@ test('Umfärben: Dach und Wand pro Gebäude, eigenes Haus, Zaun-Stil, Beete taus
   assert.ok(faerbe(d, stall, 'wand', 'rosa'));
   assert.equal(faerbe(d, stall, 'wand', 'gibtsnicht'), false);
   let karte = dorfKarte(d, null);
-  assert.equal(TILE_INFO[karte.rows[9][12]].name, 'roofBlue');
-  assert.equal(karte.stil['12,11'], 'rosa');
-  assert.equal(karte.stil['13,10'], 'Blue');                          // Schild auf dem Dach in der neuen Farbe
+  assert.equal(TILE_INFO[karte.rows[9][12]].name, 'gebaeudeBau');     // eigenes großes Bild (src/dorf/gebaeudebild.js) ...
+  assert.equal(stall.dach, 'Blue');                                   // ... das die neuen Farben selbst liest
+  assert.equal(stall.wand, 'rosa');
 
   assert.ok(istHaus(4, 3) && !istHaus(6, 4));
   faerbe(d, 'haus', 'dach', 'Purple');

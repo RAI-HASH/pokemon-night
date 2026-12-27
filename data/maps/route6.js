@@ -38,7 +38,7 @@ export default {
 
   warps: {
     '10,25': { map: 'nebelmoor', x: 16, y: 1, dir: 'down' },
-    '10,0': { map: 'aschendorf', x: 16, y: 22, dir: 'up' },
+    '10,0': { map: 'aschendorf', x: 16, y: 24, dir: 'up' },
   },
 
   interact: {

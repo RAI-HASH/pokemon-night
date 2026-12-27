@@ -19,3 +19,6 @@ game.start();
 // Nur zum Testen am Laptop: in der Browser-Konsole erreichbar als window.__game
 if (location.hostname === 'localhost') window.__game = game;
 registerOffline();
+
+// iOS Safari ignoriert user-scalable=no: Zwei Daumen auf Steuerkreuz und A/B sollen die Seite nicht zoomen.
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });

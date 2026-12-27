@@ -3,10 +3,22 @@
 // dorf.auftraege = { tag: '2026-12-27', n: Zähler, liste: [Auftrag | { leer: true, ab: Zeitpunkt }] }
 // Auftrag = { id, wer, text, will: { weizen: 4, ... }, muenzen, ruhm, plan? }
 
-import { DORF_ITEMS, BAUPLAENE } from '../../data/dorf/bauplaene.js';
+import { DORF_ITEMS, BAUPLAENE, REZEPTE, TIERE } from '../../data/dorf/bauplaene.js';
 import { LEUTE, WUENSCHE, AUFTRAEGE_OFFEN, NACHSCHUB_MIN, PLAN_CHANCE } from '../../data/dorf/auftraege.js';
 
 const MIN = 60000;
+const LAND_WARE = { holz: 'wald', muschel: 'strand', kristall: 'berg' };
+
+/** Kann das Dorf diese Ware gerade überhaupt herstellen? (Ei nur mit Hühnerstall, Brot nur mit Bäckerei, Holz nur mit Waldstück ...) */
+export function machbar(dorf, id, tiefe = 0) {
+  const hat = (art) => (dorf.objekte ?? []).some((o) => o.art === art);
+  const rezept = REZEPTE[id];
+  if (rezept) return tiefe < 4 && hat(rezept.ort) && Object.keys(rezept.aus).every((z) => machbar(dorf, z, tiefe + 1));
+  const stall = Object.keys(TIERE).find((art) => TIERE[art].ware === id);
+  if (stall) return hat(stall);
+  if (LAND_WARE[id]) return !!dorf.land?.[LAND_WARE[id]];
+  return true;
+}
 
 /** Datum als Text, z. B. '2026-12-27'. */
 export function tagVon(now = Date.now()) {
@@ -23,7 +35,9 @@ export function offenePlaene(dorf) {
 /** Denkt sich einen Auftrag aus, passend zur Dorfstufe. */
 export function neuerAuftrag(dorf, stufe, zufall = Math.random) {
   const a = dorf.auftraege;
-  const pool = Object.keys(WUENSCHE).filter((id) => WUENSCHE[id] <= stufe);
+  const alle = Object.keys(WUENSCHE).filter((id) => WUENSCHE[id] <= stufe);
+  const moeglich = alle.filter((id) => machbar(dorf, id));            // keine unmöglichen Wünsche am Anfang
+  const pool = moeglich.length >= 2 ? moeglich : alle;
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const sorten = 1 + Math.floor(zufall() * Math.min(3, 1 + stufe / 2));
   const ziel = (60 + stufe * 70) * (0.7 + zufall() * 0.6);          // so viele Münzen sind die Waren etwa wert

@@ -30,7 +30,7 @@ export function drawListBox(ctx, W, H, T, { title, rows, index, footer }) {
       if (zeilen.length && ctx.measureText(z).width <= max) zeilen[zeilen.length - 1] = z;
       else zeilen.push(wort);
     }
-    if (zeilen.length > 2) zeilen = [zeilen[0], `${zeilen.slice(1).join(' ')}`];
+    if (zeilen.length > 3) zeilen = [...zeilen.slice(0, 2), `${zeilen[2]} …`];   // höchstens 3 Zeilen, nichts läuft aus dem Fenster
   }
   const footH = footer ? Math.round(fs * (zeilen.length * 1.3 + 1.1)) : 0;
   const maxRows = Math.max(2, Math.floor((H - T * 1.2 - headH - footH - pad * 2) / rowH));

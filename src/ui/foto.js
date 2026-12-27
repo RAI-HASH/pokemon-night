@@ -1,6 +1,7 @@
 // Fotomodus (Pause-Menü → „Foto machen“): ein Bild vom Spiel ohne Menüs und Anzeigen, mit weißem Rahmen,
 // Ortsname, Datum und euren Namen. Auf dem iPhone: Bild gedrückt halten zum Sichern, oder „Teilen“.
 
+import { zeichneStimmung } from '../world/stimmung.js';
 import { MAPS } from '../../data/maps/index.js';
 
 /** Malt die Welt neu (ohne Menüs) und setzt einen Rahmen mit Beschriftung darum. Gibt ein Canvas zurück. */
@@ -11,17 +12,18 @@ export function fotoBild(g) {
   welt.width = W;
   welt.height = H;
   g.world.render(welt.getContext('2d'), W, H, g.weltT);
+  zeichneStimmung(welt.getContext('2d'), W, H, g.world.map, g.world.time, g.world.fx?.phase, g.world.kamera);   // wie im Spiel
   g.dorf?.abendrotMalen?.(welt.getContext('2d'), W, H);            // zusammen sitzen: das Abendrot kommt mit aufs Bild
   const rand = Math.round(W * 0.04), unten = Math.round(W * 0.2);
   const bild = document.createElement('canvas');
   bild.width = W + rand * 2;
   bild.height = H + rand + unten;
   const ctx = bild.getContext('2d');
-  ctx.fillStyle = '#fffaf0';
+  ctx.fillStyle = '#f2e8cc';
   ctx.fillRect(0, 0, bild.width, bild.height);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(welt, rand, rand);
-  ctx.strokeStyle = '#2b2f4a';
+  ctx.strokeStyle = '#2a2418';
   ctx.lineWidth = Math.max(2, Math.round(W / 300));
   ctx.strokeRect(rand, rand, W, H);
   const ich = g.flags.profil?.name ?? '';
@@ -29,10 +31,10 @@ export function fotoBild(g) {
   const ort = MAPS[g.world.map.id]?.name ?? '';
   const datum = new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#1d2033';
+  ctx.fillStyle = '#1e1d16';
   ctx.font = `bold ${Math.round(unten * 0.3)}px "Trebuchet MS", Arial, sans-serif`;
   ctx.fillText([ich, freund].filter(Boolean).join(' ♥ ') || ort, bild.width / 2, H + rand + unten * 0.42);
-  ctx.fillStyle = '#5a5f7c';
+  ctx.fillStyle = '#5e5a48';
   ctx.font = `${Math.round(unten * 0.2)}px "Trebuchet MS", Arial, sans-serif`;
   ctx.fillText(`${ort} · ${datum}`, bild.width / 2, H + rand + unten * 0.75);
   return bild;

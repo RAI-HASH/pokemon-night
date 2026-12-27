@@ -231,6 +231,7 @@ export const TILE_INFO = {
   'Ḩ': { name: 'kristallkugel', solid: true },
   'ḩ': { name: 'edellampe', solid: true },
   'Ḫ': { name: 'sternenkrone', solid: true },
+  'ḫ': { name: 'gebaeudeBau', solid: true },                    // Bäckerei, Scheune, Hühner- und Kuhstall (großes Bild aus src/dorf/gebaeudebild.js)
   'ɏ': { name: 'herzbank', solid: true },
   'Ɍ': { name: 'maibaum', solid: true },
   'ɍ': { name: 'freundschaftsbaum', solid: true },

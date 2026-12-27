@@ -265,10 +265,10 @@ export function farbWahl(dorf, ziel, profil = null) {
   }
   const b = BAUPLAENE[ziel?.art];
   if (!b) return [];
-  if (b.haus && !b.eigenbau) {
+  if (b.haus && (!b.eigenbau || b.faerbbar)) {
     return [
       { was: 'dach', name: 'Dach', optionen: DACH_ALLE, jetzt: ziel.dach ?? b.haus.dach },
-      { was: 'wand', name: 'Wand', optionen: WANDFARBEN, jetzt: ziel.wand ?? 'creme' },
+      { was: 'wand', name: 'Wand', optionen: WANDFARBEN, jetzt: ziel.wand ?? b.wandStandard ?? 'creme' },
     ];
   }
   if (BEETE.includes(ziel.art)) return [{ was: 'art', name: 'Blumen', optionen: Object.fromEntries(BEETE.map((a) => [a, BAUPLAENE[a].name.replace('Blumenbeet ', '')])), jetzt: ziel.art }];

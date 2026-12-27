@@ -12,8 +12,8 @@ export function drawAtmosphere(ctx, W, H, T, time, env) {
   }
   if (env.phase === 'nacht') {                       // sanfter Rand: die Nacht wirkt dichter
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, 'rgba(0,0,20,0)');
-    g.addColorStop(1, 'rgba(0,0,20,0.35)');
+    g.addColorStop(0, 'rgba(4,10,6,0)');
+    g.addColorStop(1, 'rgba(4,10,6,0.35)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }

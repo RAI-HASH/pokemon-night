@@ -235,7 +235,7 @@ export function zeichneTruheOffen(ctx, ox, oy, T) {
 
 /** Sprechblase mit Text über einer Figur (x, y = Mitte oben in Bildschirm-Pixeln). */
 export function zeichneBlase(ctx, x, y, T, text, alpha = 1) {
-  const size = Math.round(T * 0.34);
+  const size = Math.round(T * 0.46);                                    // gut lesbar auf dem iPhone
   ctx.font = `bold ${size}px "Trebuchet MS", Arial, sans-serif`;
   const w = ctx.measureText(text).width + size * 1.1;
   const h = size * 1.7;

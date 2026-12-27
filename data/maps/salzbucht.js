@@ -1,6 +1,6 @@
 // Salzbucht: Hafenstadt mit Pflegehaus, Laden und der Wasser-Arena (violettes Dach).
 // Am Steg steht der Hafenmeister: Die Fähre ist kaputt, ihm fehlt ein Kristallkern (liegt in der Kristallhöhle bei Startdorf).
-// Erst wenn er den Kern hat, öffnet die Arena (Wächter davor). Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar. Vom Steg ganz im Süden legt das Floß nach Voltburg ab (Floßroute).
+// Erst wenn er den Kern hat, öffnet die Arena (Wächter davor). Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar. Ganz oben am Nordausgang legt das Floß nach Voltburg ab (Floßroute).
 // Alle Zeilen sind 30 Zeichen lang.
 
 export default {
@@ -11,17 +11,17 @@ export default {
   respawn: null,
 
   rows: [
-    '##############################',
-    '#............................#',
-    '#..RRRR.....NNNNNN.....BBBB..#',
-    '#..rMrr.....nnOnnn.....bCbb..#',
-    '#..HHDH.....HHHDHH.....HHDH..#',
-    '#....,.........,.........,...#',
-    '#....,...f...S.,.........,...#',
-    '#....,.........,....f....,...#',
-    '#....,....f....,.........,..f#',
-    '#....,......f..,.....f...,...#',
-    '#....,.........,.........,...#',
+    '####################,#########',
+    '#...................,........#',
+    '#..RRRR.....NNNNNN..,..BBBB..#',
+    '#..rMrr.....nnOnnn..,..bCbb..#',
+    '#..HHDH.....HHHDHH..,..HHDH..#',
+    '#....,.........,....,....,...#',
+    '#....,...f...S.,....,....,...#',
+    '#....,.........,....,....,...#',
+    '#....,....f....,....,....,..f#',
+    '#....,......f..,....,f...,...#',
+    '#....,.........,....,....,...#',
     '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
     '#.GGGGG........,.S.GGGGG.....#',
     '#.GGGGG.f......,...GGGGG...f.#',
@@ -29,10 +29,10 @@ export default {
     '#~~~~~~~~,~~~~~,~~~~~~~~W~~~~#',
     '#~~~~~~~~,~~~~~,~~~~~~~....~~#',
     '#~~~~~~~~~~~~~~,,~~~~~~..T.~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
-    '#~~~~~~~~~~~~~~,~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
   ],
 
   warps: {
@@ -45,15 +45,15 @@ export default {
       requires: { all: [{ flag: 'kern_abgegeben' }, { badge: 'Glut-Siegel' }] },
       lockedText: ['Die Fähre nach Perlinsel!', 'Sie fährt erst, wenn der Antrieb läuft', 'und der Kapitän das Glut-Siegel aus Aschendorf an dir sieht.'],
     },
-    '15,21': {
+    '20,0': {                                                         // die Floßroute liegt im Norden: oben raus, dort unten rein
       map: 'floszroute', x: 11, y: 20, dir: 'up',
       requires: { ability: 'floss' },
-      lockedText: ['Hier legt das Floß ab.', 'Die Wasserwege sind ohne Floß zu gefährlich.', 'Meeri aus der Arena kann dir helfen.'],
+      lockedText: ['Der Weg zur Floßroute führt über den Fluss.', 'Ohne Floß kommst du nicht hinüber.', 'Meeri aus der Arena kann dir helfen.'],
     },
   },
 
   interact: {
-    '13,6': ['Salzbucht', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Süden: Hafen.'],
+    '13,6': ['Salzbucht', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Norden: Floßroute.'],
     '10,14': ['Fähre nach Perlinsel', 'Abfahrt am westlichen Steg.', 'Nur mit dem Glut-Siegel aus Aschendorf.'],
     '17,12': ['Hafen von Salzbucht', 'Fähre nach Perlinsel: Steg am Westufer.'],
     '25,17': { item: 'lebenssaft', n: 1, id: 'salzbucht_insel', leave: '.' },     // Insel: nur mit dem Floß erreichbar

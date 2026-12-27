@@ -18,7 +18,7 @@ export const TINT = {
   morgen: 'rgba(255,190,140,0.14)',
   tag: null,
   abend: 'rgba(255,110,50,0.20)',
-  nacht: 'rgba(12,20,70,0.48)',
+  nacht: 'rgba(8,26,30,0.45)',                     // Düsterwald: tiefes Petrol statt kräftigem Blau
 };
 
 export const isOutdoor = (map) => !map.indoor && !map.cave;

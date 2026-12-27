@@ -91,7 +91,7 @@ export class World {
 
   /** Figuren, die gerade da sind (Wächter gehen weg, wenn ihre Bedingung "until" erfüllt ist). */
   visibleNpcs() {
-    return this.npcs.filter((n) => !n.drin && (!n.until || !this.check(n.until)) && (!n.from || this.check(n.from)));   // drin: gerade im Haus (Zwerg in der Schmiede)
+    return this.npcs.filter((n) => !n.drin && (!n.until || !this.check(n.until)) && (!n.from || (this.checkFrom ?? this.check)(n.from)));   // checkFrom: Nachspiel-Figuren erst nach dem Nachspiel   // drin: gerade im Haus (Zwerg in der Schmiede)
   }
 
   /** Wechselt auf eine andere Karte und setzt die Figur dorthin. */

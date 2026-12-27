@@ -24,8 +24,9 @@ export class PauseMenu {
    * @param {() => number}  opts.getMoney     deine Münzen
    * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {} }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null }) {
     this.onHeim = onHeim;
+    this.onHerzen = onHerzen;          // Abenteuer: Heiltränke füllen Herzen auf (gibt zurück, ob es geklappt hat)
     this.onFoto = onFoto;              // „Foto machen“ (src/ui/foto.js)
     this.onZusammen = onZusammen;      // „Zusammen spielen“: Anmeldung und gemeinsame Welt (src/online/online.js)              // „Nach Hause“: ins eigene Heimatdorf
     this.teamIndex = 0;              // Auswahl in der Team-Liste
@@ -276,6 +277,12 @@ export class PauseMenu {
     if (input.consume('b') || input.consume('start')) { this.view = 'menu'; this.message = ''; return; }
     if (input.consume('a') && owned.length) {
       const id = owned[this.bagIndex];
+      if (this.onHerzen && ITEMS[id]?.kind === 'heal') {             // Abenteuer: kein Monster-Ziel, der Trank heilt dich selbst
+        const n = ITEMS[id].heal >= 200 ? 99 : ITEMS[id].heal >= 60 ? 4 : 2;
+        if (this.onHerzen(n)) { this.getItems()[id]--; this.message = n >= 99 ? 'Alle Herzen sind wieder voll!' : `+${n} Herzen!`; }
+        else this.message = 'Deine Herzen sind schon voll.';
+        return;
+      }
       if (isUsable(id)) { this.bagItem = id; this.targetIndex = 0; this.message = ''; this.view = 'target'; }
       else this.message = 'Das kann man hier nicht benutzen.';
     }

@@ -3,10 +3,11 @@
 
 export const FONT = '"Trebuchet MS", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 
+// Düsterwald: gealtertes Pergament in dunklem Holzrahmen, Moosgrün und Bronze als Akzente.
 export const C = {
-  ink: '#1d2033', inkSoft: '#5a5f7c', paper: '#f7f1df', paperDark: '#e3d8b9', line: '#2b2f4a',
-  gold: '#f0b83c', goldDark: '#b98418', red: '#d9473f', green: '#3fbf6a', yellow: '#e8c030', blue: '#4a90e2',
-  night: '#141728', night2: '#252c4a', white: '#ffffff',
+  ink: '#1e1d16', inkSoft: '#5e5a48', paper: '#f2e8cc', paperDark: '#d6c497', line: '#2a2418',
+  gold: '#e0a83c', goldDark: '#9a6c18', red: '#c23a38', green: '#4a9a52', yellow: '#d8b030', blue: '#3f6e72',
+  night: '#0c140e', night2: '#1e2e22', white: '#ffffff',
 };
 
 /** Pfad eines Rechtecks mit runden Ecken (r = Radius). */
@@ -24,7 +25,7 @@ export function rr(ctx, x, y, w, h, r) {
 /** Heller Pergament-Rahmen mit Schatten, doppelter Kante und feinem Verlauf (für Texte und Listen). */
 export function panel(ctx, x, y, w, h, { r = 10, line = Math.max(2, Math.round(r * 0.28)), accent = null } = {}) {
   ctx.save();
-  ctx.shadowColor = 'rgba(10,12,30,0.45)';
+  ctx.shadowColor = 'rgba(4,10,6,0.55)';
   ctx.shadowBlur = r * 1.1;
   ctx.shadowOffsetY = r * 0.45;
   rr(ctx, x, y, w, h, r);
@@ -32,12 +33,12 @@ export function panel(ctx, x, y, w, h, { r = 10, line = Math.max(2, Math.round(r
   ctx.fill();
   ctx.restore();
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, '#fffaf0');
+  g.addColorStop(0, '#f8f0d8');
   g.addColorStop(1, C.paperDark);
   rr(ctx, x + line, y + line, w - line * 2, h - line * 2, Math.max(2, r - line));
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = accent ?? 'rgba(185,132,24,0.55)';     // feine Innenkante
+  ctx.strokeStyle = accent ?? 'rgba(120,90,30,0.55)';      // feine Innenkante (Bronze)
   ctx.lineWidth = Math.max(1, line * 0.45);
   rr(ctx, x + line * 1.9, y + line * 1.9, w - line * 3.8, h - line * 3.8, Math.max(2, r - line * 2));
   ctx.stroke();
@@ -52,7 +53,7 @@ export function plate(ctx, x, y, w, h, { r = 10, stripe = C.blue } = {}) {
   ctx.shadowOffsetY = r * 0.35;
   rr(ctx, x, y, w, h, r);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, '#2c3556');
+  g.addColorStop(0, '#2a3c2e');
   g.addColorStop(1, C.night);
   ctx.fillStyle = g;
   ctx.fill();
@@ -76,8 +77,12 @@ export function plate(ctx, x, y, w, h, { r = 10, stripe = C.blue } = {}) {
 }
 
 /** Kleine runde Beschriftung ("Feuer", "Lv 12"). Gibt die Breite zurück. */
-export function pill(ctx, x, y, text, { size = 12, bg = C.blue, fg = '#fff', pad = 0.55, align = 'left' } = {}) {
+export function pill(ctx, x, y, text, { size = 12, bg = C.blue, fg = '#fff', pad = 0.55, align = 'left', maxW = 0 } = {}) {
   ctx.font = `bold ${size}px ${FONT}`;
+  if (maxW) {                                                          // zu breit: Schrift kleiner, damit nichts abgeschnitten wird
+    const voll = ctx.measureText(text).width + size * pad * 2;
+    if (voll > maxW) { size = Math.max(8, Math.floor(size * maxW / voll)); ctx.font = `bold ${size}px ${FONT}`; }
+  }
   const w = ctx.measureText(text).width + size * pad * 2;
   const h = size * 1.5;
   const px = align === 'right' ? x - w : x;
@@ -175,6 +180,9 @@ export function selectBar(ctx, x, y, w, h) {
 
 /** Überschrift mit dünner Goldlinie darunter. Gibt die Höhe zurück, die sie braucht. */
 export function heading(ctx, str, x, y, w, size) {
+  ctx.font = `bold ${size}px ${FONT}`;                                 // zu lang: kleiner, damit sie ins Fenster passt
+  const tw = ctx.measureText(str).width;
+  if (tw > w) size = Math.floor(size * w / tw);
   text(ctx, str, x, y, { size, color: C.ink });
   const ly = y + size * 1.3;
   const g = ctx.createLinearGradient(x, 0, x + w, 0);

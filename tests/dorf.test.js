@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { MAPS } from '../data/maps/index.js';
 import { ITEMS } from '../data/items/items.js';
-import { BAUPLAENE, SAATEN, DORF_ITEMS } from '../data/dorf/bauplaene.js';
+import { BAUPLAENE, SAATEN, DORF_ITEMS, TIERE } from '../data/dorf/bauplaene.js';
 import {
   neuesDorf, dorfKarte, bauFehler, baue, reisseAb, bauOrt, stufe, pflanze, ernte, stallBereit, stallAbholen,
   bauErzAb, erzDa, arbeiterTick, stelleHer, schwertBonus, DORF_GRUND, DORF_PORTAL, DORF_ANKUNFT,
@@ -82,7 +82,7 @@ test('Ställe sammeln Ware bis zu einem Höchstwert; Erz wächst nach', () => {
   const s = baue(d, 'huehnerstall', 12, 10, 0);
   assert.equal(stallBereit(s, 4 * MIN), 0);
   assert.equal(stallBereit(s, 11 * MIN), 2);
-  assert.equal(stallBereit(s, 999 * MIN), 4);
+  assert.equal(stallBereit(s, 9999 * MIN), TIERE.huehnerstall.max);   // voll: nicht mehr als der Höchstwert
   assert.deepEqual(stallAbholen(s, 11 * MIN), { item: 'ei', menge: 2, extra: 0 });
   assert.equal(stallBereit(s, 11 * MIN), 0);
   const [x, y] = [23, 18];

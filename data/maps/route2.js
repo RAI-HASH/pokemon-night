@@ -31,7 +31,7 @@ export default {
   },
 
   interact: {
-    '23,5': ['Route 2', 'Osten: Kristallstadt. Westen: Salzbucht.', 'Büsche schneidet man mit einer Sichel ab.'],
+    '23,5': ['Route 2', 'Osten: Kristallstadt. Westen: Salzbucht.', 'Dichte Büsche schlägt man mit einer Klinge frei.'],
     '17,2': { item: 'kraftelixier', n: 1, id: 'route2_elixier', leave: '.' },
   },
 

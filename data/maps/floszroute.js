@@ -34,7 +34,7 @@ export default {
   ],
 
   warps: {
-    '11,21': { map: 'salzbucht', x: 15, y: 20, dir: 'up' },
+    '11,21': { map: 'salzbucht', x: 20, y: 1, dir: 'down' },     // unten raus, in Salzbucht oben rein
     '11,0': { map: 'voltburg', x: 17, y: 24, dir: 'up' },
   },
 

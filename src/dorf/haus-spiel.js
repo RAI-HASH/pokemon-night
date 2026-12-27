@@ -208,7 +208,7 @@ export class HausSpiel {
         this.s.meldung(neu ? `${m.name} gekauft! +${NEUE_ART_ANSEHEN} Ansehen` : `${m.name} gekauft!`);
         this.s.platz = { innen: true, art: row.art };                   // gleich aufstellen
         g.save();
-      }, `${g.money} ${MONEY_NAME}`);
+      }, `${g.money} ${MONEY_NAME}`, () => this._kaufen());
     }, `${g.money} ${MONEY_NAME}`);
   }
 
@@ -310,6 +310,6 @@ export class HausSpiel {
       : pl.heben ? 'Verschieben · A: hochheben · B: fertig'
         : pl.tragen ? `${MOEBEL[pl.tragen.art].name} tragen · A: hinstellen · B: abbrechen`
           : `${MOEBEL[pl.art].name} (${this.innen.lager[pl.art] ?? 0} im Lager) · A: aufstellen · B: fertig`;
-    pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2b2f4a' });
+    pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W - T * 0.6 });
   }
 }

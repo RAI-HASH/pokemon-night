@@ -61,6 +61,13 @@ export class Input {
     return had;
   }
 
+  /** Gehaltene Richtung wiederholt sich (wie am Game Boy): nach 0,4 s alle 0,11 s ein neuer Druck. Nur Menüs lesen dirPress. */
+  tick(dt) {
+    const d = this.dir;
+    if (d !== this._wd) { this._wd = d; this._wt = 0; return; }
+    if (d && (this._wt += dt) > 0.4) { this.dirPress = d; this._wt -= 0.11; }
+  }
+
   consumeDirPress() {
     const d = this.dirPress;
     this.dirPress = null;

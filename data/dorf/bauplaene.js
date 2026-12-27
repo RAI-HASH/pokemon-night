@@ -3,6 +3,7 @@
 // Bauplan:  name, preis (Münzen), kosten (Gegenstände), b/h = Größe in Feldern, feld = Zeichen (1x1) oder
 //           haus = { dach, emblem } (4 breit, 3 hoch: Dach, Dachkante mit Zeichen, Wand mit Tür)
 //           eigenbau = eigenes großes Bild statt Dach und Wand (z. B. die Zwergenschmiede)
+//           faerbbar = das eigene Bild nimmt trotzdem die Dach- und Wandfarbe aus dem Umfärben
 //           anbau = { art, feld, felder } gehört zum Gebäude und steht davor; felder = mögliche Plätze [dx, dy], der erste ist der Wunschplatz
 // Saat:     wird = was man erntet, dauer = Minuten bis reif (wächst auch, wenn das Spiel zu ist)
 // Ware:     wert = Verkaufspreis in der Marktkiste
@@ -93,15 +94,15 @@ export const BAUPLAENE = {
   hecke: { name: 'Hecke', preis: 12, b: 1, h: 1, feld: 'ǣ', gruppe: 'Zäune & Hecken', text: 'Mehrere nebeneinander wachsen zusammen.' },
   steinmauer: { name: 'Steinmauer', preis: 10, b: 1, h: 1, feld: 'ț', gruppe: 'Zäune & Hecken', text: 'Mehrere nebeneinander verbinden sich.' },
 
-  huehnerstall: { name: 'Hühnerstall', preis: 300, b: 4, h: 3, haus: { dach: 'Red', emblem: 'ei' }, gruppe: 'Gebäude', text: 'Hühner legen Eier.' },
-  kuhstall: { name: 'Kuhstall', preis: 600, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'milch' }, gruppe: 'Gebäude', text: 'Kühe geben Milch.' },
-  scheune: { name: 'Scheune', preis: 400, b: 4, h: 3, haus: { dach: 'Red', emblem: 'weizen' }, anbau: { art: 'farmtruhe', feld: 'Ŧ', felder: [[3, 3], [1, 3], [0, 3]] }, gruppe: 'Gebäude', text: 'Hier stellst du einen Bauern ein. Er legt die Ernte in die Farmtruhe vor der Tür.' },
-  baeckerei: { name: 'Bäckerei', preis: 500, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'brot' }, gruppe: 'Gebäude', text: 'Backe Brot und Kuchen.' },
+  huehnerstall: { name: 'Hühnerstall', preis: 300, b: 4, h: 3, haus: { dach: 'Red', emblem: 'ei' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Hühner legen Eier.' },
+  kuhstall: { name: 'Kuhstall', preis: 600, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'milch' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Kühe geben Milch.' },
+  scheune: { name: 'Scheune', preis: 400, b: 4, h: 3, haus: { dach: 'Red', emblem: 'weizen' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', anbau: { art: 'farmtruhe', feld: 'Ŧ', felder: [[3, 3], [1, 3], [0, 3]] }, gruppe: 'Gebäude', text: 'Hier stellst du einen Bauern ein. Er legt die Ernte in die Farmtruhe vor der Tür.' },
+  baeckerei: { name: 'Bäckerei', preis: 500, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'brot' }, eigenbau: 'ḫ', faerbbar: true, gruppe: 'Gebäude', text: 'Backe Brot und Kuchen.' },
   muehle: { name: 'Windmühle', preis: 700, kosten: { erz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Red', emblem: 'brot' }, eigenbau: 'ȣ', gruppe: 'Gebäude', text: 'Mahlt Weizen zu Mehl. Die Flügel drehen sich im Wind.' },
-  imkerei: { name: 'Imkerei', preis: 450, kosten: { holz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'honig' }, gruppe: 'Gebäude', text: 'Bienen machen Honig. Blumen in der Nähe (bis 4 Felder) machen sie fleißiger.' },
-  schafweide: { name: 'Schafstall', preis: 700, stufe: 2, b: 4, h: 3, haus: { dach: 'Blue', emblem: 'wolle' }, gruppe: 'Gebäude', text: 'Schafe geben weiche Wolle.' },
-  schweinestall: { name: 'Schweinestall', preis: 950, kosten: { holz: 8 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'trueffel' }, gruppe: 'Gebäude', text: 'Schweine wühlen im Boden und finden Trüffel.' },
-  weberei: { name: 'Weberei', preis: 800, kosten: { holz: 12 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'leinen' }, gruppe: 'Gebäude', text: 'Webt aus Flachs feines Leinen.' },
+  imkerei: { name: 'Imkerei', preis: 450, kosten: { holz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'honig' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Bienen machen Honig. Blumen in der Nähe (bis 4 Felder) machen sie fleißiger.' },
+  schafweide: { name: 'Schafstall', preis: 700, stufe: 2, b: 4, h: 3, haus: { dach: 'Blue', emblem: 'wolle' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Schafe geben weiche Wolle.' },
+  schweinestall: { name: 'Schweinestall', preis: 950, kosten: { holz: 8 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'trueffel' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Schweine wühlen im Boden und finden Trüffel.' },
+  weberei: { name: 'Weberei', preis: 800, kosten: { holz: 12 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'leinen' }, eigenbau: 'ḫ', faerbbar: true, gruppe: 'Gebäude', text: 'Webt aus Flachs feines Leinen.' },
   gewaechshaus: { name: 'Gewächshaus', preis: 900, kosten: { holz: 10, muschel: 6 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Green', emblem: 'weizen' }, eigenbau: 'ȥ', gruppe: 'Gebäude', text: 'Äcker in der Nähe (bis 4 Felder) wachsen doppelt so schnell.' },
   schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
 };
@@ -188,11 +189,11 @@ export const DORF_ITEMS = {
 
 /** Tiere: alle so viele Minuten ein Stück Ware, höchstens "max" liegen bereit. */
 export const TIERE = {
-  huehnerstall: { ware: 'ei', alle: 5, max: 4, tier: 'huhn', anzahl: 3 },
-  kuhstall: { ware: 'milch', alle: 8, max: 3, tier: 'kuh', anzahl: 2 },
-  imkerei: { ware: 'honig', alle: 7, max: 4, tier: 'biene', anzahl: 0 },
-  schafweide: { ware: 'wolle', alle: 10, max: 3, tier: 'schaf', anzahl: 3 },
-  schweinestall: { ware: 'trueffel', alle: 15, max: 2, tier: 'schwein', anzahl: 2 },
+  huehnerstall: { ware: 'ei', alle: 5, max: 24, tier: 'huhn', anzahl: 3 },
+  kuhstall: { ware: 'milch', alle: 8, max: 15, tier: 'kuh', anzahl: 2 },
+  imkerei: { ware: 'honig', alle: 7, max: 18, tier: 'biene', anzahl: 0 },
+  schafweide: { ware: 'wolle', alle: 10, max: 12, tier: 'schaf', anzahl: 3 },
+  schweinestall: { ware: 'trueffel', alle: 15, max: 8, tier: 'schwein', anzahl: 2 },
 };
 
 /** Rezepte in Bäckerei und Schmiede. */

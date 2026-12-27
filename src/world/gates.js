@@ -26,10 +26,10 @@ export function meets(flags, req) {
  * Wie meets, aber für den Spielmodus ohne Monster (data/spielmodus.js): Alles, was nur über Kämpfe erreichbar wäre
  * (besiegte Trainer, Orden, Start-Monster, Fähigkeiten aus Arenen), gilt als erfüllt. Merker (flag) zählen weiter normal.
  */
-export function meetsOhneKampf(flags, req) {
+export function meetsOhneKampf(flags, req, streng = false) {
   if (!req) return true;
-  if (req.all) return req.all.every((r) => meetsOhneKampf(flags, r));
-  if (req.not) return !meetsOhneKampf(flags, req.not);
+  if (req.all) return req.all.every((r) => meetsOhneKampf(flags, r, streng));
+  if (req.not) return !meetsOhneKampf(flags, req.not, streng);
   if (req.flag) return !!flags.set?.[req.flag];
-  return true;
+  return !streng;                                                      // streng (für „taucht erst auf, wenn …“): Kampfziele gelten als NICHT erreicht
 }
