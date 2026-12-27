@@ -134,3 +134,21 @@ test('Gold- und Silbertruhen: deutlich mehr drin, Fundstücke zum Verkaufen, wei
   const anteil = (st) => Array.from({ length: 2000 }, () => truheSorte(st, r)).filter((s) => s !== 'holz').length;
   assert.ok(anteil(5) > anteil(1));
 });
+
+test('Outfit in Teilen: Kopf ist am Anfang aus (Gesicht bleibt), jedes Teil einzeln, der Mitspieler sieht dasselbe', async () => {
+  const { outfitVon, outfitKey, outfitAusKey } = await import('../data/abenteuer/outfits.js');
+  const flags = { klasse: 'krieger', outfit: { krieger: 2 } };
+  assert.deepEqual(outfitVon(flags).teile, { kopf: false, koerper: true, umhang: true });
+  assert.equal(outfitKey(flags), 'krieger:2:011');
+  flags.outfitTeile = { krieger: { kopf: true, koerper: false, umhang: false } };
+  assert.equal(outfitKey(flags), 'krieger:2:100');
+  assert.deepEqual(outfitAusKey('krieger:2:100').teile, { kopf: true, koerper: false, umhang: false });
+  assert.equal(outfitAusKey('magier:1').teile, undefined, 'alte Kurzform: alles an');
+  flags.outfitTeile.krieger.kopf = false;
+  assert.equal(outfitVon(flags), null, 'alles aus: wie im Profil');
+  const { zeichneOutfit } = await import('../src/world/outfitbild.js');
+  const ctx = { fillRect() {}, set fillStyle(v) {}, globalAlpha: 1 };
+  for (const teile of [{ kopf: true, koerper: false, umhang: true }, { kopf: false, koerper: true, umhang: false }])
+    for (const kl of ['krieger', 'magier']) for (const dir of ['down', 'up', 'left', 'right'])
+      zeichneOutfit(ctx, 0, 0, 16, dir, null, { ...(await import('../data/abenteuer/outfits.js')).OUTFITS[kl][4], teile }, 3, 3, 1);
+});

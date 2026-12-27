@@ -1,7 +1,7 @@
 // Heimatdorf im laufenden Spiel: Menüs (Bautafel, Marktkiste, Haus, Gebäude, Portal), Bauen mit Vorschau,
 // kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
 
-import { OUTFITS, outfitVon } from '../../data/abenteuer/outfits.js';
+import { OUTFITS, OUTFIT_TEILE, outfitVon, outfitTeile } from '../../data/abenteuer/outfits.js';
 import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN } from '../../data/abenteuer/waffen.js';
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten } from '../../data/abenteuer/faehigkeiten.js';
@@ -360,7 +360,7 @@ export class DorfSpiel {
     this._menue('Runenstein', [
       ...Object.entries(KLASSEN).map(([id, k]) => ({ label: `${id === jetzt ? '▶ ' : ''}${k.name}`, klasse: id, right: id === jetzt ? 'gewählt' : '', hinweis: k.text })),
       { label: 'Waffe wählen', waffen: true, right: waffe?.name ?? '', hinweis: 'Gefundene Waffen deiner Klasse ausrüsten.' },
-      { label: 'Outfit wählen', outfit: true, right: outfitVon(g.flags)?.name ?? 'keins', hinweis: jetzt === 'magier' ? 'Fünf düstere Kapuzen-Roben.' : 'Fünf Rüstungen mit Helm und Umhang.' },
+      { label: 'Outfit wählen', outfit: true, right: outfitVon(g.flags)?.name ?? 'keins', hinweis: jetzt === 'magier' ? 'Fünf düstere Roben, Kapuze und Mantel einzeln an oder aus.' : 'Fünf Rüstungen, Helm und Umhang einzeln an oder aus.' },
     ], (row) => {
       if (row.outfit) { this._outfitWahl(); return; }
       if (row.klasse) {
@@ -470,22 +470,33 @@ export class DorfSpiel {
     }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Stufe 3 kostet auch einen Sternsplitter.', zurueck);
   }
 
-  /** Outfit der Klasse wählen: 5 Looks oder keins (dann siehst du aus wie im Profil). Gilt sofort, du siehst es an dir. */
+  /** Outfit der Klasse wählen: 5 Looks, und jedes Teil (Helm/Kapuze, Rüstung/Robe, Umhang) einzeln an oder aus. */
   _outfitWahl(zurueck = () => this._runenstein()) {
     const g = this.g;
     const kl = g.flags.klasse === 'magier' ? 'magier' : 'krieger';
     const jetzt = g.flags.outfit?.[kl] ?? 0;
+    const teile = outfitTeile(g.flags, kl);
     this._menue(`Outfit (${KLASSEN[kl].name})`, [
       ...OUTFITS[kl].map((o, i) => ({ label: `${i === jetzt ? '▶ ' : ''}${o.name}`, i, hinweis: o.text })),
-      { label: `${jetzt < 0 ? '▶ ' : ''}Ohne Outfit`, i: -1, hinweis: 'Du siehst aus wie in deinem Profil.' },
+      ...Object.entries(OUTFIT_TEILE).map(([id, t]) => ({
+        label: `${t[kl]}`, teil: id, right: teile[id] ? 'an' : 'aus',
+        hinweis: id === 'kopf' ? `Ohne ${t[kl]} sieht man dein Gesicht und deine Haare.` : `${t[kl]} an- oder ablegen.`,
+      })),
     ], (row) => {
-      g.flags.outfit ??= {};
-      g.flags.outfit[kl] = row.i;
-      g.ton?.('fund');
-      this.meldung(row.i < 0 ? 'Outfit abgelegt' : `${OUTFITS[kl][row.i].name} angelegt!`);
+      if (row.teil) {
+        g.flags.outfitTeile ??= {};
+        g.flags.outfitTeile[kl] = { ...teile, [row.teil]: !teile[row.teil] };
+        g.ton?.('gras');
+        this.meldung(`${OUTFIT_TEILE[row.teil][kl]} ${teile[row.teil] ? 'abgelegt' : 'angelegt'}`);
+      } else {
+        g.flags.outfit ??= {};
+        g.flags.outfit[kl] = row.i;
+        g.ton?.('fund');
+        this.meldung(`${OUTFITS[kl][row.i].name} angelegt!`);
+      }
       g.save();
       this._outfitWahl(zurueck);
-    }, 'Das Outfit sieht man überall, auch bei deinem Mitspieler.', zurueck);
+    }, 'Alles aus: du siehst aus wie in deinem Profil. Das sieht auch dein Mitspieler.', zurueck);
   }
 
   _tierkorb() {

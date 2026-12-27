@@ -1428,6 +1428,10 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
     if (L.apron) rect(fx(9, 2), 8, 2, 4, L.apron);
   }
 
+  // ohne Helm oder Kapuze: Outfit unter den Kopf malen, damit Gesicht und Haare frei bleiben
+  const unterKopf = !!outfit?.teile && !outfit.teile.kopf;
+  if (unterKopf) zeichneOutfit(ctx, ox, oy, T, dir, quer, outfit, legL, legR, performance.now() / 1000);
+
   // Kopf
   rect(4, 1, 8, 7, L.skin);
   if (dir === 'down') {
@@ -1479,7 +1483,7 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
     if (dir === 'down') rect(4, 2, 8, 1, L.hat);
     if (side) rect(fx(3, 3), 2, 3, 1, L.hat);
   }
-  if (outfit) zeichneOutfit(ctx, ox, oy, T, dir, quer, outfit, legL, legR, performance.now() / 1000);   // Klassen-Outfit (Magier, Krieger)
+  if (outfit && !unterKopf) zeichneOutfit(ctx, ox, oy, T, dir, quer, outfit, legL, legR, performance.now() / 1000);   // Klassen-Outfit (Magier, Krieger)
 }
 
 /** Sitzende Figur (Bank, Strohballen, Picknickdecke, am Lagerfeuer): Oberkörper wie sonst, die Beine angewinkelt. */

@@ -21,12 +21,44 @@ export const OUTFITS = {
 };
 
 /** Gewähltes Outfit (oder null, wenn ausgeschaltet). */
-export function outfitVon(flags) {
-  const klasse = flags.klasse === 'magier' ? 'magier' : 'krieger';
-  const i = flags.outfit?.[klasse] ?? 0;
-  return i < 0 ? null : OUTFITS[klasse][i] ?? OUTFITS[klasse][0];
+/** Die Teile eines Outfits, einzeln an- und abschaltbar. Der Kopf ist am Anfang aus: Gesicht und Haare bleiben sichtbar. */
+export const OUTFIT_TEILE = {
+  kopf: { krieger: 'Helm', magier: 'Kapuze', standard: false },
+  koerper: { krieger: 'Rüstung', magier: 'Robe', standard: true },
+  umhang: { krieger: 'Umhang', magier: 'Mantel', standard: true },
+};
+
+/** Welche Teile man gerade trägt: { kopf, koerper, umhang }. */
+export function outfitTeile(flags, klasse) {
+  const t = flags.outfitTeile?.[klasse] ?? {};
+  return Object.fromEntries(Object.entries(OUTFIT_TEILE).map(([id, d]) => [id, t[id] ?? d.standard]));
 }
 
-/** Kurzform fürs Senden an den Mitspieler: 'magier:2', '' = keins. */
-export const outfitKey = (flags) => { const o = outfitVon(flags); return o ? `${flags.klasse === 'magier' ? 'magier' : 'krieger'}:${OUTFITS[flags.klasse === 'magier' ? 'magier' : 'krieger'].indexOf(o)}` : ''; };
-export const outfitAusKey = (k) => { if (!k) return null; const [kl, i] = String(k).split(':'); return OUTFITS[kl]?.[+i] ?? null; };
+const klasseVon = (flags) => (flags.klasse === 'magier' ? 'magier' : 'krieger');
+
+/** Das Outfit, das man trägt (mit den gewählten Teilen), oder null. */
+export function outfitVon(flags) {
+  const klasse = klasseVon(flags);
+  const i = flags.outfit?.[klasse] ?? 0;
+  if (i < 0) return null;
+  const teile = outfitTeile(flags, klasse);
+  if (!Object.values(teile).some(Boolean)) return null;              // alles abgelegt: wie im Profil
+  return { ...(OUTFITS[klasse][i] ?? OUTFITS[klasse][0]), teile };
+}
+
+/** Kurzform fürs Senden an den Mitspieler: 'magier:2:011' (Kopf, Körper, Umhang), '' = keins. */
+export const outfitKey = (flags) => {
+  const o = outfitVon(flags);
+  if (!o) return '';
+  const kl = klasseVon(flags);
+  const i = Math.max(0, flags.outfit?.[kl] ?? 0);
+  return `${kl}:${i}:${Object.keys(OUTFIT_TEILE).map((id) => (o.teile[id] ? 1 : 0)).join('')}`;
+};
+export const outfitAusKey = (k) => {
+  if (!k) return null;
+  const [kl, i, bits] = String(k).split(':');
+  const o = OUTFITS[kl]?.[+i];
+  if (!o) return null;
+  if (!bits) return o;                                                // alte Version: alles an
+  return { ...o, teile: Object.fromEntries(Object.keys(OUTFIT_TEILE).map((id, n) => [id, bits[n] === '1'])) };
+};
