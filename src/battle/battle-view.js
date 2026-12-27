@@ -297,7 +297,8 @@ function drawStatsUp(ctx, b, W, unten, T) {
 }
 
 export function renderBattle(b, ctx, W, H, T) {
-  const landscape = W > H;
+  T = Math.min(T, W / 11);              // fast quadratische Bildschirme (Tablet): Schrift nach der Breite richten, sonst passt nichts
+  const landscape = W >= T * 15;        // breites Kampfbild nur, wenn wirklich Platz nebeneinander ist
   const panelH = Math.round(landscape ? T * 3.4 : T * 4.5);
   const areaH = H - panelH;
   const lay = stageLayout(W, areaH, T);
