@@ -4,12 +4,14 @@
 
 import { FISCHE } from '../../data/dorf/natur.js';
 import { SCHATZ_FARBE } from '../../data/dorf/moebel.js';
+import { EDELSTEINE } from '../../data/dorf/schaetze.js';
 
 export const MOEBEL_BILDER = new Set([
   'doppelbett', 'sessel', 'stuhl', 'couchtisch', 'kleiderschrank', 'kommode', 'klavier', 'kuehlschrank', 'spuele',
   'stehlampe', 'kerzen', 'kamin', 'aquarium', 'teddy', 'vase', 'globus', 'lichterbaum',
   'wandbild', 'herzbild', 'fotorahmen', 'wanduhr', 'fenster', 'wandregal', 'girlande',
   'teppichBlau', 'rundteppich', 'herzteppich', 'sammelregal', 'vitrine', 'moebelkiste',
+  'ritterruestung', 'knochenhelm', 'schatztruhe', 'schatzkarte', 'drachenei', 'eiskristall', 'kristallkugel', 'edellampe', 'sternenkrone',
 ]);
 
 const HOLZ = ['#c8884c', '#a86a38', '#7a4a24', '#e0a868'];   // hell, mittel, dunkel, Kante
@@ -19,6 +21,12 @@ export function zeichneSchatz(r, id, x, y, time = 0, glanz = false) {
   const f = FISCHE[id];
   if (f) {
     r(x, y + 1, 4, 2, f.farbe); r(x + 4, y, 1, 4, f.farbe); r(x + 1, y + 1, 1, 1, '#1d1a2e');
+    return;
+  }
+  const e = EDELSTEINE[id];
+  if (e) {                                                           // Edelstein: kleine geschliffene Raute
+    r(x + 1, y, 2, 1, e.hell); r(x, y + 1, 4, 1, e.farbe); r(x, y + 1, 1, 1, e.hell); r(x + 1, y + 2, 2, 1, e.farbe); r(x + 1, y + 3, 2, 1, '#1d1a2e');
+    if (glanz && Math.floor(time * 2 + x) % 3 === 0) r(x + 3, y - 1, 1, 1, '#ffffff');
     return;
   }
   const c = SCHATZ_FARBE[id] ?? '#e8c070';
@@ -331,6 +339,82 @@ export function zeichneMoebel(name, k) {
       r(1, 4, 14, 11, OUT); r(2, 5, 12, 9, HOLZ[0]); r(2, 5, 12, 1, HOLZ[3]);
       r(2, 9, 12, 1, HOLZ[2]); r(7, 7, 2, 3, '#ffe14a');
       r(4, 1, 8, 4, OUT); r(5, 2, 6, 2, '#e05a5a'); r(6, 2, 4, 1, '#ffffff');   // Katalog obendrauf
+      break;
+    }
+    // ---------- Schätze aus der Abenteuer-Welt ----------
+    case 'ritterruestung': {                                       // Rüstung des Knochenritters auf einem Ständer
+      boden(); schatten(3, 14, 10);
+      r(7, 12, 2, 3, HOLZ[2]); r(4, 14, 8, 1, OUT);
+      r(3, 5, 10, 7, OUT); r(4, 6, 8, 5, '#6a6a7a'); r(4, 6, 8, 1, '#9a9aaa'); r(7, 7, 2, 3, '#4a4a58');
+      r(2, 5, 3, 3, OUT); r(11, 5, 3, 3, OUT); r(3, 6, 1, 1, '#9a9aaa'); r(12, 6, 1, 1, '#9a9aaa');
+      r(5, 0, 6, 5, OUT); r(6, 1, 4, 3, '#7a7a8a'); r(6, 2, 4, 1, '#1d1a2e');
+      break;
+    }
+    case 'knochenhelm': {                                          // Hörnerhelm als Trophäe an der Wand
+      wand();
+      r(4, 4, 8, 4, HOLZ[2]); r(4, 4, 8, 1, HOLZ[3]);
+      r(5, 1, 6, 6, OUT); r(6, 2, 4, 4, '#6a6a7a'); r(6, 2, 4, 1, '#9a9aaa'); r(6, 4, 4, 1, '#1d1a2e');
+      r(2, 0, 3, 3, OUT); r(11, 0, 3, 3, OUT); r(3, 1, 1, 1, '#e8e4d8'); r(12, 1, 1, 1, '#e8e4d8');
+      r(7, 4, 1, 1, '#ff5050'); r(9, 4, 1, 1, '#ff5050');
+      break;
+    }
+    case 'schatztruhe': {                                          // offene Piratentruhe voller Gold
+      boden(); schatten(2, 14, 12);
+      r(2, 7, 12, 8, OUT); r(3, 8, 10, 6, HOLZ[1]); r(3, 10, 10, 1, '#c8a040'); r(7, 10, 2, 2, '#f0d060');
+      r(2, 3, 12, 5, OUT); r(3, 4, 10, 3, HOLZ[2]);
+      r(3, 7, 10, 2, '#f0c030'); r(4, 6, 3, 1, '#f0c030'); r(9, 6, 2, 1, '#ffe080');
+      if (Math.floor(time * 3) % 3 === 0) r(10, 5, 1, 1, '#ffffff');
+      break;
+    }
+    case 'schatzkarte': {                                          // alte Karte mit rotem X
+      wand();
+      r(2, 2, 12, 9, OUT); r(3, 3, 10, 7, '#e8d8a8'); r(3, 3, 10, 1, '#f4ead0');
+      r(4, 5, 3, 1, '#a08860'); r(6, 6, 2, 1, '#a08860'); r(8, 7, 1, 1, '#a08860');
+      r(9, 6, 1, 1, '#e0304a'); r(11, 6, 1, 1, '#e0304a'); r(10, 7, 1, 1, '#e0304a'); r(9, 8, 1, 1, '#e0304a'); r(11, 8, 1, 1, '#e0304a');
+      r(4, 8, 2, 1, '#6aa8d8');
+      break;
+    }
+    case 'drachenei': {                                            // Drachenei im Nest, noch warm
+      boden(); schatten(3, 14, 10);
+      r(2, 11, 12, 4, OUT); r(3, 12, 10, 2, '#a87a40'); r(4, 11, 2, 1, '#c8984c'); r(10, 11, 2, 1, '#c8984c');
+      r(4, 2, 8, 10, OUT); r(5, 3, 6, 8, '#d86a30'); r(5, 3, 2, 3, '#f0a060');
+      r(8, 5, 2, 1, '#8a3a20'); r(6, 8, 2, 1, '#8a3a20'); r(9, 9, 1, 1, '#8a3a20');
+      if (nacht) leuchten(8, 7, 7, '255,140,60', 0.14 + 0.05 * Math.sin(time * 3));
+      break;
+    }
+    case 'eiskristall': {                                          // Eiskristall auf einem Sockel, der nie schmilzt
+      boden(); schatten(4, 14, 8);
+      r(4, 12, 8, 3, OUT); r(5, 12, 6, 2, '#8a8a98');
+      r(6, 1, 4, 11, OUT); r(7, 2, 2, 9, '#a8e8ff'); r(7, 2, 1, 6, '#ffffff');
+      r(3, 5, 3, 7, OUT); r(4, 6, 1, 5, '#7ac8f0'); r(10, 4, 3, 8, OUT); r(11, 5, 1, 6, '#7ac8f0');
+      if (Math.floor(time * 3) % 4 === 0) r(9, 1, 1, 1, '#ffffff');
+      leuchten(8, 7, 7, '170,230,255', nacht ? 0.2 : 0.08);
+      break;
+    }
+    case 'kristallkugel': {                                        // Wahrsagekugel mit wirbelndem Nebel
+      boden(); schatten(4, 14, 8);
+      r(4, 11, 8, 4, OUT); r(5, 12, 6, 2, HOLZ[2]);
+      r(3, 2, 10, 10, OUT); r(4, 3, 8, 8, '#6a3a98');
+      const w = Math.floor(time * 3) % 4;
+      r(5 + w, 5, 3, 2, '#c890f0'); r(9 - w, 8, 2, 1, '#e0b8ff'); r(5, 4, 2, 1, 'rgba(255,255,255,0.6)');
+      if (nacht) leuchten(8, 7, 8, '200,140,255', 0.2);
+      break;
+    }
+    case 'edellampe': {                                            // Lampe mit Rubin und Saphir im Schirm
+      boden(); schatten(4, 14, 8);
+      r(5, 13, 6, 2, OUT); r(7, 7, 2, 6, HOLZ[2]);
+      r(3, 1, 10, 7, OUT); r(4, 2, 4, 5, nacht ? '#ff7080' : '#c83040'); r(8, 2, 4, 5, nacht ? '#80a8ff' : '#3466e0');
+      r(4, 2, 8, 1, 'rgba(255,255,255,0.35)');
+      if (nacht) { leuchten(5, 5, 8, '255,100,120', 0.16); leuchten(11, 5, 8, '110,150,255', 0.16); }
+      break;
+    }
+    case 'sternenkrone': {                                         // Krone mit Sternsplitter auf einem Samtkissen
+      boden(); schatten(2, 14, 12);
+      r(2, 10, 12, 5, OUT); r(3, 11, 10, 3, '#a02848'); r(3, 11, 10, 1, '#d04a6a');
+      r(3, 4, 10, 7, OUT); r(4, 6, 8, 4, '#f0c030'); r(4, 6, 8, 1, '#fff0a0');
+      r(4, 4, 2, 2, '#f0c030'); r(7, 3, 2, 3, '#f0c030'); r(10, 4, 2, 2, '#f0c030');
+      r(7, 7, 2, 2, '#d8d0ff'); r(5, 8, 1, 1, '#e0304a'); r(10, 8, 1, 1, '#3466e0');
+      if (Math.floor(time * 3) % 3 === 0) r(8, 2, 1, 1, '#ffffff');
       break;
     }
     default:

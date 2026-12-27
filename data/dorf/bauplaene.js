@@ -8,6 +8,7 @@
 // Ware:     wert = Verkaufspreis in der Marktkiste
 import { FISCHE } from './natur.js';
 import { HERD_ITEMS, HERD_REZEPTE } from './moebel.js';
+import { SCHATZ_ITEMS } from './schaetze.js';
 
 export const BAUPLAENE = {
   feld: { name: 'Acker', preis: 20, b: 1, h: 1, feld: 'ä', gruppe: 'Farm', text: 'Hier pflanzt du Saat.' },
@@ -72,6 +73,11 @@ export const BAUPLAENE = {
   palme: { name: 'Palme', preis: 50, stufe: 3, b: 1, h: 1, feld: 'ɋ', gruppe: 'Wasser & Stein', text: 'Für das Strandgefühl.' },
 
   // Besonderes: nur als Belohnung von der Auftragstafel (plan: true)
+  // Aus der Abenteuer-Welt (abenteuer: den Plan findet man unterwegs, gebaut wird mit Edelsteinen)
+  ritterstatue: { name: 'Ritterstatue', preis: 300, kosten: { erz: 6, edel_topas: 2 }, plan: true, abenteuer: true, b: 1, h: 1, feld: 'Ḟ', gruppe: 'Besonderes', text: 'Der Knochenritter aus dem Wurzeltempel, in Stein gehauen. Zeigt allen, was du geschafft hast.' },
+  edelbrunnen: { name: 'Edelsteinbrunnen', preis: 500, kosten: { edel_saphir: 2, edel_smaragd: 2 }, plan: true, abenteuer: true, b: 1, h: 1, feld: 'ḟ', gruppe: 'Besonderes', text: 'Ein Brunnen, in dem Edelsteine funkeln.' },
+  rubinlaterne: { name: 'Rubinlaterne', preis: 200, kosten: { edel_rubin: 1, eisen: 1 }, plan: true, abenteuer: true, b: 1, h: 1, feld: 'Ḡ', gruppe: 'Besonderes', text: 'Leuchtet abends rot und warm.' },
+  zauberturm: { name: 'Zauberturm', preis: 800, kosten: { edel_amethyst: 3, holz: 6 }, plan: true, abenteuer: true, b: 1, h: 1, feld: 'ḡ', gruppe: 'Besonderes', text: 'Ein kleiner Turm mit einer schwebenden Zauberkugel.' },
   herzbank: { name: 'Herzbank', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'ɏ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Setzt euch zu zweit drauf!' },
   maibaum: { name: 'Festbaum', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'Ɍ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Die Bänder flattern im Wind.' },
   freundschaftsbaum: { name: 'Freundschaftsbaum', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'ɍ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Trägt Herzen statt Blätter.' },
@@ -167,6 +173,7 @@ export const DORF_ITEMS = {
   trueffelbrot: { name: 'Trüffelbrot', kind: 'dorf', wert: 280, desc: 'Das feinste Brot im Land.' },
   angel: { name: 'Angel', kind: 'dorf', desc: 'Damit angelst du am Teich, am See und am Meer.' },
   ...HERD_ITEMS,
+  ...SCHATZ_ITEMS,
   ...Object.fromEntries(Object.entries(FISCHE).map(([id, f]) => [id, { name: f.name, kind: 'dorf', wert: f.wert, desc: f.muell ? 'Hat beim Angeln angebissen ...' : 'Frisch geangelt.' }])),
   honig: { name: 'Honig', kind: 'dorf', wert: 40, desc: 'Süß und golden, von deinen Bienen.' },
   leinen: { name: 'Leinen', kind: 'dorf', wert: 55, desc: 'Feiner Stoff aus der Weberei.' },
@@ -207,6 +214,8 @@ export const SCHWERTER = [
   { stufe: 1, name: 'Holzschwert', schaden: 1 },
   { stufe: 2, name: 'Eisenschwert', schaden: 2, kosten: { eisen: 4 }, preis: 300 },
   { stufe: 3, name: 'Meisterschwert', schaden: 3, kosten: { eisen: 10 }, preis: 1200 },
+  { stufe: 4, name: 'Kristallschwert', schaden: 4, kosten: { eisen: 6, edel_saphir: 2, edel_amethyst: 2 }, preis: 2500 },   // Edelsteine aus der Abenteuer-Welt
+  { stufe: 5, name: 'Sternenschwert', schaden: 5, kosten: { eisen: 10, edel_rubin: 3, edel_sternsplitter: 1 }, preis: 5000 },
 ];
 
 /** Leute, die man einstellen kann (einmal bezahlen, dann arbeiten sie von selbst, auch wenn du weg bist). */

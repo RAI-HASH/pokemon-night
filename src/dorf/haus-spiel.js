@@ -187,18 +187,21 @@ export class HausSpiel {
   _kaufen() {
     const g = this.g;
     const innen = this.innen;
-    this.s._menue('Möbel kaufen', MOEBEL_GRUPPEN.map((gr) => ({ label: gr, gruppe: gr, right: `${Object.values(MOEBEL).filter((m) => m.gruppe === gr).length}` })), (gr) => {
-      const rows = Object.entries(MOEBEL).filter(([, m]) => m.gruppe === gr.gruppe).map(([art, m]) => {
+    const kaufbar = (gr) => Object.entries(MOEBEL).filter(([, m]) => m.gruppe === gr && !m.fund);   // Fundstücke gibt es nur unterwegs
+    this.s._menue('Möbel kaufen', MOEBEL_GRUPPEN.map((gr) => ({ label: gr, gruppe: gr, right: `${kaufbar(gr).length}` })), (gr) => {
+      const rows = kaufbar(gr.gruppe).map(([art, m]) => {
         const hast = (innen.lager[art] ?? 0) + innen.moebel.filter((o) => o.art === art).length;
+        const fehlt = Object.entries(m.kosten ?? {}).filter(([id, n]) => (g.items[id] ?? 0) < n).map(([id, n]) => `${n - (g.items[id] ?? 0)} ${DORF_ITEMS[id]?.name ?? id}`);
         return {
-          label: hast ? `${m.name} (${hast})` : m.name, right: `${m.preis} ${M}`, art, disabled: g.money < m.preis, grund: 'Nicht genug Münzen.',
-          hinweis: [m.text, `${m.b}×${m.h} Felder`, m.wand ? 'Hängt an der Wand.' : '', m.begehbar ? 'Man kann drüberlaufen.' : ''].filter(Boolean).join(' '),
+          label: hast ? `${m.name} (${hast})` : m.name, right: `${m.preis} ${M}`, art, disabled: g.money < m.preis || fehlt.length > 0, grund: fehlt.length ? `Dir fehlt: ${fehlt.join(', ')}` : 'Nicht genug Münzen.',
+          hinweis: [m.text, m.kosten ? `Braucht auch: ${Object.entries(m.kosten).map(([id, n]) => `${n} ${DORF_ITEMS[id]?.name ?? id}`).join(', ')}.` : '', `${m.b}×${m.h} Felder`, m.wand ? 'Hängt an der Wand.' : '', m.begehbar ? 'Man kann drüberlaufen.' : ''].filter(Boolean).join(' '),
         };
       });
       this.s._menue(gr.gruppe, rows, (row) => {
         const m = MOEBEL[row.art];
         const neu = !(innen.gekauft ?? []).includes(row.art);
         g.money -= m.preis;
+        for (const [id, n] of Object.entries(m.kosten ?? {})) g.items[id] -= n;
         insLager(innen, row.art);
         if (neu) { (innen.gekauft ??= []).push(row.art); this.s.dorf.ruhm = (this.s.dorf.ruhm ?? 0) + NEUE_ART_ANSEHEN; }
         g.ton?.('fund');

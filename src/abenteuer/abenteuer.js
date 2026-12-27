@@ -17,6 +17,9 @@ import { TILE_INFO } from '../../data/maps/tiles.js';
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
 import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
 import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
+import { EDELSTEINE } from '../../data/dorf/schaetze.js';
+import { SICHERE_ORTE } from '../../data/spielmodus.js';
+import { edelsteinWurf } from '../dorf/schaetze.js';
 
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
 export const SCHWERT_DAUER = 0.24;      // Sekunden pro Schlag
@@ -102,6 +105,7 @@ export class Abenteuer {
       }
       return;
     }
+    if (SICHERE_ORTE.has(m.id)) return;                                 // sicherer Ort (Aufwachort): keine Gegner
     const felder = [];
     for (let y = 0; y < world.h; y++) {
       for (let x = 0; x < world.w; x++) {
@@ -211,11 +215,12 @@ export class Abenteuer {
     // --- Funde einsammeln ---
     for (const f of this.funde) f.t += dt;
     this.funde = this.funde.filter((f) => {
-      if (f.t >= FUND_DAUER && f.art !== 'container' && f.art !== 'herzteil') return false;   // Herzcontainer und Herzteile bleiben liegen
+      if (f.t >= (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) && f.art !== 'container' && f.art !== 'herzteil') return false;   // Herzcontainer und Herzteile bleiben liegen, Edelsteine länger
       if (Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.62) {
         if (f.art === 'herz') this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);
         else if (f.art === 'container') { this.herzen.max += 2; this.herzen.hp = this.herzen.max; this.onContainer?.(); }
         else if (f.art === 'herzteil') this._herzteil(f.id);
+        else if (f.art === 'edelstein') this.onEdelstein?.(f.id);   // fürs Heimatdorf (game.js)
         else this.onGeld(f.wert);
         this.ton('fund');
         return false;
@@ -384,6 +389,7 @@ export class Abenteuer {
         world.geschnitten.set(`${x},${y}`, SCHNEIDBAR[c]);
         this._wolke(x, y, c === 'u' ? '#3f8a3a' : '#5cb848', 7, 0.6);
         this._fallenLassen(x, y, 0.08, 0.12);
+        this._edelstein(x, y, 'gras');
         this.ton('gras');
       }
     }
@@ -413,12 +419,13 @@ export class Abenteuer {
       this.wackeln = 0.5;
       this.stopp = 0.25;
       this.ton('boss');
-      this.onBoss?.();
+      this.onBoss?.(Math.round(g.fx), Math.round(g.fy));
     } else {
       const [f1, f2] = ZERFALL[g.art] ?? ['#5a4a7a', '#5a4a7a'];       // Skelett zerfällt in Knochen, Magier in Funken
       this._wolke(g.fx, g.fy, f1, 7);
       this._wolke(g.fx, g.fy, f2, 5);
       this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, 0.45);
+      this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art);
       this.ton('weg');
     }
   }
@@ -437,6 +444,17 @@ export class Abenteuer {
       this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);   // jedes Herzteil füllt auch ein ganzes Herz auf (höchstens bis voll)
     }
     this.onHerzteil?.(ganz, this.flags.herzteile);
+  }
+
+  /** Mit Glück liegt ein Edelstein da (fürs Heimatdorf, data/dorf/schaetze.js). Er rollt ein Stück neben die anderen Funde. */
+  _edelstein(x, y, art) {
+    const id = edelsteinWurf(art, this.zufall);
+    if (id) this.edelsteinAblegen(x + (this.funde.some((f) => f.x === x && f.y === y) ? 1 : 0), y, id);
+  }
+
+  /** Einen Edelstein auf den Boden legen (auch für die Beute des Bosses). */
+  edelsteinAblegen(x, y, id) {
+    this.funde.push({ x, y, art: 'edelstein', id, t: 0 });
   }
 
   /** Mit etwas Glück liegt danach ein Herz oder Münzen da. */
@@ -601,6 +619,16 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
     ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 7 * u + hop, 7 * u, 0, Math.PI * 2); ctx.fill();
     zeichneHerz(ctx, Math.round(ox + 8 * u - 4.5 * s), Math.round(oy + 3 * u + hop), s, 0, 1);
     if (Math.floor(time * 3 + f.x) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ox + 12 * u), Math.round(oy + 2 * u + hop), Math.max(1, Math.round(u)), Math.max(1, Math.round(u))); }
+  } else if (f.art === 'edelstein') {                                 // Edelstein: geschliffene Raute mit Glanz
+    const e = EDELSTEINE[f.id] ?? EDELSTEINE.edel_topas;
+    const cx = ox + 8 * u, cy = oy + 7 * u + hop;
+    const p = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(cx + x * u), Math.round(cy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+    ctx.fillStyle = `rgba(255,255,255,${0.12 + 0.1 * Math.sin(time * 5 + f.x)})`;
+    ctx.beginPath(); ctx.arc(cx, cy, 6 * u, 0, Math.PI * 2); ctx.fill();
+    p(-1, -5, 2, 1, '#1d1a2e'); p(-3, -4, 6, 1, '#1d1a2e'); p(-4, -3, 8, 3, '#1d1a2e'); p(-3, 0, 6, 2, '#1d1a2e'); p(-2, 2, 4, 1, '#1d1a2e'); p(-1, 3, 2, 1, '#1d1a2e');
+    p(-2, -4, 4, 1, e.hell); p(-3, -3, 6, 2, e.farbe); p(-2, -1, 4, 2, e.farbe); p(-1, 1, 2, 2, e.farbe);
+    p(-2, -3, 2, 1, e.hell); p(1, -1, 1, 2, 'rgba(0,0,0,0.18)');
+    if (Math.floor(time * 3 + f.x) % 4 === 0) { p(3, -6, 1, 3, '#ffffff'); p(2, -5, 3, 1, '#ffffff'); }
   } else if (f.art === 'herz') zeichneHerz(ctx, Math.round(ox + 4 * u), Math.round(oy + 3 * u + hop), Math.max(1, Math.round(u * 0.9)), 1);
   else {
     const cx = ox + 8 * u, cy = oy + 7 * u + hop;

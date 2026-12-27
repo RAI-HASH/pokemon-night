@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world/world.js';
 import { Abenteuer, START_HERZEN, SCHWERT_DAUER, WIRBEL_LADEN, WIRBEL_DAUER, UNVERWUNDBAR, GEGNER_ARTEN, ZAUBER_DAUER } from '../src/abenteuer/abenteuer.js';
 import { LAUF, blockiert } from '../src/abenteuer/lauf.js';
+import { SICHERE_ORTE } from '../data/spielmodus.js';
+import { MAPS } from '../data/maps/index.js';
 
 /** Eingabe zum Testen: Richtung als Vektor, A frisch gedrückt / gehalten, B gehalten. */
 function eingabe({ x = 0, y = 0, a = false, halten = false, b = false } = {}) {
@@ -160,6 +162,20 @@ test('Gegner wohnen im hohen Gras, nicht direkt am Ankunftsfeld; verschiedene Ar
   const leer = aufbau(['.....', '.....']);
   leer.a.neueKarte(leer.w);
   assert.equal(leer.a.gegner.length, 0, 'ohne hohes Gras keine Gegner (Städte, Häuser)');
+});
+
+test('Sicherer Ort: Im Startdorf (dort wacht man auf) gibt es keine Gegner, auch nicht im hohen Gras', () => {
+  const rows = ['..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG'];
+  const { w, a } = aufbau(rows, Math.random);
+  w.map.id = 'startdorf';
+  a.neueKarte(w);
+  assert.equal(a.gegner.length, 0);
+  assert.ok(SICHERE_ORTE.has('startdorf'));
+  const echt = new World(MAPS.startdorf, { ...MAPS.startdorf.spawn });
+  const b = new Abenteuer({ flags: {}, onGeld() {}, onTod() {}, zufall: Math.random });
+  echt.abenteuer = b;
+  b.neueKarte(echt);
+  assert.equal(b.gegner.length, 0, 'echtes Startdorf ohne Gegner');
 });
 
 test('A spricht das Nachbarfeld an, auch wenn man nicht genau auf der Feldmitte steht', () => {

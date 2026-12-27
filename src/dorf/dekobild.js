@@ -11,6 +11,7 @@ export const DEKO_BILDER = new Set([
   'muehleBau', 'glashausBau', 'auftragstafel', 'landSchild', 'holzstamm', 'baumstumpf', 'muschel', 'muschelLeer', 'kristall', 'kristallLeer',
   'goldstatue', 'herzbrunnen', 'sternlaterne', 'regenbogen', 'kristallbaum', 'palme',
   'projektplatz', 'herzbank', 'maibaum', 'freundschaftsbaum', 'tierkorb',
+  'ritterstatue', 'edelbrunnen', 'rubinlaterne', 'zauberturm',
 ]);
 const REGENBOGEN = ['#e0394a', '#f08a30', '#f0c030', '#3fae4a', '#4a7ad8', '#a45ac8'];
 
@@ -579,6 +580,52 @@ export function zeichneDeko(name, k) {
       const fall = (time * 0.6 + tx * 0.37) % 1;
       r(3 + Math.sin(time * 2 + ty) * 2 + fall * 2, 9 + fall * 6, 2, 1, '#ff8ac0');
       if (nacht) leuchten(8, 5, 9, '255,150,200', 0.16);
+      break;
+    }
+    // ---------- Schätze aus der Abenteuer-Welt (data/dorf/schaetze.js) ----------
+    case 'ritterstatue': {                                          // Knochenritter aus Stein, Hörnerhelm und Großschwert
+      k.ground();
+      schatten(2, 14, 12);
+      r(2, 12, 12, 3, OUT); r(3, 12, 10, 2, '#9a9aa8'); r(3, 12, 10, 1, '#c4c4d0');
+      r(5, 5, 6, 7, OUT); r(6, 6, 4, 5, '#b8b8c6'); r(6, 6, 4, 1, '#d8d8e2');
+      r(5, 1, 6, 5, OUT); r(6, 2, 4, 3, '#c4c4d0'); r(7, 3, 1, 1, OUT); r(9, 3, 1, 1, OUT);
+      r(3, 0, 2, 3, OUT); r(11, 0, 2, 3, OUT); r(4, 1, 1, 1, '#e8e4d8'); r(11, 1, 1, 1, '#e8e4d8');
+      r(12, 2, 2, 10, OUT); r(12, 3, 1, 8, '#e4e4ee'); r(11, 9, 4, 1, OUT);
+      if (nacht) { r(7, 3, 1, 1, '#ff5050'); r(9, 3, 1, 1, '#ff5050'); }
+      break;
+    }
+    case 'edelbrunnen': {                                           // Brunnen, in dem bunte Edelsteine funkeln
+      k.ground();
+      schatten(1, 14, 14);
+      r(1, 7, 14, 8, OUT); r(2, 8, 12, 6, '#a8a8b8'); r(2, 8, 12, 1, '#d0d0dc');
+      r(3, 9, 10, 3, '#3a78c8'); r(3, 9, 10, 1, '#6aa8e8');
+      for (const [x, c] of [[4, '#e0304a'], [7, '#28a858'], [10, '#9a48d0']]) { r(x, 10, 2, 1, c); if (Math.floor(time * 3 + x) % 3 === 0) r(x + 1, 9, 1, 1, '#ffffff'); }
+      r(7, 2, 2, 6, OUT); r(7, 3, 1, 5, '#c4c4d0');
+      r(5, 1, 6, 2, OUT); r(6, 1, 4, 1, '#f0b020');
+      const t = Math.floor(time * 6) % 3;
+      r(6 - t, 3 + t, 1, 1, '#a8d8ff'); r(9 + t, 3 + t, 1, 1, '#a8d8ff');
+      if (nacht) leuchten(8, 10, 8, '160,200,255', 0.16);
+      break;
+    }
+    case 'rubinlaterne': {                                          // Eisenlaterne mit Rubin, leuchtet rot
+      k.ground();
+      schatten(5, 14, 6);
+      r(7, 6, 2, 9, OUT); r(7, 6, 1, 8, '#5a5a68'); r(5, 14, 6, 1, OUT);
+      r(4, 1, 8, 6, OUT); r(5, 2, 6, 4, nacht ? '#ff6070' : '#c83040'); r(6, 3, 2, 2, nacht ? '#ffc0c8' : '#ff8090');
+      r(4, 0, 8, 1, OUT); r(7, 0, 2, 1, '#5a5a68');
+      if (nacht) leuchten(8, 4, 10, '255,90,110', 0.24 + 0.04 * Math.sin(time * 4));
+      break;
+    }
+    case 'zauberturm': {                                            // kleiner Steinturm mit schwebender Zauberkugel
+      k.ground();
+      schatten(3, 14, 10);
+      r(4, 6, 8, 9, OUT); r(5, 7, 6, 7, '#8a7aa8'); r(5, 7, 6, 1, '#a898c4');
+      r(7, 10, 2, 4, OUT); r(7, 11, 2, 3, '#3a2a4a');
+      r(3, 5, 10, 2, OUT); r(4, 5, 8, 1, '#6a5a88');
+      const hop = Math.round(Math.sin(time * 3) * 1);
+      r(6, 0 + hop, 4, 4, OUT); r(7, 1 + hop, 2, 2, '#c878ff'); r(7, 1 + hop, 1, 1, '#f0d8ff');
+      if (Math.floor(time * 4) % 4 === 0) r(11, 1, 1, 1, '#ffffff');
+      if (nacht) leuchten(8, 2, 9, '200,120,255', 0.22);
       break;
     }
     default:

@@ -43,6 +43,8 @@ import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
 import { DorfSpiel } from '../dorf/dorf-spiel.js';
 import { dorfKarte, neuesDorf, schwertBonus, truheAnzahl, DORF_TUER } from '../dorf/dorf.js';
 import { hausKarte } from '../dorf/haus.js';
+import { bossBeute, istSchatzFund, schatzFinden } from '../dorf/schaetze.js';
+import { BOSS_BEUTE } from '../../data/dorf/schaetze.js';
 import { Online } from '../online/online.js';
 import { fotoMachen } from '../ui/foto.js';
 
@@ -133,13 +135,35 @@ export class Game {
       ton: (art) => ABENTEUER_TOENE[art]?.(),
     });
     if (this.abenteuer) {
-      this.abenteuer.onBoss = () => this.dialog.open(['Der große Schatten zerfällt zu Staub!', 'Oben im Raum öffnet sich ein Ausgang.']);
+      this.abenteuer.onBoss = (x, y) => {                       // Boss besiegt: Ausgang auf, beim ersten Mal Beute fürs Heimatdorf
+        const flag = this.world.map.boss?.flag;
+        const beute = flag ? bossBeute(this.flags.dorf ??= neuesDorf(), flag) : null;
+        if (beute) {
+          let i = 0;
+          for (const [id, n] of Object.entries(beute.steine)) for (let k = 0; k < n; k++, i++) this.abenteuer.edelsteinAblegen(x + [-1, 1, -1, 1, 0, -2, 2][i % 7], y + [0, 0, 1, 1, -1, 0, 0][i % 7], id);
+        }
+        this.dialog.open(['Der große Schatten zerfällt zu Staub!', 'Oben im Raum öffnet sich ein Ausgang.', ...(beute ? ['Er hat Edelsteine verloren! Heb sie auf.', ...beute.zeilen] : [])]);
+        this.save();
+      };
+      this.abenteuer.onEdelstein = (id) => {                    // Edelstein aufgehoben: fürs Heimatdorf
+        this.items[id] = (this.items[id] ?? 0) + 1;
+        this.dorf.meldung(`+1 ${ITEMS[id]?.name ?? id}`);
+        if (!this.flags.edelsteinInfo) {
+          this.flags.edelsteinInfo = true;
+          this.dialog.open([`Ein ${ITEMS[id]?.name ?? 'Edelstein'}!`, 'Edelsteine brauchst du im Heimatdorf: für bessere Schwerter und das Herzamulett in der Schmiede, für seltene Baupläne und besondere Möbel.']);
+        }
+      };
       this.abenteuer.onHerzteil = (ganz, teile) => {
         jingle();
         this.dialog.open(ganz ? ['Ein Herzteil!', `Vier Teile ergeben ein neues Herz! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`] : `Ein Herzteil! (${teile} von 4)`);
         this.save();
       };
       this.abenteuer.staerke = () => schwertBonus(this.flags.dorf);   // besseres Schwert aus der Schmiede
+      for (const flag of Object.keys(BOSS_BEUTE)) {                // Boss schon früher besiegt: Beute nachliefern (Edelsteine gleich in den Beutel)
+        if (!this.flags.set?.[flag] || !this.flags.dorf) continue;
+        const b = bossBeute(this.flags.dorf, flag);
+        if (b) for (const [id, n] of Object.entries(b.steine)) this.items[id] = (this.items[id] ?? 0) + n;
+      }
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
     }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
@@ -499,7 +523,10 @@ export class Game {
     if (this.flags.taken[e.id]) return;
     this.flags.taken[e.id] = true;
     const lines = [];
-    if (e.item) {                                                    // Eintrag ohne item: nur eine Fähigkeit (z. B. Kletterhaken)
+    if (e.item && istSchatzFund(e.item)) {                           // Bauplan oder Möbel aus der Abenteuer-Welt: gleich ins Dorf
+      lines.push(...schatzFinden(this.flags.dorf ??= neuesDorf(), e.item));
+      this.dorf.karteNeu();
+    } else if (e.item) {                                             // Eintrag ohne item: nur eine Fähigkeit (z. B. Kletterhaken)
       this.items[e.item] = (this.items[e.item] ?? 0) + (e.n ?? 1);
       lines.push(`Du findest ${e.n ?? 1}× ${ITEMS[e.item].name}!`);
     }

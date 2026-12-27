@@ -20,7 +20,7 @@ const BILD_NAMEN = new Set(Object.values(TILE_INFO).map((t) => t.name));
 test('Jedes Möbel hat ein Bild in der Karte; neue Bilder lassen sich zeichnen', () => {
   for (const [art, m] of Object.entries(MOEBEL)) {
     assert.ok(BILD_NAMEN.has(m.bild), `${art}: Bild ${m.bild} fehlt in tiles.js`);
-    assert.ok(m.preis > 0 && m.b >= 1 && m.h >= 1, art);
+    assert.ok((m.preis > 0 || m.fund) && m.b >= 1 && m.h >= 1, art);   // Fundstücke (Abenteuer-Welt) kosten nichts
     const t = Object.values(TILE_INFO).find((i) => i.name === m.bild);
     assert.equal(!t.solid, !!m.begehbar, `${art}: begehbar passt nicht`);
   }

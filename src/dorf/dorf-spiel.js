@@ -21,6 +21,7 @@ import { formular } from '../ui/formular.js';
 import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN } from '../../data/dorf/zusammen.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
+import { HERZAMULETT } from '../../data/dorf/schaetze.js';
 
 const M = 'M';                                   // kurz für Münzen in Listen
 const name = (id) => DORF_ITEMS[id]?.name ?? id;
@@ -631,7 +632,7 @@ export class DorfSpiel {
         return {
           label: keinPlan ? `${b.name} (?)` : b.name, right: zuFrueh ? `Stufe ${b.stufe}` : b.plan ? 'Plan' : `${b.preis} ${M}`, art,
           disabled: !!fehlt || schon || zuFrueh || keinPlan,
-          grund: keinPlan ? (b.projekt ? 'Diesen Bauplan bekommt ihr für euer gemeinsames Projekt (Projektplatz oben im Dorf).' : 'Diesen Bauplan bekommst du als Belohnung an der Auftragstafel.') : zuFrueh ? `Ab Stufe ${b.stufe} (${DORFSTUFEN[b.stufe - 1].name}).` : schon ? `Du hast schon eine ${b.name}.` : `Dir fehlt: ${fehlt}`,
+          grund: keinPlan ? (b.projekt ? 'Diesen Bauplan bekommt ihr für euer gemeinsames Projekt (Projektplatz oben im Dorf).' : b.abenteuer ? 'Diesen alten Bauplan findest du nur in der Abenteuer-Welt: versteckt unterwegs oder bei einem Boss.' : 'Diesen Bauplan bekommst du als Belohnung an der Auftragstafel.') : zuFrueh ? `Ab Stufe ${b.stufe} (${DORFSTUFEN[b.stufe - 1].name}).` : schon ? `Du hast schon eine ${b.name}.` : `Dir fehlt: ${fehlt}`,
           hinweis: [b.text, b.kosten ? `Braucht auch: ${kostenText(b.kosten)}` : ''].filter(Boolean).join(' ') || undefined,
         };
       });
@@ -711,6 +712,10 @@ export class DorfSpiel {
         const fehlt = this._fehlt({ preis: s.preis, kosten: s.kosten });
         rows.push({ label: s.name, right: `${s.preis} ${M}`, schwert: s, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Braucht: ${s.preis} ${MONEY_NAME} und ${kostenText(s.kosten)}` });
       }
+      if (!this.dorf.amulett) {                                       // Herzamulett aus Edelsteinen: ein Herz mehr im Abenteuer
+        const fehlt = this._fehlt(HERZAMULETT);
+        rows.push({ label: HERZAMULETT.name, right: `${HERZAMULETT.preis} ${M}`, amulett: true, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Ein Herz mehr im Abenteuer. Braucht: ${HERZAMULETT.preis} ${MONEY_NAME} und ${kostenText(HERZAMULETT.kosten)}` });
+      }
     }
     if (o.art === 'scheune' && truheAnzahl(this.dorf)) rows.push({ label: 'Farmtruhe ausräumen', truhe: true, right: `${truheAnzahl(this.dorf)}` });
     for (const [wer, a] of Object.entries(ARBEITER)) {
@@ -731,6 +736,15 @@ export class DorfSpiel {
         this.dorf.schwert = row.schwert.stufe;
         g.jingle?.();
         g.dialog.open([`Klong! Klong! Dein ${row.schwert.name} ist fertig!`, `Ein Schlag macht jetzt ${row.schwert.schaden} Schaden statt 1.`]);
+        g.save();
+      }
+      if (row.amulett) {
+        g.money -= HERZAMULETT.preis;
+        for (const [id, n] of Object.entries(HERZAMULETT.kosten)) g.items[id] -= n;
+        this.dorf.amulett = true;
+        if (g.flags.herzen) { g.flags.herzen.max += 2; g.flags.herzen.hp = g.flags.herzen.max; }
+        g.jingle?.();
+        g.dialog.open(['Klong! Das Herzamulett ist fertig!', 'Rubin, Smaragd und Topas leuchten. Im Abenteuer hast du jetzt ein Herz mehr.']);
         g.save();
       }
       if (row.einstellen) {

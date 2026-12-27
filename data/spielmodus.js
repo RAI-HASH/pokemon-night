@@ -10,3 +10,6 @@ export const MIT_MONSTERN = false;
 export const ABENTEUER_SPERREN = {
   sichel: { mit: 'schwert', hint: ['Ein dichter Busch versperrt den Weg.', 'Schlag ihn mit dem Schwert ab (A)!'] },
 };
+
+// Abenteuer: Orte ohne Gegner. Im Startdorf wacht man nach dem Umfallen auf, dort soll man in Ruhe durchatmen können.
+export const SICHERE_ORTE = new Set(['startdorf']);

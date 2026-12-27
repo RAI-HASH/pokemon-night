@@ -17,7 +17,7 @@ export function tagVon(now = Date.now()) {
 /** Besondere Baupläne, die man noch nicht hat. */
 export function offenePlaene(dorf) {
   const schon = new Set([...(dorf.plaene ?? []), ...(dorf.auftraege?.liste ?? []).map((a) => a.plan).filter(Boolean)]);
-  return Object.keys(BAUPLAENE).filter((art) => BAUPLAENE[art].plan && !BAUPLAENE[art].projekt && !schon.has(art));
+  return Object.keys(BAUPLAENE).filter((art) => BAUPLAENE[art].plan && !BAUPLAENE[art].projekt && !BAUPLAENE[art].abenteuer && !schon.has(art));
 }
 
 /** Denkt sich einen Auftrag aus, passend zur Dorfstufe. */

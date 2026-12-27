@@ -2,10 +2,11 @@
 //
 // Möbel:   name, preis (Münzen), b/h = Größe in Feldern, bild = Name des Bildes (data/maps/tiles.js),
 //          wand = hängt an der Wand (nur in der Wandreihe), begehbar = Teppich (man läuft drüber),
-//          sitz = man kann sich draufsetzen, regal = so viele Schätze passen hinein, gruppe = Reihe im Katalog.
+//          sitz = man kann sich draufsetzen, regal = so viele Schätze passen hinein, gruppe = Reihe im Katalog,
+//          kosten = braucht auch Edelsteine, fund = gibt es nicht zu kaufen, nur unterwegs zu finden (data/dorf/schaetze.js).
 // Gekaufte Möbel kommen erst ins Lager; aufstellen, verschieben und wegräumen kostet nichts.
 
-export const MOEBEL_GRUPPEN = ['Wohnen', 'Küche', 'Deko', 'An der Wand', 'Teppiche', 'Sammeln'];
+export const MOEBEL_GRUPPEN = ['Wohnen', 'Küche', 'Deko', 'An der Wand', 'Teppiche', 'Sammeln', 'Schätze'];
 
 export const MOEBEL = {
   // ---------- Wohnen ----------
@@ -50,6 +51,16 @@ export const MOEBEL = {
   herzteppich: { name: 'Herzteppich', preis: 200, b: 2, h: 2, bild: 'herzteppich', begehbar: true, gruppe: 'Teppiche' },
   // ---------- Sammeln ----------
   sammelregal: { name: 'Sammelregal', preis: 250, b: 1, h: 1, bild: 'sammelregal', regal: 3, gruppe: 'Sammeln', text: 'Stell drei Schätze hinein: Fische, Kristalle, Trüffel ...' },
+  // ---------- Schätze (Abenteuer-Welt) ----------
+  ritterruestung: { name: 'Ritterrüstung', preis: 0, fund: true, b: 1, h: 1, bild: 'ritterruestung', gruppe: 'Schätze', text: 'Die Rüstung des Knochenritters. Beute aus dem Wurzeltempel.' },
+  knochenhelm: { name: 'Hörnerhelm', preis: 0, fund: true, b: 1, h: 1, bild: 'knochenhelm', wand: true, gruppe: 'Schätze', text: 'Der Helm des Knochenritters, als Trophäe an der Wand.' },
+  schatztruhe: { name: 'Piratentruhe', preis: 0, fund: true, b: 1, h: 1, bild: 'schatztruhe', gruppe: 'Schätze', text: 'Eine alte Truhe voller Goldmünzen. Gefunden in Salzbucht.' },
+  schatzkarte: { name: 'Alte Schatzkarte', preis: 0, fund: true, b: 1, h: 1, bild: 'schatzkarte', wand: true, gruppe: 'Schätze', text: 'Ein rotes X markiert die Stelle ...' },
+  drachenei: { name: 'Drachenei', preis: 0, fund: true, b: 1, h: 1, bild: 'drachenei', gruppe: 'Schätze', text: 'Noch warm vom Vulkan in Aschendorf.' },
+  eiskristall: { name: 'Ewiges Eis', preis: 0, fund: true, b: 1, h: 1, bild: 'eiskristall', gruppe: 'Schätze', text: 'Ein Eiskristall aus Frostzinne, der nie schmilzt.' },
+  kristallkugel: { name: 'Kristallkugel', preis: 200, kosten: { edel_amethyst: 2 }, b: 1, h: 1, bild: 'kristallkugel', gruppe: 'Schätze', text: 'Darin wirbeln violette Nebel.' },
+  edellampe: { name: 'Edelsteinlampe', preis: 150, kosten: { edel_rubin: 1, edel_saphir: 1 }, b: 1, h: 1, bild: 'edellampe', gruppe: 'Schätze', text: 'Leuchtet abends in Rot und Blau.' },
+  sternenkrone: { name: 'Sternenkrone', preis: 500, kosten: { edel_sternsplitter: 1, edel_topas: 2 }, b: 1, h: 1, bild: 'sternenkrone', gruppe: 'Schätze', text: 'Eine Krone auf einem Samtkissen.' },
   vitrine: { name: 'Glasvitrine', preis: 400, b: 1, h: 1, bild: 'vitrine', regal: 1, gruppe: 'Sammeln', text: 'Für deinen schönsten Schatz. Er funkelt.' },
 };
 

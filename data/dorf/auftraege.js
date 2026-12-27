@@ -20,7 +20,8 @@ export const WUENSCHE = {
   kuchen: 2, eisen: 2, mehl: 2, honig: 2, holz: 2, pfannkuchen: 2, wolle: 2, fisch_karpfen: 2, fisch_barsch: 2,
   flachs: 3, leinen: 3, muschel: 3, honigkuchen: 3, trueffel: 3, pullover: 3, fisch_hering: 3,
   trueffelbrot: 4,
-  kristall: 4,
+  kristall: 4, edel_saphir: 4,
+  edel_topas: 3,
 };
 
 /** So viele Aufträge hängen gleichzeitig an der Tafel (je Dorfstufe 1..5). */
