@@ -467,7 +467,7 @@ export function baueWildnisse(liste, maps, findeAnschluss) {
     const { route, hoehle1, hoehle2, ausgang, ankunft } = baueWildnis(spec, ein);
     const rows = eltern.rows.slice();
     for (const [gx, gy] of [[ex, ey], ...(stelle[5] ?? [])]) rows[gy] = rows[gy].slice(0, gx) + ',' + rows[gy].slice(gx + 1);
-    maps[spec.eltern] = { ...eltern, rows, warps: { ...(eltern.warps ?? {}), [`${ex},${ey}`]: { map: spec.id, x: ankunft[0], y: ankunft[1], dir: ankunft[2] } } };
+    maps[spec.eltern] = { ...eltern, rows, warps: { ...(eltern.warps ?? {}), [`${ex},${ey}`]: { map: spec.id, x: ankunft[0], y: ankunft[1], dir: ankunft[2], ...(spec.sperre ?? {}) } } };   // sperre: { requires, lockedText }
     const rRows = route.rows.slice();
     const weg = WILD_GELAENDE[spec.thema].weg;
     rRows[ausgang[1]] = rRows[ausgang[1]].slice(0, ausgang[0]) + weg + rRows[ausgang[1]].slice(ausgang[0] + 1);

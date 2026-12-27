@@ -135,9 +135,11 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const n = nb(dx, dy);
       if (!n || isTreeN(n)) continue;
-      const g = GROUND_OF[n] ?? (['grass', 'tallgrass', 'flower', 'path', 'sign', 'itemBall', 'berrybush', 'ledge', 'fence', 'bush'].includes(n) ? 'grass' : null);
+      const echt = ['grass', 'tallgrass', 'flower'].includes(n);
+      const g = GROUND_OF[n] ?? (echt || ['path', 'sign', 'itemBall', 'berrybush', 'ledge', 'fence', 'bush'].includes(n) ? 'grass' : null);
       if (!g) continue;                                             // Fels, Wasser, Wände zählen nicht als Boden
-      count[g] = (count[g] ?? 0) + (dx && dy ? 1 : 2);
+      const zaehlt = GROUND_OF[n] || echt ? 1 : 0.25;               // Weg, Schild, Zaun ... sagen kaum etwas über den Boden (sonst grünes Quadrat im Schnee neben dem Weg)
+      count[g] = (count[g] ?? 0) + (dx && dy ? 1 : 2) * zaehlt;
     }
     let best = 'grass', bestN = 0;
     for (const [g, c] of Object.entries(count)) if (c > bestN) { best = g; bestN = c; }
@@ -263,7 +265,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
 
     case 'flower':
-      grass();
+      ground();                                                      // Blumen auf dem Boden der Umgebung (im Sand kein grünes Quadrat)
       for (const [fx2, fy2, c] of [[3, 4, '#f0587a'], [10, 8, '#ffe14a'], [5, 11, '#ffffff'], [12, 3, '#ffe14a']]) {
         r(fx2, fy2, 2, 2, c);
         r(fx2, fy2 + 2, 1, 2, '#3f8a30');
@@ -747,8 +749,23 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     case 'berrybush': {                                              // Beerenbusch: mit Beeren (bereit) oder nur Laub
       ground();
-      r(2, 5, 12, 10, OUT); r(3, 4, 10, 10, '#2f8a3a'); r(4, 3, 8, 3, '#3fa84a'); r(3, 11, 10, 3, '#1f6a2c');
-      r(5, 6, 2, 1, '#6bd070'); r(9, 8, 2, 1, '#6bd070');
+      r(3, 14, 10, 2, 'rgba(10,30,15,0.25)');                       // Schatten am Boden
+      const BUSCH = [                                               // runder Busch statt Block (O Rand, h hell, m mittel, d dunkel)
+        '......OOOO......',
+        '....OOhhmmOO....',
+        '...OhhhmmmmdO...',
+        '..OhhmmmmmmmdO..',
+        '..OhmmmmhmmmdO..',
+        '.OhmmmmmmmmmddO.',
+        '.OmmmmmmmmmmddO.',
+        '.OmmmmmmmmmdddO.',
+        '..OdmmmmmmdddO..',
+        '..OddmmmmdddDO..',
+        '...OOdddddDOO...',
+        '.....OOOOOO.....',
+      ];
+      const BC = { O: OUT, h: '#6bd070', m: '#3fa84a', d: '#2f8a3a', D: '#1f6a2c' };
+      BUSCH.forEach((row, y) => { for (let x = 0; x < 16; x++) if (row[x] !== '.') r(x, y + 3, 1, 1, BC[row[x]]); });
       if (fx.berryReady?.(tx, ty)) {
         const col = ['#e0394a', '#4a6ae8', '#f0a030'][(tx * 3 + ty) % 3];
         for (const [bx, by] of [[5, 7], [9, 6], [7, 10], [11, 10], [4, 11]]) { r(bx, by, 2, 2, '#1d2033'); r(bx, by, 1.5, 1.5, col); r(bx, by, 1, 1, '#ffffff'); }

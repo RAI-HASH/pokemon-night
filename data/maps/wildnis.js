@@ -144,6 +144,7 @@ export const WILDNISSE = [
     ],
     stein: 'mondstein',
     schild: ['Sternenpfad', 'Zur Uralten Tiefe. Wer hinabsteigt, kommt verändert zurück.'],
+    sperre: { requires: { defeated: 'aeon' }, lockedText: ['Ein Sternentor versperrt den Weg.', 'Nur wer den Champion besiegt hat, darf zur Uralten Tiefe.'] },   // Nachspiel
     hoehle: {
       id: 'uralte_tiefe', name: 'Uralte Tiefe',
       arten: [['granitkoloss', 0, 12], ['schemenfuerst', 0, 10], ['nebelgeist', 0, 10], ['sternenwisch', 0, 10]],

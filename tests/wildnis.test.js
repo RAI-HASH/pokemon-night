@@ -132,3 +132,17 @@ test('Gleiche Beschreibung = gleiche Karte (deterministisch), in allen vier Lage
     }
   }
 });
+
+test('Sternenpfad ist Nachspiel: der Eingang in Schneeglanz öffnet erst nach dem Sieg über Champion Aeon', async () => {
+  const { meets } = await import('../src/world/gates.js');
+  assert.ok(TRAINERS.aeon, 'Champion Aeon gibt es');
+  const tuer = Object.values(MAPS.schneeglanz.warps).find((w) => w.map === 'sternenpfad');
+  assert.ok(tuer, 'Schneeglanz hat einen Eingang zum Sternenpfad');
+  assert.deepEqual(tuer.requires, { defeated: 'aeon' });
+  assert.ok(tuer.lockedText?.length, 'verschlossener Eingang sagt, warum');
+  assert.equal(meets({ defeated: {} }, tuer.requires), false, 'vor dem Champion zu');
+  assert.equal(meets({ defeated: { aeon: true } }, tuer.requires), true, 'nach dem Champion offen');
+  const andere = WILDNISSE.filter((w) => w.id !== 'sternenpfad')
+    .map((w) => Object.values(MAPS[w.eltern].warps).find((x) => x.map === w.id));
+  assert.ok(andere.every((x) => x && !x.requires), 'die anderen Wildnis-Eingänge bleiben frei');
+});
