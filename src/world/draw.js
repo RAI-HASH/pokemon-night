@@ -14,6 +14,11 @@ const ROOFS = {
   Purple: ['#c4a4f8', '#7a52c8', '#4e2f94', '#2e1a5e'],
 };
 
+/** So viele Kunstpixel ragt eine Baumkrone über ihr Feld nach oben (nur wenn die Welt die Kronen extra malt). */
+export const KRONE_UEBERHANG = 5;
+/** Felder mit Krone, die die Welt zwischen die Figuren sortiert. */
+export const MIT_KRONE = new Set(['tree', 'pine']);
+
 export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
   const u = T / 16;
   const r = (x, y, w, h, color) => {
@@ -25,8 +30,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
   // ---------- Bausteine ----------
   const grass = () => {
-    r(0, 0, 16, 16, '#6cc04a');
-    if ((tx + ty) % 2 === 0) r(0, 0, 16, 16, 'rgba(255,255,255,0.04)');
+    r(0, 0, 16, 16, '#6cc04a');                                     // eine Farbe über alle Felder: kein Schachbrett, keine Vierecke
+    r(pick(14, 17), pick(14, 21), 1, 1, '#5fb042');                 // feine Sprenkel (je Feld anders)
+    r(pick(14, 25), pick(14, 1), 1, 1, '#79cc56');
+    r(pick(14, 4), pick(14, 28), 1, 1, '#5fb042');
     r(2 + pick(4, 2), 3 + pick(3, 5), 2, 1, '#4f9f38');            // dunkle Büschel
     r(9 + pick(4, 7), 10 + pick(4, 9), 2, 1, '#4f9f38');
     r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#8bdc66');           // helle Halme
@@ -189,6 +196,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const treeTile = (pine) => {
     const C = TREE_COL[pine ? 'pine' : 'leaf'];
     const g = groundName();
+    const dy = fx.nurKrone ? -KRONE_UEBERHANG : 0;                  // Krone ragt nach oben ins Feld dahinter (wie bei den DS-Spielen)
+    if (!fx.nurKrone) {
     drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);              // Boden darunter (Gras, Schnee, Sand, Waldboden ...)
     const up = isTreeN(nb(0, -1)), dn = isTreeN(nb(0, 1)), lf = isTreeN(nb(-1, 0)), rt = isTreeN(nb(1, 0));
     // Blätterdach zwischen den Kronen: Seiten zu Nachbarbäumen, Ecken nur, wenn alle drei Nachbarn Bäume sind
@@ -206,6 +215,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(7, 12, 2, 3, pine ? '#6a4424' : '#7a5028');
       r(7, 12, 1, 3, pine ? '#8a5c34' : '#9a6a3a');
     }
+    }
+    if (fx.kronenSpaeter && !fx.nurKrone) return;                   // die Welt malt die Krone später, zwischen die Figuren sortiert
     const mask = pine ? PINE : LEAF;
     const flip = pick(2, 6) === 1 && !pine;                          // gespiegelte Kronen: weniger Gleichförmigkeit
     for (let y = 0; y < mask.length; y++) {
@@ -213,13 +224,13 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       for (let x = 0; x < 16; x++) {
         const c = row[flip ? 15 - x : x];
         if (c === '.') continue;
-        r(x, y, 1, 1, C[c]);
+        r(x, y + dy, 1, 1, C[c]);
       }
     }
     if (fx.snowy || g === 'snow') {                                  // Schneehäubchen
-      r(pine ? 6 : 5, pine ? 1 : 1, pine ? 3 : 6, 1, '#f4f8ff');
-      r(pine ? 5 : 3, pine ? 5 : 2, pine ? 5 : 4, 1, '#e4ecfa');
-      if (pine) r(4, 9, 7, 1, '#e4ecfa');
+      r(pine ? 6 : 5, (pine ? 1 : 1) + dy, pine ? 3 : 6, 1, '#f4f8ff');
+      r(pine ? 5 : 3, (pine ? 5 : 2) + dy, pine ? 5 : 4, 1, '#e4ecfa');
+      if (pine) r(4, 9 + dy, 7, 1, '#e4ecfa');
     }
   };
 
@@ -619,7 +630,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     // ---------- Wald und Höhle ----------
     case 'forestFloor':
       r(0, 0, 16, 16, '#3f8a3a');
-      r(0, 0, 16, 16, (tx + ty) % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.03)');
+      r(pick(14, 17), pick(14, 21), 1, 1, '#367c32');                // feine Sprenkel statt Schachbrett
       r(1 + pick(10, 3), 2 + pick(10, 6), 2, 1, '#b8742c');         // Laub
       r(6 + pick(8, 9), 9 + pick(5, 12), 2, 1, '#d89040');
       r(2 + pick(6, 14), 12, 3, 1, '#2f6e2c');                      // Moos
@@ -662,7 +673,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     case 'caveFloor':
       r(0, 0, 16, 16, '#4c4660');
-      r(0, 0, 16, 16, (tx + ty) % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)');
+      r(pick(14, 17), pick(14, 21), 1, 1, '#443e58');                // feine Sprenkel statt Schachbrett
       r(2 + pick(8, 3), 3 + pick(8, 6), 3, 2, '#5e5878');
       r(9 + pick(4, 9), 10 + pick(4, 12), 2, 1, '#3a3450');
       if (h % 4 === 0) r(6, 7, 1, 1, '#7a7498');

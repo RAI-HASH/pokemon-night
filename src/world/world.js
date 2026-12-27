@@ -4,7 +4,7 @@
 // weich von einem Feld zum nächsten ("progress" geht von 0 bis 1).
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
-import { drawTile, drawPlayer, drawPerson, drawPlate } from './draw.js';
+import { drawTile, drawPlayer, drawPerson, drawPlate, MIT_KRONE } from './draw.js';
 import { jetActive, forcedDir } from './movement.js';
 import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
@@ -49,6 +49,25 @@ export class World {
   }
 
   /** Das Zeichen eines Feldes; aufgehobene Fundstücke sind weg (an ihrer Stelle steht "leave" oder Gras). */
+  /** Feld auch außerhalb der Karte: Ausgänge (begehbare Randfelder) laufen geradeaus weiter, sonst wächst der Randbewuchs weiter. */
+  zeichenAussen(x, y) {
+    if (x >= 0 && y >= 0 && x < this.w && y < this.h) return this.charAt(x, y);
+    const cx = Math.min(Math.max(x, 0), this.w - 1);
+    const cy = Math.min(Math.max(y, 0), this.h - 1);
+    const rand = this.charAt(cx, cy);
+    const info = TILE_INFO[rand];
+    if (info && !info.solid && !info.requires && (x === cx || y === cy)) return rand;   // Weg aus der Karte hinaus
+    if (this._randFuer !== this.map) {                               // häufigstes festes Randfeld der Karte (Wald, Fels ...)
+      const zahl = {};
+      for (let i = 0; i < this.w; i++) for (const j of [0, this.h - 1]) zahl[this.rows[j]?.[i]] = (zahl[this.rows[j]?.[i]] ?? 0) + 1;
+      for (let j = 0; j < this.h; j++) for (const i of [0, this.w - 1]) zahl[this.rows[j]?.[i]] = (zahl[this.rows[j]?.[i]] ?? 0) + 1;
+      const fest = Object.entries(zahl).filter(([c]) => TILE_INFO[c]?.solid).sort((a, b) => b[1] - a[1]);
+      this._randZeichen = fest[0]?.[0] ?? rand;
+      this._randFuer = this.map;
+    }
+    return this._randZeichen;
+  }
+
   charAt(x, y) {
     const c = this.rows[y]?.[x];
     const gate = this.map.gates?.[`${x},${y}`];                       // veränderbares Feld: sobald die Bedingung gilt, steht dort "open"
@@ -288,15 +307,20 @@ export class World {
     ctx.fillStyle = '#0b0b14';
     ctx.fillRect(0, 0, W, H);
 
-    const x0 = Math.max(0, Math.floor(camX / T));
-    const x1 = Math.min(this.w - 1, Math.floor((camX + W) / T));
-    const y0 = Math.max(0, Math.floor(camY / T));
-    const y1 = Math.min(this.h - 1, Math.floor((camY + H) / T));
+    // Draußen geht die Landschaft über den Kartenrand weiter (kein schwarzer Rand bei kleinen Karten)
+    const weiter = isOutdoor(this.map) && !this.map.cave;
+    const zeichen = weiter ? (x, y) => this.zeichenAussen(x, y) : (x, y) => this.charAt(x, y);
+    const x0 = weiter ? Math.floor(camX / T) : Math.max(0, Math.floor(camX / T));
+    const x1 = weiter ? Math.floor((camX + W) / T) : Math.min(this.w - 1, Math.floor((camX + W) / T));
+    const y0 = weiter ? Math.floor(camY / T) : Math.max(0, Math.floor(camY / T));
+    const y1 = weiter ? Math.floor((camY + H) / T) : Math.min(this.h - 1, Math.floor((camY + H) / T));
+    const fxFeld = { ...this.fx, kronenSpaeter: true };
+    const fxKrone = { ...this.fx, nurKrone: true };
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        const info = TILE_INFO[this.charAt(tx, ty)];
-        const nb = (dx, dy) => TILE_INFO[this.charAt(tx + dx, ty + dy)]?.name ?? null;   // Nachbarfeld (für Kanten)
-        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, this.fx, nb);
+        const info = TILE_INFO[zeichen(tx, ty)];
+        const nb = (dx, dy) => TILE_INFO[zeichen(tx + dx, ty + dy)]?.name ?? null;   // Nachbarfeld (für Kanten)
+        drawTile(ctx, info?.name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, fxFeld, nb);
       }
     }
 
@@ -328,6 +352,14 @@ export class World {
     });
     const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung
     if (hop) { ctx.fillStyle = 'rgba(10,20,10,0.3)'; ctx.fillRect(Math.round(rx * T - camX + T * 0.2), Math.round(ry * T - camY + T * 0.78), Math.round(T * 0.6), Math.round(T * 0.18)); }
+    for (let ty = y0; ty <= (weiter ? y1 + 1 : Math.min(this.h - 1, y1 + 1)); ty++) {   // Baumkronen: ragen nach oben, verdecken Figuren dahinter
+      for (let tx = x0; tx <= x1; tx++) {
+        const name = TILE_INFO[zeichen(tx, ty)]?.name;
+        if (!MIT_KRONE.has(name)) continue;
+        const nb = (dx, dy) => TILE_INFO[zeichen(tx + dx, ty + dy)]?.name ?? null;
+        people.push({ y: ty, draw: () => drawTile(ctx, name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, fxKrone, nb) });
+      }
+    }
     people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 

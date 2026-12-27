@@ -86,3 +86,33 @@ Meteorfälle (Bilder aus dem Bulbagarden-Archiv, nur angeschaut, nichts kopiert 
 Alle Karten entstehen aus Daten (`data/maps/wildnis.js`) und sind immer gleich (kein Zufall beim Spielen).
 Nach jedem Bauschritt wird geprüft, dass jedes begehbare Feld erreichbar bleibt.
 
+
+## Welt-Umbau: Smaragd-Aufbau, Platin-Optik (Runde 8)
+
+Entscheidung: **Aufbau und Inhalt** der Welt nach Smaragd, **Grafik** in der feinen 2D-Pixeloptik der Platin-Edition
+(nicht die 3D-Neuauflage). Angeschaut (nur studiert, nichts kopiert oder gespeichert): Lilycove, Fortree, Mossdeep, Sootopolis,
+Canalave, Snowpoint, Celestic, Route 216, Sky Pillar, Sealed Chamber, Snowpoint Temple, Solaceon Ruins.
+
+**Was die Städte so voll macht**
+- 6 bis 10 Gebäude pro Stadt, und fast jedes hat eine Rolle: Kaufhaus mit mehreren Stockwerken, Museum mit Sammel-Auftrag,
+  Gasthof/Motel, Hafen, Fanclub, Attacken-Lehrer und -Vergesser, Tauschpartner, „Hinterhaus“ (Haus mit zweitem Ausgang),
+  Bibliothek mit Büchern über die Mythen der Region.
+- Kleine Orte erzählen Geschichte: Schrein im Ortskern, Ruinen am Rand, Familie einer wichtigen Figur.
+
+**Legenden-Orte**
+- Tempel unter der Stadt mit mehreren Stockwerken und Eis-Rutsch-Rätseln, erst im Nachspiel offen.
+- Versiegelte Kammer mit Inschrift in alter Schrift: Man muss die Schrift lesen und tun, was dort steht, dann öffnen sich
+  andere Höhlen. Ruinen mit Schriftzeichen, deren Inschrift den Weg durch die Räume verrät.
+- Ein Turm/Gipfel, auf dem das Legenden-Monster erscheint, wenn die Story so weit ist.
+
+**Optik (Platin, Route 216 und Snowpoint)**
+- Kleinere Felder: man sieht viel mehr Welt (DS: 16 x 12 Felder). Bei uns jetzt etwa 15 Felder im Hochformat.
+- Bäume sind größer als ein Feld, die Krone ragt nach oben, Reihen überlappen sich: Wald wirkt wie ein Teppich, nicht wie Kacheln.
+- Hänge als viele schmale Stufen mit dunkler Kante, dazwischen Holztreppen.
+- Rasthaus mit Schneedach am Routenrand, daneben ein Grasfeld.
+- Tiefschnee als heller Pfad, auf dem man langsamer geht.
+- Weiche Farben, Schatten unter allem, keine harten Muster (kein Schachbrett im Boden).
+- Am Kartenrand geht die Landschaft weiter, es gibt keinen schwarzen Rand.
+
+**Was wir NICHT übernehmen:** Kacheln, Stadtpläne, Gebäude-Grafiken, Namen und die Legenden-Geschichte. Alles wird selbst gezeichnet
+und neu angeordnet. Die Monster (auch den Monstergott) entwirfst du selbst.

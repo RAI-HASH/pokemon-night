@@ -42,8 +42,11 @@ const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilg
 const HEAL_BEEPS = [1.3, 1.9, 2.5]; // Piep, Piep, Piep
 const HEAL_SECONDS = 3.0;           // nach so vielen Sekunden sind alle Monster fit
 const AUTOSAVE_SECONDS = 5;
-const TILES_ACROSS_PORTRAIT = 11;   // so viele Felder sieht man im Hochformat nebeneinander
-const TILES_HIGH_LANDSCAPE = 9;     // und so viele übereinander im Querformat
+const TILES_ACROSS_PORTRAIT = 11;   // Maßstab für Menüs, Kampf und Texte: so viele Felder breit im Hochformat
+const TILES_HIGH_LANDSCAPE = 9;     // und so viele hoch im Querformat
+const WELT_FELDER_HOCH = 15;        // Welt in feinerer Pixeloptik: so viele Felder sieht man im Hochformat nebeneinander
+const WELT_FELDER_QUER = 12;        // und so viele übereinander im Querformat
+const KUNSTPIXEL = 16;              // ein Feld ist 16 Kunstpixel breit
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
 const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
@@ -57,7 +60,8 @@ export class Game {
     this.input = input;
     this.playtime = 0;
     this.sinceSave = 0;
-    this.T = 32;            // Feldgröße in Bildschirm-Pixeln
+    this.T = 32;            // Maßstab für Menüs, Kampf und Texte (Bildschirm-Pixel)
+    this.weltT = 32;        // Feldgröße der Welt (kleiner und schärfer als T)
     this.lastFrame = 0;
     this.battle = null;
     this.safeSteps = 0;
@@ -723,6 +727,8 @@ export class Game {
     const portrait = cssH >= cssW;
     const cssTile = portrait ? cssW / TILES_ACROSS_PORTRAIT : cssH / TILES_HIGH_LANDSCAPE;
     this.T = Math.max(16, Math.round(cssTile * dpr));
+    const weltTile = (portrait ? cssW / WELT_FELDER_HOCH : cssH / WELT_FELDER_QUER) * dpr;
+    this.weltT = Math.max(KUNSTPIXEL, Math.round(weltTile / KUNSTPIXEL) * KUNSTPIXEL);   // ganze Bildschirmpixel je Kunstpixel: gestochen scharf
   }
 
   _frame(now) {
@@ -781,7 +787,7 @@ export class Game {
       this.battle.render(ctx, canvas.width, canvas.height, T);
       return;
     }
-    this.world.render(ctx, canvas.width, canvas.height, T);
+    this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
       ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
