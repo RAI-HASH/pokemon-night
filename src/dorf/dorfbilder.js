@@ -209,7 +209,7 @@ export function zeichneKorb(ctx, ox, oy, T, dir, farben) {
 }
 
 /** Farbe einer Ware für den Korb. */
-export const WARENFARBE = { weizen: '#f6d870', karotte: '#f08a30', erdbeere: '#e0394a', kuerbis: '#e8862a', flachs: '#6a8ae8' };
+export const WARENFARBE = { weizen: '#f6d870', karotte: '#f08a30', erdbeere: '#e0394a', kuerbis: '#e8862a', flachs: '#6a8ae8', radieschen: '#e0394a', tomate: '#e8402a', mais: '#f0c830', kohl: '#8ac0a0' };
 
 /** Glühender Eisenbarren auf dem Amboss. */
 export function zeichneGlut(ctx, ox, oy, T, zeit) {

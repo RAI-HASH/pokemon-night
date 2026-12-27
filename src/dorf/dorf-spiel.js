@@ -13,12 +13,17 @@ import {
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
 import { projektStand, aktuellesProjekt, beitragen, projekteFreischalten, kannGiessen, giessen, hilfeGiessen, hilfeAnwenden, sitzPlatz } from './zusammen.js';
+import { saisonVon, saatJetzt, wasserOrt, fischFangen, fischGroesse, insSammelbuch, fischHinweis } from './natur.js';
+import { SAISONS, FISCHE, HAUSTIERE, FELL_NAMEN, ANGEL_WARTEN, ANGEL_BISS, ANGEL_PREIS } from '../../data/dorf/natur.js';
+import { formular } from '../ui/formular.js';
 import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN } from '../../data/dorf/zusammen.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
 
 const M = 'M';                                   // kurz für Münzen in Listen
 const name = (id) => DORF_ITEMS[id]?.name ?? id;
+/** Der Fisch beißt an: kurzer hoher Ton und ein Plätschern. */
+function beepBiss(g) { g.ton?.('bereit'); }
 const kostenText = (k = {}) => Object.entries(k).map(([id, n]) => `${n} ${name(id)}`).join(', ');
 
 export class DorfSpiel {
@@ -96,7 +101,7 @@ export class DorfSpiel {
   /** Für das Zeichnen der Äcker (draw.js): Saat und Wachstum. */
   feldAn(mapId, x, y) {
     const o = this.felder?.get(`${mapId}:${x},${y}`);
-    return o ? { saat: o.saat, stufe: stufe(o), gegossen: !!o.gegossen } : null;
+    return o ? { saat: o.saat, stufe: stufe(o), gegossen: !!o.gegossen, bild: SAATEN[o.saat]?.bild } : null;
   }
 
   meldung(text) {
@@ -108,6 +113,7 @@ export class DorfSpiel {
   update(dt) {
     this.leben.update(dt);
     this._zusammen(dt);
+    this._angelTick(dt);
     for (const m of this.meldungen) m.t += dt;
     this.meldungen = this.meldungen.filter((m) => m.t < 2.6);
     this.takt += dt;
@@ -154,6 +160,8 @@ export class DorfSpiel {
       case 'auftraege': return this._auftraege();
       case 'land': return this._land(entry.zone);
       case 'post': return this._post();
+      case 'angeln': return this._angeln(entry);
+      case 'tierkorb': return this._tierkorb();
       case 'projekt': return this._projekt();
       case 'sitz': return this._sitzen(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
@@ -208,6 +216,8 @@ export class DorfSpiel {
     const d = this.besuchDorf?.dorf;
     const wer = this.besuchDorf?.profil?.name ?? 'deinem Freund';
     if (entry.dorf === 'post') return this._post(wer);
+    if (entry.dorf === 'angeln') return this._angeln(entry);                 // angeln darf man auch beim Freund
+    if (entry.dorf === 'tierkorb') { g.dialog.open(`Der Tierkorb von ${wer}.`); return; }
     if (entry.dorf === 'projekt') return this._projekt();
     if (entry.dorf === 'sitz' && d) return this._sitzen(d.objekte.find((o) => o.id === entry.id));
     if (entry.dorf === 'feld' && d) {
@@ -235,6 +245,111 @@ export class DorfSpiel {
     }
     if (entry.dorf === 'land') { g.dialog.open(`${LAND[entry.zone].name}: Dieses Land kann ${wer} kaufen.`); return; }
     g.dialog.open(`Das gehört ${wer}.`);
+  }
+
+  // ---------------- Jahreszeiten, Angeln, Haustier ----------------
+
+  /** Jahreszeit jetzt (zum Testen: window.__game.zeit = { saison: 'herbst' }). */
+  saison() { return this.g.zeit?.saison ?? saisonVon(); }
+
+  _phase() { return this.g.zeit?.phase ?? this.g.world.env?.phase ?? 'tag'; }
+
+  /** Ans Wasser gestellt und A gedrückt: Angel auswerfen. */
+  _angeln(entry) {
+    const g = this.g;
+    if (!(g.items.angel > 0)) { g.dialog.open(['Hier könnte man angeln!', `Eine Angel gibt es in der Marktkiste vor deinem Haus (${ANGEL_PREIS} ${MONEY_NAME}).`]); return; }
+    const [lo, hi] = ANGEL_WARTEN;
+    const p = g.world.p, rows = g.world.map.rows;
+    let { x, y } = entry;                                               // Schwimmer fliegt bis zu 2 Felder weiter ins Wasser
+    const dx = Math.sign(entry.x - p.x), dy = Math.sign(entry.y - p.y);
+    for (let i = 0; i < 2 && rows[y + dy]?.[x + dx] === '~'; i++) { x += dx; y += dy; }
+    this.angel = { x, y, ort: wasserOrt(entry.x, entry.y), phase: 'warten', t: 0, biss: lo + Math.random() * (hi - lo) };
+    g.world.p.halt = { art: 'angeln' };
+    g.ton?.('gras');
+    this.meldung('Zuckt der Schwimmer: schnell A!');
+  }
+
+  _angelTick(dt) {
+    const a = this.angel;
+    if (!a) return;
+    if (!this.g.world.p.halt) { this.angel = null; return; }          // Karte gewechselt
+    a.t += dt;
+    if (a.phase === 'warten' && a.t >= a.biss) { a.phase = 'biss'; a.bissT = 0; beepBiss(this.g); }
+    if (a.phase === 'biss') {
+      a.bissT += dt;
+      if (a.bissT > ANGEL_BISS) this.angelEnde('Entwischt! Der Fisch war schneller.');
+    }
+  }
+
+  /** A beim Angeln: zu früh, oder gefangen. */
+  angelA() {
+    const g = this.g;
+    const a = this.angel;
+    if (!a) { g.world.p.halt = null; return; }
+    if (a.phase !== 'biss') { this.angelEnde(a.t < 0.6 ? 'Du holst die Angel wieder ein.' : 'Zu früh! Der Fisch ist weggeschwommen.'); return; }
+    const id = fischFangen(a.ort, this.saison(), this._phase());
+    const cm = fischGroesse(id);
+    g.items[id] = (g.items[id] ?? 0) + 1;
+    const r = insSammelbuch(this.dorf, id, cm);
+    this.angelEnde(null);
+    g.jingle?.();
+    this.leben.giessenFx?.({ x: a.x, y: a.y });
+    const f = FISCHE[id];
+    g.dialog.open([
+      f.muell ? `Oh ... ${f.name === 'Flaschenpost' ? 'eine Flaschenpost!' : `ein ${f.name}!`}` : `Gefangen: ${f.name}, ${cm} cm!`,
+      ...(r.neu ? [`Neu im Sammelbuch! (+5 Ansehen fürs Dorf)`] : r.rekord ? [`Dein größter ${f.name} bis jetzt!`] : []),
+    ]);
+    g.save();
+  }
+
+  angelEnde(text) {
+    this.angel = null;
+    this.g.world.p.halt = null;
+    if (text) this.meldung(text);
+  }
+
+  _sammelbuch() {
+    const buch = this.dorf.fische ?? {};
+    const rows = Object.entries(FISCHE).map(([id, f]) => (buch[id]
+      ? { label: f.name, right: `${buch[id].cm} cm · ×${buch[id].n}`, hinweis: `Gefunden ${fischHinweis(id)}. Wert: ${f.wert} ${MONEY_NAME}.` }
+      : { label: '???', right: '', hinweis: `Noch nicht gefangen. Tipp: ${fischHinweis(id)}.` }));
+    this._menue(`Sammelbuch: ${Object.keys(buch).length} von ${Object.keys(FISCHE).length}`, rows, () => this._sammelbuch(), `Jetzt: ${SAISONS[this.saison()].name}. Manche Fische gibt es nur zu bestimmten Zeiten.`);
+  }
+
+  /** Tierkorb angetippt: streicheln, mitnehmen oder hierlassen, Namen und Fell ändern. */
+  _tierkorb() {
+    const h = this.dorf.haustier;
+    if (!h) { this._haustierWaehlen(); return; }
+    const art = HAUSTIERE[h.art];
+    this._menue(`${h.name} (${art.name})`, [
+      { label: 'Streicheln', was: 'streicheln' },
+      { label: h.bleibt ? 'Mitkommen lassen' : 'Hier warten lassen', was: 'bleiben', hinweis: h.bleibt ? `${h.name} läuft wieder hinter dir her.` : `${h.name} bleibt im Korb.` },
+      { label: 'Neu aussuchen', was: 'neu', hinweis: 'Tier, Fell und Namen ändern.' },
+    ], (row) => {
+      if (row.was === 'streicheln') this.leben.haustierLaut();
+      if (row.was === 'bleiben') { h.bleibt = !h.bleibt; this.g.save(); this.meldung(h.bleibt ? `${h.name} wartet im Korb.` : `${h.name} kommt mit!`); }
+      if (row.was === 'neu') this._haustierWaehlen();
+    });
+  }
+
+  _haustierWaehlen() {
+    const g = this.g;
+    this._menue('Dein Haustier', Object.entries(HAUSTIERE).map(([id, a]) => ({ label: a.name, id })), (row) => {
+      const art = HAUSTIERE[row.id];
+      this._menue(`Welches Fell?`, Object.keys(art.farben).map((f) => ({ label: FELL_NAMEN[f], f })), async (fell) => {
+        const r = await formular({
+          titel: `Wie heißt dein${row.id === 'katze' ? 'e Katze' : ' Hund'}?`, text: 'Den Namen kannst du später am Tierkorb ändern.',
+          felder: [{ name: 'name', label: 'Name', max: 12 }], knoepfe: [{ text: 'Fertig', wert: 'ja', haupt: true }],
+          pruefen: async (_, w) => (w.name ? null : 'Gib einen Namen ein.'),
+        });
+        const name = r?.werte.name || (row.id === 'katze' ? 'Mieze' : 'Bello');
+        this.dorf.haustier = { art: row.id, farbe: fell.f, name, bleibt: false };
+        this.leben.haustier = null;
+        g.save();
+        this.leben.haustierLaut();
+        g.dialog.open([`Willkommen, ${name}!`, `${name} läuft jetzt hinter dir her. Tipp es an, dann freut es sich. Am Tierkorb kannst du es warten lassen.`]);
+      });
+    }, 'Hund oder Katze?');
   }
 
   // ---------------- Zusammen spielen ----------------
@@ -351,8 +466,10 @@ export class DorfSpiel {
     const g = this.g;
     this._menue('Dein Zuhause', [
       { label: 'Ausruhen', was: 'ruhe' },
+      { label: `Sammelbuch (${Object.keys(this.dorf.fische ?? {}).length}/${Object.keys(FISCHE).length})`, was: 'buch', hinweis: 'Alle Fische, die du schon geangelt hast.' },
       { label: 'Figur und Dorf ändern', was: 'profil' },
     ], (row) => {
+      if (row.was === 'buch') this._sammelbuch();
       if (row.was === 'ruhe') {
         g.abenteuer?.heilen();
         g.jingle?.();
@@ -364,10 +481,23 @@ export class DorfSpiel {
   }
 
   _markt() {
+    const g = this.g;
+    const angel = (g.items.angel ?? 0) > 0;
     this._menue('Marktkiste', [
       { label: 'Ernte verkaufen', was: 'verkaufen' },
       { label: 'Saat kaufen', was: 'kaufen' },
-    ], (row) => (row.was === 'verkaufen' ? this._verkaufen() : this._saatKaufen()), `${this.g.money} ${MONEY_NAME}`);
+      ...(angel ? [] : [{ label: 'Angel kaufen', right: `${ANGEL_PREIS} ${M}`, was: 'angel', disabled: g.money < ANGEL_PREIS, grund: 'Nicht genug Münzen.', hinweis: 'Damit angelst du am Teich, am See und am Meer.' }]),
+    ], (row) => {
+      if (row.was === 'verkaufen') this._verkaufen();
+      if (row.was === 'kaufen') this._saatKaufen();
+      if (row.was === 'angel') {
+        g.money -= ANGEL_PREIS;
+        g.items.angel = 1;
+        g.jingle?.();
+        g.dialog.open(['Du hast jetzt eine Angel!', 'Stell dich ans Wasser und drück A. Zuckt der Schwimmer, schnell nochmal A!']);
+        g.save();
+      }
+    }, `${g.money} ${MONEY_NAME}`);
   }
 
   _waren() {
@@ -394,10 +524,16 @@ export class DorfSpiel {
   _saatKaufen() {
     const g = this.g;
     const stufe = dorfStufe(this.dorf);
+    const saison = this.saison();
     const rows = Object.keys(SAATEN).map((id) => {
       const preis = DORF_ITEMS[id].price * 5;
       const zuFrueh = (SAATEN[id].stufe ?? 1) > stufe;
-      return { label: `${name(id)} ×5`, right: zuFrueh ? `Stufe ${SAATEN[id].stufe}` : `${preis} ${M}`, id, preis, disabled: g.money < preis || zuFrueh, grund: zuFrueh ? `Ab Stufe ${SAATEN[id].stufe} (${DORFSTUFEN[SAATEN[id].stufe - 1].name}).` : 'Nicht genug Münzen.', hinweis: DORF_ITEMS[id].desc };
+      const falsch = !saatJetzt(id, saison);                           // Jahreszeiten-Saat: nur in ihrer Jahreszeit
+      return {
+        label: `${name(id)} ×5`, right: falsch ? SAISONS[SAATEN[id].saison].name : zuFrueh ? `Stufe ${SAATEN[id].stufe}` : `${preis} ${M}`, id, preis,
+        disabled: g.money < preis || zuFrueh || falsch,
+        grund: falsch ? `Gibt es nur im ${SAISONS[SAATEN[id].saison].name}.` : zuFrueh ? `Ab Stufe ${SAATEN[id].stufe} (${DORFSTUFEN[SAATEN[id].stufe - 1].name}).` : 'Nicht genug Münzen.', hinweis: DORF_ITEMS[id].desc,
+      };
     });
     this._menue('Saat kaufen', rows, (row) => {
       g.money -= row.preis;
@@ -405,7 +541,7 @@ export class DorfSpiel {
       g.ton?.('fund');
       this.meldung(`+5 ${name(row.id)}`);
       this._saatKaufen();
-    }, `${g.money} ${MONEY_NAME} · ${DORF_ITEMS.saat_weizen.desc}`);
+    }, `${g.money} ${MONEY_NAME} · Jetzt ist ${SAISONS[saison].name}.`);
   }
 
   _wunschText(will) {
@@ -685,6 +821,7 @@ export class DorfSpiel {
         this.karteNeu();
         if (b.haus || this._fehlt(b)) this.platz = null;                // Gebäude: fertig. Kleines: weiterbauen, solange das Geld reicht
         g.save();
+        if (b === BAUPLAENE.tierkorb && !this.dorf.haustier) { this.platz = null; this._haustierWaehlen(); }
       }
     }
     g.world.update(dt, input);
@@ -703,6 +840,8 @@ export class DorfSpiel {
 
   render(ctx, W, H, T) {
     const w = this.g.world;
+    const ton = SAISONS[this.saison()]?.ton;                           // Jahreszeit: ganz leichte Färbung über dem Dorf
+    if (ton && w.map.dorf) { ctx.fillStyle = ton; ctx.fillRect(0, 0, W, H); }
     this.abendrotMalen(ctx, W, H);
     if (this.platz && w.kamera && w.map.id === 'heimatdorf') {
       const { camX, camY, T: t } = w.kamera;

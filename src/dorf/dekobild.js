@@ -10,7 +10,7 @@ export const DEKO_BILDER = new Set([
   'springbrunnen', 'vogelbad', 'felsen', 'steinmauer', 'seerose', 'bruecke', 'gartentor',
   'muehleBau', 'glashausBau', 'auftragstafel', 'landSchild', 'holzstamm', 'baumstumpf', 'muschel', 'muschelLeer', 'kristall', 'kristallLeer',
   'goldstatue', 'herzbrunnen', 'sternlaterne', 'regenbogen', 'kristallbaum', 'palme',
-  'projektplatz', 'herzbank', 'maibaum', 'freundschaftsbaum',
+  'projektplatz', 'herzbank', 'maibaum', 'freundschaftsbaum', 'tierkorb',
 ]);
 const REGENBOGEN = ['#e0394a', '#f08a30', '#f0c030', '#3fae4a', '#4a7ad8', '#a45ac8'];
 
@@ -519,6 +519,16 @@ export function zeichneDeko(name, k) {
         for (let i = 0; i < l; i++) r(8 + dx * i + w, 3 + dy * (i > 2 ? 1 : 0) + Math.floor(i * i / 12), 2, 2, i % 2 ? '#3fae4a' : '#2a8a38');
       }
       r(6 + w, 3, 4, 3, '#2a8a38'); r(7, 5, 2, 2, '#7a4a22');
+      break;
+    }
+    case 'tierkorb': {                                            // Weidenkorb mit Kissen und Knochen
+      k.ground();
+      schatten(1, 14, 14);
+      r(1, 7, 14, 8, OUT); r(2, 8, 12, 6, '#c89858');
+      for (let x = 2; x < 14; x += 2) r(x, 9, 1, 5, '#a87838');
+      r(2, 8, 12, 1, '#e8b878');
+      r(3, 6, 10, 3, OUT); r(4, 6, 8, 2, '#e07a90'); r(4, 6, 8, 1, '#f4a8b8');   // Kissen
+      r(11, 13, 4, 2, OUT); r(12, 13, 2, 1, '#f4f0e8'); r(11, 13, 1, 1, '#f4f0e8'); r(14, 14, 1, 1, '#f4f0e8');   // Knochen
       break;
     }
     // ---------- Zusammen spielen ----------

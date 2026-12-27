@@ -8,11 +8,12 @@
 import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo } from './dorf.js';
 import { SAATEN, KORB_VOLL, SPRUECHE, TIER_LAUTE, ARBEITER, BAUPLAENE, DORF_ITEMS, TIERE } from '../../data/dorf/bauplaene.js';
 import { drawPerson } from '../world/draw.js';
-import { zeichneTier } from './tierbild.js';
+import { zeichneTier, zeichneHaustier } from './tierbild.js';
+import { HAUSTIERE, SAISONS } from '../../data/dorf/natur.js';
 import {
   zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneSchornstein, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
 } from './dorfbilder.js';
-import { beep, muh, gack } from '../core/audio.js';
+import { beep, muh, gack, maeh, grunz, wuff, miau } from '../core/audio.js';
 
 const zufall = (a, b) => a + Math.random() * (b - a);
 const wahl = (liste) => liste[Math.floor(Math.random() * liste.length)];
@@ -32,7 +33,8 @@ function gezeichnet(n) {
   return n.moving ? { x: n.fromX + (n.x - n.fromX) * n.wp, y: n.fromY + (n.y - n.fromY) * n.wp } : { x: n.x, y: n.y };
 }
 
-const TIER_NAME = { huhn: 'Die Hühner', kuh: 'Die Kühe' };
+const TIER_NAME = { huhn: 'Die Hühner', kuh: 'Die Kühe', schaf: 'Die Schafe', schwein: 'Die Schweine' };
+const TIER_TON = { huhn: gack, kuh: muh, schaf: maeh, schwein: grunz };
 const RICHTUNG = { d: 'down', u: 'up', l: 'left', r: 'right' };
 /** So lange nach der letzten Nachricht vom Besitzer richten sich die Figuren noch nach ihm (Sekunden). */
 const FERN_DAUER = 2.5;
@@ -81,8 +83,14 @@ export class DorfLeben {
       if (n.freude > 0) n.freude -= dt;
       if (n.pick > 0) n.pick -= dt;
       n.pickT = (n.pickT ?? zufall(0.5, 4)) - dt;
-      if (n.pickT <= 0) { n.pick = n.tier === 'huhn' ? 0.5 : 0; n.pickT = zufall(1.2, 4.5); }
+      if (n.pickT <= 0) {
+        n.pick = n.tier === 'huhn' ? 0.5 : n.tier === 'schwein' ? 1.4 : 0;    // Hühner picken, Schweine wühlen
+        n.pickT = zufall(1.2, 4.5);
+        if (n.tier === 'schwein' && !n.moving) { const pos = gezeichnet(n); for (let i = 0; i < 3; i++) this.teile.push({ art: 'krume', x: pos.x + (n.dir === 'right' ? 0.9 : 0.1), y: pos.y + 0.8, vx: zufall(-0.8, 0.8), vy: zufall(-2, -1), t: -i * 0.3, dauer: 0.4 }); }
+      }
     }
+    this._haustierTick(dt);
+    this._saisonTeilchen(dt);
     this._teile(dt);
     this._rauch(dt, d);
     this.truheOffen = Math.max(0, this.truheOffen - dt);
@@ -378,7 +386,7 @@ export class DorfLeben {
     if (!fern) g.online?.dorfEreignis({ art: 'tier', key: n.key, text: laut });   // der andere sieht und hört es auch
     this.blasen = this.blasen.filter((b) => b.n !== n);
     this.blasen.push({ n, text: laut, t: 0 });
-    (n.tier === 'kuh' ? muh : gack)();
+    (TIER_TON[n.tier] ?? gack)();
     const pos = gezeichnet(n);
     for (let i = 0; i < 3; i++) this.teile.push({ art: 'herz', x: pos.x + 0.5 + zufall(-0.35, 0.35), y: pos.y + 0.1, vx: zufall(-0.3, 0.3), vy: -zufall(0.8, 1.3), t: -i * 0.15, dauer: 1.1 });
     if (fern) return;
@@ -405,6 +413,8 @@ export class DorfLeben {
     const k = this.w?.kamera;
     if (!k || !this.hier()) return false;
     const x = (px + k.camX) / k.T, y = (py + k.camY) / k.T;
+    const h = this.haustier;
+    if (h?.da && Math.hypot(h.x + 0.5 - x, h.y + 0.6 - y) < 0.7) { this.haustierLaut(); return true; }
     let beste = null, bestAbstand = 0.85;
     for (const n of this.w.visibleNpcs()) {
       if (!n.aktion) continue;
@@ -449,8 +459,113 @@ export class DorfLeben {
       if (t.art === 'funke' || t.art === 'krume' || t.art === 'tropfen') t.vy += 9 * dt;
       if (t.art === 'konfetti') { t.vy += 3 * dt; t.vx *= 0.98; }
       if (t.art === 'herz') t.vx *= 0.97;
+      if (t.art === 'blatt' || t.art === 'bluete') t.vx = t.wind + Math.sin(t.t * 2.5 + t.phase) * 0.8;   // schaukeln im Wind
+      if (t.art === 'schnee') t.vx = Math.sin(t.t * 1.5 + t.phase) * 0.35;
     }
     this.teile = this.teile.filter((t) => t.t < t.dauer);
+  }
+
+  // ---------------- Haustier ----------------
+
+  /** Dein Haustier (aus dem eigenen Dorf): läuft hinter dir her, auch im Dorf des Freundes; "bleibt" = sitzt im Tierkorb. */
+  _haustierTick(dt) {
+    const eigen = this.s.dorf;
+    const info = eigen?.haustier;
+    const korb = eigen?.objekte.find((o) => o.art === 'tierkorb');
+    if (!info || !korb || (info.bleibt && this.w.map.id !== 'heimatdorf')) { if (this.haustier) this.haustier.da = false; return; }
+    const p = this.w.p;
+    const px = p.fx ?? p.x, py = p.fy ?? p.y;
+    let h = this.haustier;
+    if (!h || h.karte !== this.w.map || !h.da) {
+      h = this.haustier = { x: info.bleibt ? korb.x : px, y: info.bleibt ? korb.y : py + 0.6, dir: 'down', spur: [], karte: this.w.map, sitzT: 0, freude: 0 };
+    }
+    Object.assign(h, { da: true, art: info.art, farbe: HAUSTIERE[info.art].farben[info.farbe] ?? '#a0683a' });
+    h.freude = Math.max(0, h.freude - dt);
+    if (info.bleibt) { Object.assign(h, { x: korb.x, y: korb.y - 0.1, moving: false, sitzt: true, dir: 'down' }); return; }
+    const letzte = h.spur[h.spur.length - 1];
+    if (!letzte || letzte[0] !== p.x || letzte[1] !== p.y) { h.spur.push([p.x, p.y]); if (h.spur.length > 3) h.spur.shift(); }
+    const ziel = h.spur.length >= 2 ? h.spur[h.spur.length - 2] : [px, py];   // das Feld, auf dem du gerade warst
+    const dx = ziel[0] - h.x, dy = ziel[1] - h.y;
+    const weit = Math.hypot(dx, dy);
+    if (weit > 5) { Object.assign(h, { x: ziel[0], y: ziel[1] }); return; }   // zu weit weg (z. B. Portal): gleich hinterher
+    if (weit > 0.05) {
+      const schritt = Math.min(weit, dt * (weit > 1.5 ? 6 : 4));
+      h.x += (dx / weit) * schritt;
+      h.y += (dy / weit) * schritt;
+      h.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      h.moving = true;
+      h.sitzT = 0;
+    } else {
+      h.moving = false;
+      h.sitzT += dt;
+    }
+    h.sitzt = h.sitzT > 2.5;
+  }
+
+  /** Haustier angetippt: es freut sich. */
+  haustierLaut() {
+    const h = this.haustier;
+    const info = this.s.dorf?.haustier;
+    if (!h || !info) return;
+    h.freude = 1.5;
+    (info.art === 'katze' ? miau : wuff)();
+    this.blasen = this.blasen.filter((b) => b.n !== h);
+    this.blasen.push({ n: h, text: wahl(HAUSTIERE[info.art].laute), t: 0 });
+    for (let i = 0; i < 3; i++) this.teile.push({ art: 'herz', x: h.x + 0.5 + zufall(-0.3, 0.3), y: h.y + 0.2, vx: zufall(-0.3, 0.3), vy: -zufall(0.8, 1.3), t: -i * 0.15, dauer: 1.1 });
+  }
+
+  /** Für den Mitspieler: wo dein Haustier gerade ist. */
+  haustierPos() {
+    const h = this.haustier;
+    if (!h?.da) return null;
+    return [+h.x.toFixed(2), +h.y.toFixed(2), h.dir, h.art, h.farbe, h.moving ? 1 : 0, h.sitzt ? 1 : 0];
+  }
+
+  // ---------------- Jahreszeiten und Angeln ----------------
+
+  /** Blüten im Frühling, Blätter im Herbst, Schnee im Winter: rund um dich in der Luft. */
+  _saisonTeilchen(dt) {
+    const art = SAISONS[this.s.saison?.()]?.teilchen;
+    if (!art) return;
+    this.saisonT = (this.saisonT ?? 0) + dt;
+    const takt = art === 'schnee' ? 0.07 : 0.25;
+    if (this.saisonT < takt) return;
+    this.saisonT = 0;
+    if (this.teile.filter((t) => t.art === art).length > (art === 'schnee' ? 70 : 24)) return;
+    const p = this.w.p;
+    const farben = art === 'blatt' ? ['#e07a30', '#c8502a', '#e8b040', '#a8602a'] : ['#ffc0dc', '#ffe0ec', '#ff90b8'];
+    this.teile.push({
+      art, x: (p.fx ?? p.x) + zufall(-7, 8), y: (p.fy ?? p.y) - zufall(5, 8), vx: 0, vy: art === 'schnee' ? zufall(0.7, 1.3) : zufall(0.6, 1),
+      t: 0, dauer: zufall(8, 12), phase: zufall(0, 6), wind: zufall(-0.4, 0.6), farbe: wahl(farben), gross: Math.random() < 0.3,
+    });
+  }
+
+  /** Angelschnur von der Figur zum Schwimmer; beim Biss taucht er unter und ein Ausrufezeichen erscheint. */
+  _angelMalen(ctx, a, sx, sy, T, zeit) {
+    const u = T / 16;
+    const p = this.w.p;
+    const hx = sx(p.fx ?? p.x) + T * (p.dir === 'left' ? 0.1 : p.dir === 'right' ? 0.9 : 0.75), hy = sy(p.fy ?? p.y) + T * 0.45;
+    const flug = Math.min(1, a.t / 0.45);                               // der Schwimmer fliegt erst hin
+    const bx = hx + (sx(a.x) + T / 2 - hx) * flug, by = hy + (sy(a.y) + T / 2 - hy) * flug - Math.sin(flug * Math.PI) * T * 0.8;
+    const zucken = a.phase === 'biss' ? Math.round(Math.abs(Math.sin(zeit * 30)) * 2 * u) : Math.round(Math.sin(zeit * 3) * u * 0.6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = Math.max(1, u * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.quadraticCurveTo((hx + bx) / 2, Math.max(hy, by) + T * 0.3, bx, by + zucken);
+    ctx.stroke();
+    if (flug >= 1) {                                                    // Wellenringe
+      const ring = ((zeit * 0.8) % 1) * T * 0.45;
+      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ring / (T * 0.45))})`;
+      ctx.strokeRect(Math.round(bx - ring), Math.round(by + u - ring * 0.4), Math.round(ring * 2), Math.round(ring * 0.8));
+    }
+    ctx.fillStyle = '#1d1a2e';
+    ctx.fillRect(Math.round(bx - 2 * u), Math.round(by - 2 * u + zucken), Math.ceil(4 * u), Math.ceil(4 * u));
+    ctx.fillStyle = '#e0394a';
+    ctx.fillRect(Math.round(bx - 1.5 * u), Math.round(by - 1.5 * u + zucken), Math.ceil(3 * u), Math.ceil(1.5 * u));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(bx - 1.5 * u), Math.round(by + zucken), Math.ceil(3 * u), Math.ceil(1.5 * u));
+    if (a.phase === 'biss') zeichneBlase(ctx, bx - T * 0.3, by - T * 1.1, T, '!');
   }
 
   /** Gießen im Dorf des Freundes: Wassertropfen über dem Acker. */
@@ -474,7 +589,7 @@ export class DorfLeben {
       n.bild = (ctx, bx, by, T, m, zeit) => {
         const hop = m.freude > 0 ? Math.abs(Math.sin(m.freude * 9)) * T * 0.2 : 0;
         zeichneTier(ctx, bx, by - hop, T, m.tier, m.dir, Math.floor(zeit * (m.tier === 'huhn' ? 9 : 4)), !!m.moving,
-          { pick: m.pick > 0, kauen: m.tier === 'kuh', zeit: zeit + (m.hx ?? 0) * 0.7, flattern: m.freude > 0 && m.tier === 'huhn' });
+          { pick: m.pick > 0, kauen: m.tier === 'kuh' || m.tier === 'schaf', zeit: zeit + (m.hx ?? 0) * 0.7, flattern: m.freude > 0 && m.tier === 'huhn' });
       };
     } else if (n.rolle === 'schmied') {
       n.bild = (ctx, bx, by, T, m, zeit) => zeichneZwerg(ctx, bx, by, T, m.dir, Math.floor(zeit * 7), !!m.moving, { arbeit: m.arbeit, schlag: m.schlag, barren: m.barren });
@@ -508,6 +623,15 @@ export class DorfLeben {
         if (amb) out.push({ y: amb.y + 0.01, draw: () => zeichneGlut(ctx, sx(amb.x), sy(amb.y), T, zeit) });
       }
     }
+    const fremd = this.w.map.besuch && d.haustier && !this.g.online?.zusammenHier?.() && d.objekte.find((o) => o.art === 'tierkorb');
+    if (fremd && HAUSTIERE[d.haustier.art]) {                           // im Dorf des Freundes: sein Haustier schläft im Korb, solange er nicht da ist
+      const farbe = HAUSTIERE[d.haustier.art].farben[d.haustier.farbe] ?? '#a0683a';
+      out.push({ y: fremd.y + 0.01, draw: () => zeichneHaustier(ctx, sx(fremd.x), sy(fremd.y - 0.1), T, d.haustier.art, farbe, 'down', 0, false, { sitzt: true, zeit }) });
+    }
+    const tier = this.haustier;                                         // dein Haustier
+    if (tier?.da) out.push({ y: tier.y + 0.02, draw: () => zeichneHaustier(ctx, sx(tier.x), sy(tier.y), T, tier.art, tier.farbe, tier.dir, Math.floor(zeit * 8), tier.moving, { sitzt: tier.sitzt, wedeln: tier.freude > 0 || !tier.moving, zeit }) });
+    const angel = this.s.angel;                                         // Angeln: Schnur und Schwimmer
+    if (angel) out.push({ y: 1e5, draw: () => this._angelMalen(ctx, angel, sx, sy, T, zeit) });
     const truhe = this.truheOffen > 0 && this._truhe(d);
     if (truhe) out.push({ y: truhe.y + 0.01, draw: () => zeichneTruheOffen(ctx, sx(truhe.x), sy(truhe.y), T) });
     out.push({
@@ -519,6 +643,8 @@ export class DorfLeben {
           const a = Math.max(0, 1 - t.t / t.dauer);
           const x = t.x * T - camX, y = t.y * T - camY;
           if (t.art === 'funke') { ctx.fillStyle = a > 0.5 ? '#ffe070' : '#ff8a30'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u)); }
+          if (t.art === 'schnee') { ctx.globalAlpha = Math.min(1, a * 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u * (t.gross ? 2 : 1)), Math.ceil(u * (t.gross ? 2 : 1))); ctx.globalAlpha = 1; }
+          if (t.art === 'blatt' || t.art === 'bluete') { ctx.globalAlpha = Math.min(1, a * 3); ctx.fillStyle = t.farbe; const k = Math.sin(t.t * 4 + t.phase) > 0; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u * (k ? 2 : 1)), Math.ceil(u * (k ? 1 : 2))); ctx.globalAlpha = 1; }
           if (t.art === 'tropfen') { ctx.fillStyle = '#6ab8f0'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u * 2)); }
           if (t.art === 'krume') { ctx.fillStyle = '#7a5232'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u)); }
           if (t.art === 'glitzer') { ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0'; ctx.fillRect(Math.round(x), Math.round(y - u), Math.ceil(u), Math.ceil(u * 3)); ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(u * 3), Math.ceil(u)); ctx.globalAlpha = 1; }
@@ -544,8 +670,9 @@ export class DorfLeben {
           }
         }
         for (const b of this.blasen) {
-          if (!this.w.npcs.includes(b.n)) continue;
-          const pos = gezeichnet(b.n);
+          const istHaustier = b.n === this.haustier;                     // auch das Haustier sagt was
+          if (!istHaustier && !this.w.npcs.includes(b.n)) continue;
+          const pos = istHaustier ? { x: b.n.x, y: b.n.y + 0.2 } : gezeichnet(b.n);
           zeichneBlase(ctx, pos.x * T - camX + T / 2, pos.y * T - camY, T, b.text, Math.min(1, (1.6 - b.t) * 3));
         }
       },

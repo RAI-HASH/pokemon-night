@@ -96,7 +96,7 @@ function bebaubar(G, x, y) {
 }
 
 const DACH = { Green: ['R', 'r'], Blue: ['B', 'b'], Yellow: ['Y', 'y'], Purple: ['N', 'n'], Red: ['Ŕ', 'ŕ'], Brown: ['Ƀ', 'ƀ'], Stone: ['Ś', 'ś'] };
-const EMBLEM = { ei: 'ǝ', milch: 'ǜ', weizen: 'ǚ', brot: 'ǘ', amboss: 'ǖ', honig: 'Ʉ', leinen: 'Ʌ' };
+const EMBLEM = { ei: 'ǝ', milch: 'ǜ', weizen: 'ǚ', brot: 'ǘ', amboss: 'ǖ', honig: 'Ʉ', leinen: 'Ʌ', wolle: 'ȯ', trueffel: 'ȱ' };
 
 /** Neues, leeres Dorf mit vier Äckern vor dem Haus. */
 export function neuesDorf(now = Date.now()) {
@@ -651,6 +651,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
       if (o.stil) stil[k(o.x, o.y)] = o.stil;
       if (o.art === 'feld') interact[k(o.x, o.y)] = { dorf: 'feld', id: o.id, besuch };
       if (SITZE[o.art]) interact[k(o.x, o.y)] = { dorf: 'sitz', id: o.id, besuch };   // hinsetzen (auch zu zweit)
+      if (o.art === 'tierkorb') interact[k(o.x, o.y)] = { dorf: 'tierkorb', id: o.id, besuch };
     }
   }
 
@@ -663,7 +664,15 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     for (let i = 0; i < tier.anzahl; i++) {
       const platz = [wunsch[i], ...umgebung].find(([dx, dy]) => frei(o.x + dx, o.y + dy));
       if (!platz) continue;
-      npcs.push({ key: `${o.id}:${i}`, x: o.x + platz[0], y: o.y + platz[1], dir: i % 2 ? 'left' : 'right', tier: tier.tier, stall: o.id, wander: tier.tier === 'huhn' ? 3 : 2, tempo: tier.tier === 'huhn' ? 3.2 : 1.3, aktion: 'tier' });
+      npcs.push({ key: `${o.id}:${i}`, x: o.x + platz[0], y: o.y + platz[1], dir: i % 2 ? 'left' : 'right', tier: tier.tier, stall: o.id, wander: tier.tier === 'huhn' ? 3 : 2, tempo: { huhn: 3.2, schaf: 1.6, schwein: 1.5 }[tier.tier] ?? 1.3, aktion: 'tier' });
+    }
+  }
+
+  for (let y = 0; y < rows.length; y++) {                       // Wasser: hier kann man angeln (Teich, See, Meer)
+    for (let x = 0; x < rows[y].length; x++) {
+      if (rows[y][x] !== '~' || interact[k(x, y)]) continue;
+      const amUfer = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => TILE_INFO[rows[y + dy]?.[x + dx]]?.solid === false);   // nur vom Ufer aus
+      if (amUfer) interact[k(x, y)] = { dorf: 'angeln', x, y, besuch };
     }
   }
 

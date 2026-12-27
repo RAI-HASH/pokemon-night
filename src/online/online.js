@@ -7,6 +7,7 @@
 import { SUPABASE, HOCHLADEN_ALLE, POSITION_ALLE } from '../../data/online.js';
 import { formular } from '../ui/formular.js';
 import { drawPerson, drawSitzend, LOOKS } from '../world/draw.js';
+import { zeichneHaustier } from '../dorf/tierbild.js';
 import { geschenkAnnehmen, zusammenSitzen } from '../dorf/zusammen.js';
 import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
 import { MONEY_NAME } from '../../data/items/items.js';
@@ -385,7 +386,8 @@ export class Online {
     const k = sb.channel(`welt:${this.welt.id}`, { config: { private: true, broadcast: { self: false }, presence: { key: this.ich } } });
     k.on('broadcast', { event: 'pos' }, ({ payload }) => {
       const a = this.andere;
-      this.andere = { ...payload, t: performance.now(), sx: a && a.m === payload.m ? a.sx : payload.x, sy: a && a.m === payload.m ? a.sy : payload.y };
+      const gleich = a && a.m === payload.m;
+      this.andere = { ...payload, t: performance.now(), sx: gleich ? a.sx : payload.x, sy: gleich ? a.sy : payload.y, hx: gleich ? a.hx : undefined, hy: gleich ? a.hy : undefined };
     });
     k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen().catch(() => {}));
     k.on('broadcast', { event: 'projekt' }, ({ payload }) => { if (this.partner) this.partner.dorf = { ...(this.partner.dorf ?? {}), projekt: payload.projekt ?? {} }; });
@@ -419,6 +421,8 @@ export class Online {
     const p = this.g.world.p;
     const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir, w: !!p.moving };
     if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];   // sitzt gerade (Bank, Lagerfeuer ...)
+    const tier = this.g.world.map.dorf ? this.g.dorf.leben.haustierPos?.() : null;
+    if (tier) pos.h = tier;                                                       // dein Haustier läuft mit
     const s = JSON.stringify(pos);
     if (this.seitPos >= (s === this.letztePos ? 2 : POSITION_ALLE)) {      // still stehen: nur alle 2 Sekunden
       this.seitPos = 0;
@@ -476,7 +480,13 @@ export class Online {
     const x = Math.round((sitz ? sitz[0] : a.sx) * T - camX), y = Math.round((sitz ? sitz[1] - (sitz[3] ? 0.3 : 0) : a.sy) * T - camY);
     const name = this.freund()?.name ?? '';
     const look = LOOKS.freund ? 'freund' : 'player';
-    return [{
+    const h = a.h;                                                     // sein Haustier
+    if (h) {
+      a.hx = (a.hx ?? h[0]) + (h[0] - (a.hx ?? h[0])) * 0.25;
+      a.hy = (a.hy ?? h[1]) + (h[1] - (a.hy ?? h[1])) * 0.25;
+    }
+    const tier = h ? [{ y: a.hy + 0.02, draw: () => zeichneHaustier(ctx, Math.round(a.hx * T - camX), Math.round(a.hy * T - camY), T, h[3], h[4], h[2], Math.floor(performance.now() / 125), !!h[5], { sitzt: !!h[6], wedeln: true, zeit: performance.now() / 1000 }) }] : [];
+    return [...tier, {
       y: sitz ? sitz[1] + 0.05 : a.sy,
       draw: () => {
         if (sitz) drawSitzend(ctx, x, y, T, sitz[2] ?? 'down', look);

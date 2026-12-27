@@ -194,6 +194,11 @@ export class World {
       if (input.dir || input.consume('a')) { p.sitz = null; this.onAufstehen?.(); }
       return;
     }
+    if (p.halt) {                                                      // angelt: A = einholen, Richtung = aufhören
+      if (input.consume('a')) this.onHaltA?.(p.halt);
+      else if (input.dir) { const h = p.halt; p.halt = null; this.onHaltEnde?.(h); }
+      return;
+    }
 
     // A = mit dem Feld vor dir interagieren (im Abenteuer auch im Laufen)
     if ((this.abenteuer ? !p.sprung && !p.rutsch : !p.moving) && input.consume('a')) {
@@ -338,7 +343,7 @@ export class World {
 
   /** Setzt die Figur sofort auf ein Feld (z. B. zurück zum Start nach einer Niederlage). */
   teleport({ x, y, dir }) {
-    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null, fx: x, fy: y, sprung: null, rutsch: null, jump: false, sicher: { x, y }, sitz: null });
+    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null, fx: x, fy: y, sprung: null, rutsch: null, jump: false, sicher: { x, y }, sitz: null, halt: null });
   }
 
   /** Was gespeichert werden muss. */

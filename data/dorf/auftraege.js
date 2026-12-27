@@ -17,8 +17,9 @@ export const LEUTE = [
 /** Was man sich wünschen kann und ab welcher Dorfstufe. */
 export const WUENSCHE = {
   weizen: 1, karotte: 1, erdbeere: 1, ei: 1, milch: 1, brot: 1, erz: 1, kuerbis: 1,
-  kuchen: 2, eisen: 2, mehl: 2, honig: 2, holz: 2, pfannkuchen: 2,
-  flachs: 3, leinen: 3, muschel: 3, honigkuchen: 3,
+  kuchen: 2, eisen: 2, mehl: 2, honig: 2, holz: 2, pfannkuchen: 2, wolle: 2, fisch_karpfen: 2, fisch_barsch: 2,
+  flachs: 3, leinen: 3, muschel: 3, honigkuchen: 3, trueffel: 3, pullover: 3, fisch_hering: 3,
+  trueffelbrot: 4,
   kristall: 4,
 };
 

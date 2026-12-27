@@ -72,3 +72,25 @@ export function gack() {
   klang(950, 1500, 0.07, { typ: 'square', volume: 0.05, delay: 0.11 });
   klang(1300, 800, 0.14, { typ: 'square', volume: 0.04, delay: 0.22 });
 }
+
+/** Mäh! (zittriger Ton) */
+export function maeh() {
+  for (let i = 0; i < 4; i++) klang(420 - i * 12, 400 - i * 14, 0.09, { typ: 'sawtooth', volume: 0.05, tief: 1400, delay: i * 0.08 });
+}
+
+/** Oink! (kurz und tief) */
+export function grunz() {
+  klang(180, 120, 0.12, { typ: 'square', volume: 0.06, tief: 700 });
+  klang(200, 140, 0.1, { typ: 'square', volume: 0.05, tief: 700, delay: 0.16 });
+}
+
+/** Wuff! */
+export function wuff() {
+  klang(320, 180, 0.11, { typ: 'square', volume: 0.06, tief: 1100 });
+}
+
+/** Miau! */
+export function miau() {
+  klang(700, 1000, 0.12, { typ: 'triangle', volume: 0.07 });
+  klang(1000, 650, 0.22, { typ: 'triangle', volume: 0.07, delay: 0.12 });
+}

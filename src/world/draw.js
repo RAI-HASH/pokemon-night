@@ -107,7 +107,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(11, 1, 1, 7, OUT);
       r(5, 8, 6, 1, OUT);
     }
-    if (['ei', 'milch', 'weizen', 'brot', 'amboss', 'honig', 'leinen'].includes(emblem)) {   // Schild mit Zeichen (Dorfgebäude)
+    if (['ei', 'milch', 'weizen', 'brot', 'amboss', 'honig', 'leinen', 'wolle', 'trueffel'].includes(emblem)) {   // Schild mit Zeichen (Dorfgebäude)
       r(3, -1, 10, 10, OUT);
       r(4, 0, 8, 8, '#f4ead0');
       if (emblem === 'ei') { r(6, 1, 4, 6, '#ffffff'); r(5, 2, 6, 4, '#ffffff'); r(9, 3, 1, 3, '#d8d0c0'); r(6, 2, 1, 1, '#ffffff'); }
@@ -115,6 +115,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       if (emblem === 'weizen') { for (const x of [5, 7, 9]) { r(x + 1, 3, 1, 5, '#a8801c'); r(x, 1, 3, 3, '#e8c040'); } }
       if (emblem === 'brot') { r(5, 3, 7, 3, '#c8843a'); r(6, 2, 5, 1, '#e0a050'); r(7, 3, 1, 1, '#f4d090'); r(9, 3, 1, 1, '#f4d090'); }
       if (emblem === 'honig') { r(5, 2, 6, 5, '#e0a020'); r(6, 1, 4, 1, '#e0a020'); r(6, 3, 2, 2, '#f6d870'); r(9, 3, 1, 3, '#b07818'); r(7, 7, 2, 1, '#e0a020'); }
+      if (emblem === 'wolle') { r(5, 3, 6, 4, '#f4f0e8'); r(4, 4, 8, 2, '#f4f0e8'); r(6, 2, 4, 1, '#f4f0e8'); r(6, 4, 1, 1, '#d8d0c0'); r(9, 5, 1, 1, '#d8d0c0'); }
+      if (emblem === 'trueffel') { r(5, 3, 6, 4, '#5a3a22'); r(6, 2, 4, 1, '#5a3a22'); r(6, 3, 2, 1, '#8a6040'); r(9, 5, 1, 1, '#3a2414'); r(6, 6, 1, 1, '#3a2414'); }
       if (emblem === 'leinen') { r(5, 2, 6, 1, '#8a5a2e'); r(5, 6, 6, 1, '#8a5a2e'); r(6, 3, 4, 3, '#e8e0f4'); r(6, 4, 4, 1, '#a45ac8'); }
       if (emblem === 'amboss') { r(4, 2, 8, 2, '#4a4a58'); r(6, 4, 4, 2, '#4a4a58'); r(5, 6, 6, 1, '#4a4a58'); r(5, 2, 5, 1, '#8a8a9c'); }
     }
@@ -1088,6 +1090,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'eaveBrown': roof('Brown', true); break;
     case 'eaveBrownMilch': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Brown', true, 'milch'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
     case 'eaveYellowHonig': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Yellow', true, 'honig'); break;
+    case 'eaveBlueWolle': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Blue', true, 'wolle'); break;
+    case 'eaveBrownTrueffel': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Brown', true, 'trueffel'); break;
     case 'eavePurpleLeinen': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Purple', true, 'leinen'); break;
     case 'eaveYellowBrot': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Yellow', true, 'brot'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
     case 'roofStone': roof('Stone', false); break;
@@ -1134,6 +1138,23 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
             const g = wachs === 1 ? 2 : 3;
             r(px - g + 1, py - g + 1, g * 2 - 1, g, '#3fa84a'); r(px - g + 2, py - g, g * 2 - 3, 1, '#6bd070');
             if (wachs === 3) { r(px - 2, py, 2, 2, '#e0394a'); r(px + 1, py - 1, 2, 2, '#e0394a'); r(px - 2, py, 1, 1, '#ffb0b8'); }
+          } else if (f.bild) {                                           // Jahreszeiten-Saat: Form und Farben aus den Daten
+            const { form, frucht, blatt } = f.bild;
+            if (form === 'halm') {                                     // Mais: hohe Stängel, reif mit gelbem Kolben
+              const hoch = wachs === 1 ? 4 : 7;
+              r(px, py - hoch + 1, 1, hoch, blatt); r(px + 1, py - hoch + 3, 1, 2, blatt); r(px - 1, py - 2, 1, 2, blatt);
+              if (wachs === 3) { r(px + 1, py - 5, 2, 3, frucht); r(px + 1, py - 6, 1, 1, '#c8e070'); }
+            } else if (form === 'strauch') {                           // Tomate: Busch mit roten Früchten
+              r(px - 1, py - (wachs === 1 ? 2 : 4), 3, wachs === 1 ? 3 : 5, blatt); r(px, py - (wachs === 1 ? 3 : 5), 1, 1, blatt);
+              if (wachs === 3) { r(px - 1, py - 2, 1, 1, frucht); r(px + 1, py - 3, 1, 1, frucht); r(px, py, 1, 1, frucht); }
+            } else if (form === 'kopf') {                              // Kohl: runder Kopf aus Blättern
+              const g = wachs === 1 ? 1 : 2;
+              r(px - g, py - g, g * 2 + 1, g + 1, blatt); if (wachs >= 2) r(px - 1, py - 1, 3, 2, frucht);
+              if (wachs === 3) r(px, py - 2, 1, 1, '#c8f0d8');
+            } else {                                                   // Knolle (Radieschen): Blätter, reif schaut die Knolle raus
+              r(px - 1, py - 2, 1, 2, blatt); r(px + 1, py - 2, 1, 2, blatt); r(px, py - 3, 1, 3, blatt);
+              if (wachs === 3) { r(px - 1, py, 3, 2, frucht); r(px, py + 2, 1, 1, '#f0f0f0'); }
+            }
           } else if (f.saat === 'saat_flachs') {                         // Flachs: dünne Halme, reif mit blauen Blüten
             const hoch = wachs === 1 ? 3 : 5;
             r(px, py - hoch + 1, 1, hoch, '#5ab848'); r(px - 1, py - hoch + 2, 1, hoch - 1, '#6ad050');

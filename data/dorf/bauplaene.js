@@ -6,6 +6,7 @@
 //           anbau = { art, feld, felder } gehört zum Gebäude und steht davor; felder = mögliche Plätze [dx, dy], der erste ist der Wunschplatz
 // Saat:     wird = was man erntet, dauer = Minuten bis reif (wächst auch, wenn das Spiel zu ist)
 // Ware:     wert = Verkaufspreis in der Marktkiste
+import { FISCHE } from './natur.js';
 
 export const BAUPLAENE = {
   feld: { name: 'Acker', preis: 20, b: 1, h: 1, feld: 'ä', gruppe: 'Farm', text: 'Hier pflanzt du Saat.' },
@@ -36,6 +37,7 @@ export const BAUPLAENE = {
   sandboden: { name: 'Sandboden', preis: 3, b: 1, h: 1, feld: 'ǟ', gruppe: 'Wege & Böden' },
 
   // Möbel & Spaß
+  tierkorb: { name: 'Tierkorb', preis: 150, b: 1, h: 1, feld: 'ȳ', gruppe: 'Möbel & Spaß', text: 'Hier wohnt dein Haustier. Danach suchst du dir einen Hund oder eine Katze aus.' },
   bank: { name: 'Bank', preis: 50, b: 1, h: 1, feld: 'ç', gruppe: 'Möbel & Spaß' },
   picknickdecke: { name: 'Picknickdecke', preis: 30, b: 1, h: 1, feld: 'ǳ', gruppe: 'Möbel & Spaß', stile: { rot: 'Rot kariert', blau: 'Blau kariert', gruen: 'Grün kariert' }, text: 'Man kann sich draufsetzen.' },
   gartentisch: { name: 'Gartentisch', preis: 45, b: 1, h: 1, feld: 'ǵ', gruppe: 'Möbel & Spaß', text: 'Mit Kuchen und Tee.' },
@@ -90,6 +92,8 @@ export const BAUPLAENE = {
   baeckerei: { name: 'Bäckerei', preis: 500, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'brot' }, gruppe: 'Gebäude', text: 'Backe Brot und Kuchen.' },
   muehle: { name: 'Windmühle', preis: 700, kosten: { erz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Red', emblem: 'brot' }, eigenbau: 'ȣ', gruppe: 'Gebäude', text: 'Mahlt Weizen zu Mehl. Die Flügel drehen sich im Wind.' },
   imkerei: { name: 'Imkerei', preis: 450, kosten: { holz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'honig' }, gruppe: 'Gebäude', text: 'Bienen machen Honig. Blumen in der Nähe (bis 4 Felder) machen sie fleißiger.' },
+  schafweide: { name: 'Schafstall', preis: 700, stufe: 2, b: 4, h: 3, haus: { dach: 'Blue', emblem: 'wolle' }, gruppe: 'Gebäude', text: 'Schafe geben weiche Wolle.' },
+  schweinestall: { name: 'Schweinestall', preis: 950, kosten: { holz: 8 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'trueffel' }, gruppe: 'Gebäude', text: 'Schweine wühlen im Boden und finden Trüffel.' },
   weberei: { name: 'Weberei', preis: 800, kosten: { holz: 12 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'leinen' }, gruppe: 'Gebäude', text: 'Webt aus Flachs feines Leinen.' },
   gewaechshaus: { name: 'Gewächshaus', preis: 900, kosten: { holz: 10, muschel: 6 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Green', emblem: 'weizen' }, eigenbau: 'ȥ', gruppe: 'Gebäude', text: 'Äcker in der Nähe (bis 4 Felder) wachsen doppelt so schnell.' },
   schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
@@ -116,7 +120,7 @@ export const DACH_ALLE = { Red: 'Rot', Blue: 'Blau', Green: 'Grün', Yellow: 'Ge
 export const WANDFARBEN = { creme: 'Creme', rosa: 'Rosa', mint: 'Mint', himmel: 'Himmelblau', holz: 'Holz', stein: 'Stein' };
 export const BEETE = ['beet_rot', 'beet_gelb', 'beet_blau', 'beet_rosa'];
 
-export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei']);
+export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei', 'tierkorb']);
 
 export const SAATEN = {
   saat_weizen: { wird: 'weizen', dauer: 4, menge: 2 },
@@ -124,6 +128,11 @@ export const SAATEN = {
   saat_erdbeere: { wird: 'erdbeere', dauer: 12, menge: 3 },
   saat_kuerbis: { wird: 'kuerbis', dauer: 20, menge: 1 },
   saat_flachs: { wird: 'flachs', dauer: 10, menge: 2, stufe: 3 },
+  // Jahreszeiten: nur in ihrer Jahreszeit zu kaufen (data/dorf/natur.js). bild: so sieht die Pflanze auf dem Acker aus.
+  saat_radieschen: { wird: 'radieschen', dauer: 6, menge: 3, saison: 'fruehling', bild: { form: 'knolle', frucht: '#e0394a', blatt: '#5ab848' } },
+  saat_tomate: { wird: 'tomate', dauer: 14, menge: 4, saison: 'sommer', bild: { form: 'strauch', frucht: '#e8402a', blatt: '#3f9e3a' } },
+  saat_mais: { wird: 'mais', dauer: 16, menge: 3, saison: 'herbst', bild: { form: 'halm', frucht: '#f0c830', blatt: '#6ab040' } },
+  saat_kohl: { wird: 'kohl', dauer: 12, menge: 2, saison: 'winter', bild: { form: 'kopf', frucht: '#8ac0a0', blatt: '#4a8a6a' } },
 };
 
 /** Dorf-Gegenstände (kommen in den Beutel, siehe data/items/items.js). */
@@ -143,6 +152,20 @@ export const DORF_ITEMS = {
   saat_flachs: { name: 'Flachssaat', kind: 'dorf', price: 15, desc: 'Reif nach 10 Minuten. Blüht blau, für die Weberei.' },
   flachs: { name: 'Flachs', kind: 'dorf', wert: 12, desc: 'Daraus webt man Leinen.' },
   mehl: { name: 'Mehl', kind: 'dorf', wert: 20, desc: 'Fein gemahlen in der Windmühle.' },
+  saat_radieschen: { name: 'Radieschensaat', kind: 'dorf', price: 8, desc: 'Nur im Frühling. Reif nach 6 Minuten.' },
+  saat_tomate: { name: 'Tomatensaat', kind: 'dorf', price: 15, desc: 'Nur im Sommer. Reif nach 14 Minuten.' },
+  saat_mais: { name: 'Maissaat', kind: 'dorf', price: 18, desc: 'Nur im Herbst. Reif nach 16 Minuten.' },
+  saat_kohl: { name: 'Kohlsaat', kind: 'dorf', price: 16, desc: 'Nur im Winter. Reif nach 12 Minuten.' },
+  radieschen: { name: 'Radieschen', kind: 'dorf', wert: 25, desc: 'Knackig und scharf, aus dem Frühling.' },
+  tomate: { name: 'Tomate', kind: 'dorf', wert: 30, desc: 'Sonnenreif, aus dem Sommer.' },
+  mais: { name: 'Mais', kind: 'dorf', wert: 45, desc: 'Goldene Kolben, aus dem Herbst.' },
+  kohl: { name: 'Kohl', kind: 'dorf', wert: 50, desc: 'Wächst sogar im Schnee.' },
+  wolle: { name: 'Wolle', kind: 'dorf', wert: 45, desc: 'Weich und warm, von deinen Schafen.' },
+  trueffel: { name: 'Trüffel', kind: 'dorf', wert: 130, desc: 'Ein seltener Pilz. Die Schweine haben ihn erschnüffelt.' },
+  pullover: { name: 'Wollpullover', kind: 'dorf', wert: 190, desc: 'Gestrickt in der Weberei.' },
+  trueffelbrot: { name: 'Trüffelbrot', kind: 'dorf', wert: 280, desc: 'Das feinste Brot im Land.' },
+  angel: { name: 'Angel', kind: 'dorf', desc: 'Damit angelst du am Teich, am See und am Meer.' },
+  ...Object.fromEntries(Object.entries(FISCHE).map(([id, f]) => [id, { name: f.name, kind: 'dorf', wert: f.wert, desc: f.muell ? 'Hat beim Angeln angebissen ...' : 'Frisch geangelt.' }])),
   honig: { name: 'Honig', kind: 'dorf', wert: 40, desc: 'Süß und golden, von deinen Bienen.' },
   leinen: { name: 'Leinen', kind: 'dorf', wert: 55, desc: 'Feiner Stoff aus der Weberei.' },
   pfannkuchen: { name: 'Pfannkuchen', kind: 'dorf', wert: 95, desc: 'Mit Mehl, Ei und Milch.' },
@@ -159,6 +182,8 @@ export const TIERE = {
   huehnerstall: { ware: 'ei', alle: 5, max: 4, tier: 'huhn', anzahl: 3 },
   kuhstall: { ware: 'milch', alle: 8, max: 3, tier: 'kuh', anzahl: 2 },
   imkerei: { ware: 'honig', alle: 7, max: 4, tier: 'biene', anzahl: 0 },
+  schafweide: { ware: 'wolle', alle: 10, max: 3, tier: 'schaf', anzahl: 3 },
+  schweinestall: { ware: 'trueffel', alle: 15, max: 2, tier: 'schwein', anzahl: 2 },
 };
 
 /** Rezepte in Bäckerei und Schmiede. */
@@ -170,6 +195,8 @@ export const REZEPTE = {
   pfannkuchen: { ort: 'baeckerei', aus: { mehl: 1, ei: 1, milch: 1 }, macht: 'pfannkuchen', name: 'Pfannkuchen backen' },
   honigkuchen: { ort: 'baeckerei', aus: { mehl: 2, honig: 1, ei: 1 }, macht: 'honigkuchen', name: 'Honigkuchen backen' },
   leinen: { ort: 'weberei', aus: { flachs: 3 }, macht: 'leinen', name: 'Leinen weben' },
+  pullover: { ort: 'weberei', aus: { wolle: 3 }, macht: 'pullover', name: 'Pullover stricken' },
+  trueffelbrot: { ort: 'baeckerei', aus: { brot: 1, trueffel: 1 }, macht: 'trueffelbrot', name: 'Trüffelbrot backen' },
 };
 
 /** Schwert-Stufen aus der Schmiede: Schaden pro Schlag. */
@@ -215,4 +242,6 @@ export const SPRUECHE = {
 export const TIER_LAUTE = {
   huhn: ['Gack!', 'Gack gack!', 'Piep!', 'Bok bok!'],
   kuh: ['Muuuh!', 'Muh!', 'Muuuuuh!'],
+  schaf: ['Mäh!', 'Määäh!', 'Mäh mäh!'],
+  schwein: ['Oink!', 'Grunz!', 'Oink oink!', 'Schnüffel ...'],
 };
