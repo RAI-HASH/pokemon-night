@@ -32,7 +32,8 @@ import startdorf from '../../data/maps/startdorf.js';
 import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
 import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
-import { meets } from '../world/gates.js';
+import { meets, meetsOhneKampf } from '../world/gates.js';
+import { MIT_MONSTERN } from '../../data/spielmodus.js';
 import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
 import { sprichUndBuche } from '../systems/chronik/chronik.js';
 import { OrtsBanner } from '../ui/ortsbanner.js';
@@ -58,6 +59,7 @@ export class Game {
     this.screenEl = screenEl;
     this.ctx = canvas.getContext('2d');
     this.input = input;
+    this.mitMonstern = MIT_MONSTERN;   // Spielmodus (data/spielmodus.js): Monster-Kämpfe an oder aus
     this.playtime = 0;
     this.sinceSave = 0;
     this.T = 32;            // Maßstab für Menüs, Kampf und Texte (Bildschirm-Pixel)
@@ -122,6 +124,7 @@ export class Game {
       getBadges: () => this.flags.badges.length,
       badgeTotal: BADGE_TOTAL,
       getHere: () => this.world.map.id,
+      mitMonstern: () => this.mitMonstern,
       getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
       getQuests: () => questLog({ flags: this.flags, party: this.party, box: this.box, items: this.items }),
       onEvolve: (mon, to) => this.evolution.startForced(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() }),
@@ -155,8 +158,8 @@ export class Game {
     if (w.map?.fly || istKartenOrt(w.map?.id)) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
     w.onStep = (x, y) => this._onStep(x, y);
-    w.can = (id) => !!this.flags.abilities[id];
-    w.check = (req) => meets(this.flags, req);
+    w.can = (id) => !this.mitMonstern || !!this.flags.abilities[id];   // ohne Monster: Fähigkeiten aus Arenen gelten als vorhanden
+    w.check = (req) => this._bedingung(req);
     w.taken = this.flags.taken;
     w.fx.abilities = this.flags.abilities;
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
@@ -209,6 +212,11 @@ export class Game {
   // ---------------- Spielereignisse ----------------
 
   /** A vor einem Feld mit Eintrag in map.interact: Text oder Aktion. */
+  /** Bedingung (gates.js) im aktuellen Spielmodus: ohne Monster gilt alles Kampfabhängige als erfüllt. */
+  _bedingung(req) {
+    return this.mitMonstern ? meets(this.flags, req) : meetsOhneKampf(this.flags, req);
+  }
+
   _interact(entry) {
     if (typeof entry === 'string' || Array.isArray(entry)) {
       this.dialog.open(entry);
@@ -249,9 +257,9 @@ export class Game {
    * Öffnet das Lesen ein Tor auf der Karte (gates), gibt es einen Hinweis.
    */
   _lesen(l) {
-    const offen = () => Object.values(this.world.map.gates ?? {}).filter((g) => meets(this.flags, g.requires)).length;
+    const offen = () => Object.values(this.world.map.gates ?? {}).filter((g) => this._bedingung(g.requires)).length;
     const vorher = offen();
-    const ok = meets(this.flags, l.requires);
+    const ok = this._bedingung(l.requires);
     if (ok && l.sets) this.flags.set[l.sets] = true;
     const lines = [].concat(ok ? l.text : (l.sonst ?? l.text));
     if (offen() > vorher) { lines.push('Irgendwo knirscht Eis. Ein Durchgang hat sich geöffnet!'); jingle(); }
@@ -301,6 +309,7 @@ export class Game {
   // ---------------- Safari-Zone ----------------
 
   _safariTalk() {
+    if (!this.mitMonstern) { this.dialog.open(['Die Safari ist zurzeit geschlossen.']); return; }
     if (this.flags.safari) {
       this.dialog.open([`Deine Safari läuft noch: ${this.flags.safari.steps} Schritte übrig.`, 'Durch das Tor im Norden geht es in die Zone.']);
       return;
@@ -330,6 +339,7 @@ export class Game {
   // ---------------- Kampfturm (Endgame) ----------------
 
   _towerTalk() {
+    if (!this.mitMonstern) { this.dialog.open(['Der Kampfturm ist zurzeit geschlossen.']); return; }
     const t = ensureTower(this.flags);
     if (!this.flags.defeated[TOWER_CHAMPION_FLAG]) {
       this.dialog.open(['Der Kampfturm ist nur für Champions.', 'Besiege erst den Champion in der Liga, dann darfst du dein Glück versuchen.']);
@@ -429,6 +439,7 @@ export class Game {
   /** Trainer spricht dich an (A gedrückt oder dich gesehen). */
   _talkTrainer(npc) {
     const t = TRAINERS[npc.trainer];
+    if (!this.mitMonstern) { this.dialog.open(t.after ?? t.intro); return; }   // ohne Monster: nur reden, kein Kampf
     if (this.flags.defeated[npc.trainer]) {
       this.dialog.open(t.after);
       return;
@@ -499,7 +510,8 @@ export class Game {
       const a = ev.area;
       if (x < a.x || y < a.y || x >= a.x + a.w || y >= a.y + a.h) continue;
       if (ev.battle && this.flags.defeated[ev.battle]) continue;
-      if (!meets(this.flags, ev.requires)) continue;
+      if (ev.battle && !this.mitMonstern) continue;                  // ohne Monster: keine Kampf-Szenen
+      if (!this._bedingung(ev.requires)) continue;
       this.flags.set[key] = true;
       for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
       this.dialog.open(ev.lines, () => {
@@ -514,6 +526,7 @@ export class Game {
 
   /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */
   _checkSight(x, y) {
+    if (!this.mitMonstern) return false;
     const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     for (const npc of this.world.visibleNpcs()) {
       if (!npc.trainer || !npc.sight || this.flags.defeated[npc.trainer]) continue;
@@ -626,6 +639,7 @@ export class Game {
   }
 
   _giveStarter(species) {
+    if (!this.mitMonstern) { this.dialog.open(['Eine leere Kugel auf dem Tisch.', 'Im Moment gibt es hier keine Monster.']); return; }
     if (this.flags.starter) {
       this.dialog.open('Du hast schon dein Monster. Pass gut auf es auf!');
       return;
@@ -649,7 +663,7 @@ export class Game {
     if (this._safariTick()) return true;
     const warp = this.world.map.warps?.[`${x},${y}`];
     if (warp) {
-      if (!meets(this.flags, warp.requires)) {            // verschlossene Tür (z. B. Einbahn-Tür von der falschen Seite)
+      if (!this._bedingung(warp.requires)) {            // verschlossene Tür (z. B. Einbahn-Tür von der falschen Seite)
         const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[this.world.p.dir];
         this.world.teleport({ x: x - dx, y: y - dy, dir: this.world.p.dir });
         this.dialog.open(warp.lockedText ?? 'Verschlossen.');
@@ -673,7 +687,7 @@ export class Game {
     // Verlängerte Routen haben eigene Wildmonster in den neuen Abschnitten (map.zonen, src/world/strecken.js)
     const zone = this.world.map.zonen?.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
     const table = zone?.encounters ?? this.world.map.encounters;
-    if (!tile?.encounter || !table || this.safeSteps > 0) return false;
+    if (!this.mitMonstern || !tile?.encounter || !table || this.safeSteps > 0) return false;   // ohne Monster: keine wilden Monster
     if (!this.party.some(isAlive) || Math.random() >= ENCOUNTER_CHANCE) return false;
 
     const { species, level } = pickEncounter(table, Math.random, this.env().phase);

@@ -21,8 +21,9 @@ export class PauseMenu {
    * @param {() => object[]} opts.getParty    dein Team
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
+   * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf' }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true }) {
     this.teamIndex = 0;              // Auswahl in der Team-Liste
     this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
     this.swapFrom = -1;              // Platz, der gerade getauscht wird
@@ -30,6 +31,7 @@ export class PauseMenu {
     this.questIndex = 0;
     this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
     this.dex = new DexView({ getFlags });
+    this.mitMonstern = mitMonstern;         // ohne Monster (data/spielmodus.js): kein Team, kein Monsterdex
     this.worldMap = new WorldMapView({           // Weltkarte: besuchte Orte, mit Flügelpass auch zum Hinfliegen
       getVisited: () => getFlags().visited ?? {},
       getFlags,
@@ -61,7 +63,9 @@ export class PauseMenu {
 
   /** Menüpunkte: "Reisen" gibt es erst mit dem Flügelpass. */
   labels() {
-    const l = ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte'];
+    const l = this.mitMonstern()
+      ? ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte']
+      : ['Weiter', 'Beutel', 'Aufträge', 'Karte'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern');
     return l;
@@ -327,7 +331,7 @@ export class PauseMenu {
     let px = x + pad;
     px += pill(ctx, px, py, `⏱ ${formatTime(this.getPlaytime())}`, { size: small, bg: C.night2 }) + small * 0.5;
     px += pill(ctx, px, py, `${this.getMoney()} ${MONEY_NAME}`, { size: small, bg: C.goldDark }) + small * 0.5;
-    pill(ctx, px, py, `Orden ${this.getBadges()}/${this.badgeTotal}`, { size: small, bg: C.blue });
+    if (this.mitMonstern()) pill(ctx, px, py, `Orden ${this.getBadges()}/${this.badgeTotal}`, { size: small, bg: C.blue });   // Orden gibt es nur mit Monster-Kämpfen
     if (this.message) text(ctx, this.message, x + pad, y + boxH - pad - small * 1.3, { size: small, color: '#2f7d32' });
   }
 }
