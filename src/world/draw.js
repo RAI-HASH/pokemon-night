@@ -5,6 +5,9 @@
 
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
 const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
+// Grundfarbe der Böden (für runde Ecken an Wegen und Ufern)
+const BODEN_FARBE = { grass: '#6cc04a', flower: '#6cc04a', tallgrass: '#2c7c2e', forestFloor: '#3f8a3a', sand: '#f0dca0', snow: '#eaf3fc', deepSnow: '#dce9f6', ash: '#5a4e54' };
+const ECKE = [5, 3, 2, 1];   // Viertelkreis: so viele Pixel Boden in den ersten Zeilen ab der Ecke
 
 // Dachfarben: [hell, mittel, dunkel, ganz dunkel]
 const ROOFS = {
@@ -38,6 +41,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     r(9 + pick(4, 7), 10 + pick(4, 9), 2, 1, '#4f9f38');
     r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#8bdc66');           // helle Halme
     if (h % 4 === 0) r(11, 3 + pick(4, 15), 1, 2, '#8bdc66');
+    rundeEcken((n) => n === 'water', '#e4f6ff', (cy) => (cy < 0 ? '#3a7bd5' : '#2f68bd'), false);   // Inseln und Landzungen rund
   };
 
   const roof = (kind, lower, emblem) => {
@@ -103,6 +107,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const isBuilding = (n) => isRoof(n) || isWall(n);
   const LAND = ['grass', 'flower', 'tallgrass', 'forestFloor', 'tree', 'sand', 'pine', 'sign', 'pedestal', 'ledge', 'fence'];
   const isLand = (n) => LAND.includes(n);
+  const wegRand = (n) => LAND.includes(n) || n === 'snow' || n === 'deepSnow' || n === 'ash';
   const SIDES = [['t', 0, -1], ['b', 0, 1], ['l', -1, 0], ['r', 1, 0]];
   const edges = (test, size, color, hi) => {
     for (const [s, dx, dy] of SIDES) {
@@ -121,9 +126,34 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(...{ t: [0, 0, 16, 1], b: [0, 15, 16, 1], l: [0, 0, 1, 16], r: [15, 0, 1, 16] }[s], OUT);
     }
   };
+  // Runde Ecken (Platin-Optik): an einer Außenecke (Nachbar-Boden auf zwei Seiten) wird ein Viertelkreis
+  // in der Bodenfarbe des Nachbarn hineingemalt; an einer Innenecke (nur schräg Boden) ein kleiner Bogen im Randton.
+  const rundeEcken = (test, rand, farbeVon = null, innen = true) => {
+    for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const a = nb(cx, 0), b = nb(0, cy);
+      const xAt = (w) => (cx < 0 ? 0 : 16 - w);
+      const yAt = (i) => (cy < 0 ? i : 15 - i);
+      if (test(a) && test(b)) {
+        const farbe = farbeVon ? farbeVon(cy) : BODEN_FARBE[a] ?? BODEN_FARBE[b] ?? BODEN_FARBE[groundName()] ?? BODEN_FARBE.grass;
+        ECKE.forEach((w, i) => {
+          r(xAt(w), yAt(i), w, 1, farbe);
+          r(cx < 0 ? w : 15 - w, yAt(i), 1, 1, rand);
+        });
+      } else if (innen && !test(a) && !test(b) && test(nb(cx, cy))) {
+        r(xAt(3), yAt(0), 3, 1, rand);
+        r(xAt(1), yAt(1), 1, 2, rand);
+        r(xAt(2), yAt(1), 1, 1, rand);
+      }
+    }
+  };
   const groundShadow = () => {                                    // Schatten unter Häusern und Felsen
     if (isWall(nb(0, -1))) r(0, 0, 16, 3, 'rgba(20,20,50,0.18)');
     else if (nb(0, -1) === 'rock') r(0, 0, 16, 2, 'rgba(20,20,50,0.2)');
+    const bau = (n) => !!n && (n.startsWith('roof') || n.startsWith('eave') || isWall(n));
+    if (bau(nb(-1, 0))) {                                            // Haus links daneben: Schatten fällt nach rechts (Licht von links oben)
+      r(0, isWall(nb(0, -1)) ? 3 : 0, 4, 16, 'rgba(20,20,50,0.16)');
+      r(4, 0, 1, 16, 'rgba(20,20,50,0.07)');
+    } else if (isWall(nb(-1, -1)) && !bau(nb(0, -1))) r(0, 0, 4, 3, 'rgba(20,20,50,0.16)');   // Ecke unten rechts am Haus
   };
 
   const floorTile = () => {
@@ -247,7 +277,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, '#c8ac74');
       r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, '#c8ac74');
       if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, '#a88c58');
-      edges(isLand, 2, '#c4a870', '#e8d4a2');                       // Wegrand zum Gras hin
+      edges(wegRand, 2, '#c4a870', '#e8d4a2');                      // Wegrand zum Gras (und Schnee, Asche) hin
+      rundeEcken(wegRand, '#c4a870');                                 // runde Ecken statt Vierecke
       groundShadow();
       break;
 
@@ -256,6 +287,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(2 + pick(6, 3), 3 + pick(8, 6), 1, 1, '#d8c080');
       r(9 + pick(5, 9), 9 + pick(5, 12), 2, 1, '#d8c080');
       r(3 + pick(8, 13), 12, 1, 1, '#fff2c8');
+      rundeEcken((n) => n === 'grass' || n === 'flower' || n === 'tallgrass', '#d8c080');   // Sand läuft rund ins Gras aus
+      groundShadow();
       break;
 
     case 'tree':                                                     // Laubbaum: runde Krone auf dem Boden, im Wald wachsen die Kronen zusammen
@@ -272,6 +305,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(10 - wave * 3, 13, 4, 1, '#7fb4ee');
       if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, '#ffffff');   // Glitzern
       edges((n) => !!n && n !== 'water', 2, '#e4f6ff', '#8ec8f5');      // Uferschaum
+      rundeEcken((n) => !!n && BODEN_FARBE[n] !== undefined, '#e4f6ff');   // runde Buchten statt eckiger Ufer
       break;
     }
 
@@ -432,6 +466,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(0, 0, 16, 16, '#eaf3fc');
       r(2 + pick(8, 3), 4 + pick(6, 4), 3, 1, '#c8dcf0'); r(9 + pick(5, 7), 11, 4, 1, '#c8dcf0');
       r(1 + pick(12, 9), 2 + pick(9, 5), 1, 1, '#ffffff'); r(10, 7 + pick(5, 2), 1, 1, '#ffffff');
+      groundShadow();
       break;
     case 'deepSnow':
       r(0, 0, 16, 16, '#dce9f6');
