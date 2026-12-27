@@ -125,7 +125,10 @@ export function laufe(world, dt, { v, tempo, dreh = true, schub = { x: 0, y: 0 }
   const t = world.tileAt(tx, ty);
   if ((t?.slide || t?.push) && !p.rutsch) {
     const dir = t.push ?? (v.x || v.y ? richtungVon(v.x, v.y, p.dir) : null);
-    if (dir) p.rutsch = { dir, zx: tx, zy: ty };                     // erst zur Feldmitte, dann weiter
+    const [wx, wy] = VEC[dir] ?? [0, 0];
+    // Wind gegen eine Wand (Ende des Windbands): schiebt nicht mehr, man darf frei herunterlaufen
+    const amEnde = t.push && world.isBlocked(tx + wx, ty + wy);
+    if (dir && !amEnde) p.rutsch = { dir, zx: tx, zy: ty };          // erst zur Feldmitte, dann weiter
   }
   return feldwechsel(world);
 }

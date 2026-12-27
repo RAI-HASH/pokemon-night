@@ -17,13 +17,14 @@ export class PauseMenu {
   /**
    * @param {object} opts
    * @param {() => boolean} opts.onSave       speichert, gibt true zurück wenn es geklappt hat
+   * @param {() => void} opts.onNeuBetreten   „Raum neu betreten“: zurück an die Stelle, an der man den Raum zuletzt betreten hat (falls man feststeckt)
    * @param {() => number}  opts.getPlaytime  Spielzeit in Sekunden
    * @param {() => object[]} opts.getParty    dein Team
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {} }) {
     this.teamIndex = 0;              // Auswahl in der Team-Liste
     this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
     this.swapFrom = -1;              // Platz, der gerade getauscht wird
@@ -48,6 +49,7 @@ export class PauseMenu {
     this.targetIndex = 0;     // Auswahl des Monsters beim Benutzen
     this.bagItem = null;      // Gegenstand, der gerade benutzt wird
     this.onSave = onSave;
+    this.onNeuBetreten = onNeuBetreten;
     this.getPlaytime = getPlaytime;
     this.getParty = getParty;
     this.getItems = getItems;
@@ -67,7 +69,7 @@ export class PauseMenu {
       ? ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte']
       : ['Weiter', 'Beutel', 'Aufträge', 'Karte'];
     if (this.getFlyTargets().length) l.push('Reisen');
-    l.push('Speichern');
+    l.push('Speichern', 'Raum neu betreten');   // Raum neu betreten: Rettung, falls man irgendwo feststeckt
     return l;
   }
 
@@ -145,6 +147,7 @@ export class PauseMenu {
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
       }
+      if (choice === 'Raum neu betreten') { this.close(); this.onNeuBetreten(); }
     }
   }
 

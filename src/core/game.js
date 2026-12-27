@@ -142,6 +142,7 @@ export class Game {
     this.boxMenu = new BoxMenu({ getParty: () => this.party, getBox: () => this.box });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
+      onNeuBetreten: () => this._neuBetreten(),
       getPlaytime: () => this.playtime,
       getParty: () => this.party,
       getItems: () => this.items,
@@ -195,6 +196,7 @@ export class Game {
     w.setMap = (map, pos) => {
       const from = w.map?.id;
       setMap2(map, pos);
+      this.flags.raumEingang = { map: map.id, x: w.p.x, y: w.p.y, dir: w.p.dir };   // für „Raum neu betreten“
       this._refreshEnv();
       this.abenteuer?.neueKarte(w);
       if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
@@ -785,6 +787,28 @@ export class Game {
     beep(660, 0.06); beep(440, 0.1, 0.06);
     this.dialog.open('Klack! Der Schlüssel passt, die Tür schwingt auf.');
     this.save();
+  }
+
+  /**
+   * Menü „Raum neu betreten“: zurück an die Stelle, an der man diesen Raum zuletzt betreten hat,
+   * als käme man gerade herein (Gegner und Rätsel-Blöcke von vorn). Rettung, falls man feststeckt.
+   */
+  raumEingang() {
+    const hier = this.world.map;
+    const e = this.flags.raumEingang;
+    if (e?.map === hier.id) return { map: hier.id, x: e.x, y: e.y, dir: e.dir ?? 'down' };
+    if (hier.wiederbeginn) return { map: hier.id, ...hier.wiederbeginn };
+    for (const m of Object.values(MAPS)) {                           // ältere Spielstände: eine Tür, die hierher führt
+      for (const z of Object.values(m.warps ?? {})) {
+        if (z.map === hier.id) return { map: hier.id, x: z.x, y: z.y, dir: z.dir ?? 'down' };
+      }
+    }
+    const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };   // nichts gefunden: Pflegehaus
+    return { map: r.map, x: r.x, y: r.y, dir: r.dir ?? 'down' };
+  }
+
+  _neuBetreten() {
+    this._warp(this.raumEingang());                                  // nach dem Überblenden wird automatisch gespeichert
   }
 
   /** Abenteuer: alle Herzen weg. Aufwachen im zuletzt besuchten Pflegehaus. */
