@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/world/world.js';
-import { Abenteuer, START_HERZEN, SCHWERT_DAUER, WIRBEL_LADEN, WIRBEL_DAUER, UNVERWUNDBAR, GEGNER_ARTEN } from '../src/abenteuer/abenteuer.js';
+import { Abenteuer, START_HERZEN, SCHWERT_DAUER, WIRBEL_LADEN, WIRBEL_DAUER, UNVERWUNDBAR, GEGNER_ARTEN, ZAUBER_DAUER } from '../src/abenteuer/abenteuer.js';
 import { LAUF, blockiert } from '../src/abenteuer/lauf.js';
 
 /** Eingabe zum Testen: Richtung als Vektor, A frisch gedrückt / gehalten, B gehalten. */
@@ -113,12 +113,16 @@ test('Berührung: halbes Herz, Rückstoß, kurz unverwundbar', () => {
   assert.ok(a.herzen.hp < hp, 'danach wieder verwundbar');
 });
 
-test('Spucker schießt, das Schwert zerschlägt Kugeln', () => {
+test('Magier lädt erst auf (Vorwarnung), schießt dann; das Schwert zerschlägt Kugeln', () => {
   const { w, a } = aufbau(['..........', '..........', '..........'], () => 0.5, { x: 1, y: 1, dir: 'right' });
   const s = gegner('spucker', 6, 1); s.benommen = 0; s.cool = 0;
   a.gegner = [s];
   w.update(0.02, ruhe);
+  assert.equal(s.zustand, 'zauber', 'Stab glüht');
+  assert.equal(a.kugeln.length, 0, 'noch keine Kugel');
+  lauf(w, ZAUBER_DAUER + 0.02);
   assert.equal(a.kugeln.length, 1, 'Kugel fliegt');
+  assert.equal(s.dir, 'left', 'schaut dich an');
   a.kugeln[0].fx = 2; a.kugeln[0].fy = 1; a.kugeln[0].vx = 0; a.kugeln[0].vy = 0;
   w.update(0.02, eingabe({ a: true }));
   lauf(w, SCHWERT_DAUER);
@@ -170,4 +174,26 @@ test('A spricht das Nachbarfeld an, auch wenn man nicht genau auf der Feldmitte 
     w.update(0.02, eingabe({ a: true }));
     assert.ok(angesprochen, `bei fy=${fy}`);
   }
+});
+
+test('Ein Treffer unterbricht den Zauber des Magiers', () => {
+  const { w, a } = aufbau(['.......', '.......', '.......'], () => 0.5, { x: 2, y: 1, dir: 'right' });
+  const s = gegner('spucker', 3, 1); s.benommen = 0; s.cool = 0; s.kp = 5;
+  a.gegner = [s];
+  a.unverwundbar = 99;
+  w.update(0.02, ruhe);
+  assert.equal(s.zustand, 'zauber');
+  w.update(0.02, eingabe({ a: true }));
+  lauf(w, SCHWERT_DAUER + ZAUBER_DAUER);
+  assert.equal(a.kugeln.length, 0, 'kein Schuss nach dem Treffer');
+});
+
+test('Gegnerbilder: jede Art und Richtung lässt sich zeichnen', async () => {
+  const { zeichneGegnerBild, BILD } = await import('../src/abenteuer/gegnerbild.js');
+  let n = 0;
+  const ctx = { fillRect: () => n++, set fillStyle(v) {} };
+  for (const art of Object.keys(BILD)) {
+    for (const dir of ['up', 'down', 'left', 'right']) zeichneGegnerBild(ctx, art, 0, 0, 32, dir, { laeuft: true, schritt: 1, zauber: 0.8, aua: true });
+  }
+  assert.ok(n > 300);
 });

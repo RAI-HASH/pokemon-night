@@ -7,14 +7,15 @@
 //   Treffer     Gegner blitzen auf, werden zurückgestoßen, kurzer Treffer-Stopp, beim Boss wackelt das Bild
 //   Schaden     Rückstoß weg vom Gegner, kurz unverwundbar (Figur blinkt)
 //
-// Gegner (alle PLATZHALTER-Schatten, bis der Nutzer eigene Gegner gestaltet), siehe GEGNER_ARTEN:
-//   schatten  läuft umher, verfolgt dich, wenn er dich sieht
-//   hopser    sammelt sich und springt dann auf dich zu
-//   spucker   hält Abstand und spuckt Kugeln (das Schwert zerschlägt sie)
-//   boss      stürmt los, wenn du in einer Linie mit ihm stehst, prallt an der Wand ab und ist kurz benommen
+// Gegner, siehe GEGNER_ARTEN (Aussehen: src/abenteuer/gegnerbild.js; Nahkämpfer = Skelette, Fernkämpfer = Magier):
+//   schatten  Skelettkrieger: läuft umher, verfolgt dich, wenn er dich sieht
+//   hopser    Skelettspringer: sammelt sich und springt dann auf dich zu
+//   spucker   Magier: hält Abstand, lädt kurz auf (Kugel am Stab glüht) und schießt Zauberkugeln (das Schwert zerschlägt sie)
+//   boss      PLATZHALTER-Schatten: stürmt los, wenn du in einer Linie mit ihm stehst, prallt an der Wand ab und ist kurz benommen
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
+import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
 
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
 export const SCHWERT_DAUER = 0.24;      // Sekunden pro Schlag
@@ -24,6 +25,7 @@ export const UNVERWUNDBAR = 1.0;        // nach einem Treffer kurz unverwundbar 
 export const GEGNER_KP = 2;
 export const BOSS_KP = 10;
 export const FUND_DAUER = 10;           // so lange liegt ein Fund, bevor er verschwindet
+export const ZAUBER_DAUER = 0.45;       // so lange glüht der Stab des Magiers, bevor die Kugel fliegt (Zeit zum Ausweichen)
 const SCHWERT_REICHWEITE = 1.25;        // Felder ab Körpermitte
 const SCHWERT_WINKEL = 1.25;            // halber Bogen in Bogenmaß (gut 70° zu jeder Seite)
 const WIRBEL_REICHWEITE = 1.55;
@@ -230,6 +232,7 @@ export class Abenteuer {
     const a = GEGNER_ARTEN[g.art];
     g.t += dt;
     g.aua = Math.max(0, g.aua - dt);
+    g.laeuft = Math.max(0, (g.laeuft ?? 0) - dt);
     const abkling = Math.max(0, 1 - REIBUNG * dt);
     if (Math.abs(g.vx) + Math.abs(g.vy) > 0.05) {                         // zurückgestoßen
       bewege(world, g, g.vx * dt, g.vy * dt, { gegner: true });
@@ -278,17 +281,27 @@ export class Abenteuer {
       if (g.cool <= 0) {
         const z = sieht ? { x: dx / dist, y: dy / dist } : this._zufallsRichtung();
         g.sx = z.x; g.sy = z.y; g.zustand = 'sprung'; g.t = 0;
+        g.dir = Math.abs(z.x) > Math.abs(z.y) ? (z.x < 0 ? 'left' : 'right') : (z.y < 0 ? 'up' : 'down');
       }
       return;
     } else if (g.art === 'spucker') {
+      if (g.zustand === 'zauber') {                                     // Stab glüht: gleich fliegt die Kugel
+        g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        if (g.t >= ZAUBER_DAUER) {
+          g.zustand = 'ruhe';
+          g.cool = 2 + this.zufall() * 0.6;
+          this.kugeln.push({ fx: g.fx, fy: g.fy - 0.1, vx: (dx / dist) * 4.2, vy: (dy / dist) * 4.2, t: 0 });
+          this.ton('schuss');
+        }
+        return;
+      }
       g.cool -= dt;
       if (sieht && dist < 3) ziel = { x: -dx / dist, y: -dy / dist };   // zu nah: zurückweichen
-      if (sieht && g.cool <= 0) {
-        g.cool = 2 + this.zufall() * 0.6;
-        this.kugeln.push({ fx: g.fx, fy: g.fy - 0.1, vx: (dx / dist) * 4.2, vy: (dy / dist) * 4.2, t: 0 });
-        this.ton('schuss');
+      if (sieht && g.cool <= 0) { g.zustand = 'zauber'; g.t = 0; return; }
+      if (sieht && !ziel) {                                               // in guter Entfernung: stehen und dich ansehen
+        g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        return;
       }
-      if (sieht && !ziel) return;                                         // in guter Entfernung: stehen und zielen
     } else if (sieht) {                                                   // schatten
       ziel = { x: dx / dist, y: dy / dist };
     }
@@ -300,7 +313,10 @@ export class Abenteuer {
       tempo = Math.min(tempo, 1);
     }
     if (ziel) {
+      const vx = g.fx, vy = g.fy;
       const st = bewege(world, g, ziel.x * tempo * dt, ziel.y * tempo * dt, { gegner: true });
+      g.weg = (g.weg ?? 0) + Math.hypot(g.fx - vx, g.fy - vy);
+      g.laeuft = 0.15;
       if ((st.x || st.y) && ziel === g.wander) g.wanderZeit = 0;
       g.dir = Math.abs(ziel.x) > Math.abs(ziel.y) ? (ziel.x < 0 ? 'left' : 'right') : (ziel.y < 0 ? 'up' : 'down');
     }
@@ -376,6 +392,7 @@ export class Abenteuer {
     g.benommen = g.boss ? Math.max(g.benommen, 0.15) : 0.35;
     if (g.boss && g.zustand !== 'ansturm') g.zustand = 'ruhe';
     if (g.art === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
+    if (g.art === 'spucker' && g.zustand === 'zauber') { g.zustand = 'ruhe'; g.cool = 0.8; }   // Treffer unterbricht den Zauber
     this.stopp = 0.05;
     const [gx, gy] = this._mitte(g);
     this._funken(gx, gy);
@@ -392,7 +409,9 @@ export class Abenteuer {
       this.ton('boss');
       this.onBoss?.();
     } else {
-      this._wolke(g.fx, g.fy, '#5a4a7a', 10);
+      const [f1, f2] = ZERFALL[g.art] ?? ['#5a4a7a', '#5a4a7a'];       // Skelett zerfällt in Knochen, Magier in Funken
+      this._wolke(g.fx, g.fy, f1, 7);
+      this._wolke(g.fx, g.fy, f2, 5);
       this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, 0.45);
       this.ton('weg');
     }
@@ -456,6 +475,11 @@ export class Abenteuer {
     for (const g of this.gegner) {
       const a = GEGNER_ARTEN[g.art];
       const zittern = g.zustand === 'ausholen' ? Math.sin(this.time * 80) * T * 0.06 : 0;
+      if (!g.boss) {
+        const bild = { schritt: Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung', aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch };
+        out.push({ y: g.fy, draw: () => zeichneGegnerBild(ctx, g.art, g.fx * T - camX, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild) });
+        continue;
+      }
       out.push({ y: g.fy, draw: () => zeichneSchatten(ctx, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, this.time + g.fx, g.aua > 0, a, g.benommen > 0 && g.boss, g.hoch) });
     }
     for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time) });
@@ -588,9 +612,11 @@ function zeichneKugel(ctx, ox, oy, T, time) {
   ctx.fillRect(Math.round(ox + 5 * u), Math.round(oy + 13 * u), Math.round(6 * u), Math.round(1.5 * u));
   ctx.fillStyle = '#1d1a2e';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + u, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff8a40';
+  ctx.fillStyle = 'rgba(255,106,213,0.35)';                            // Zauberkugel des Magiers: rosa-violett mit Leuchten
+  ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + 2.5 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff6ad5';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffe0a0';
+  ctx.fillStyle = '#ffd0f4';
   ctx.fillRect(Math.round(ox + 7 * u), Math.round(oy + 6.5 * u), Math.round(1.5 * u), Math.round(1.5 * u));
 }
 
