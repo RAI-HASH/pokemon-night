@@ -40,6 +40,8 @@ export const BAUPLAENE = {
   sandboden: { name: 'Sandboden', preis: 3, b: 1, h: 1, feld: 'ǟ', gruppe: 'Wege & Böden' },
 
   // Möbel & Spaß
+  reiseportal: { name: 'Reiseportal', preis: 0, fest: true, b: 1, h: 1, feld: 'Ω', text: 'Das Portal verbindet die Welten: Spielwelt, dein Dorf und das Dorf deines Freundes.' },
+  dungeonportal: { name: 'Dungeonportal', preis: 0, fest: true, b: 1, h: 1, feld: 'Ⱬ', text: 'Ein dunkles Tor. Dahinter liegt der Vorraum zum Dungeon der zehn Kammern.' },
   runenstein: { name: 'Runenstein', preis: 0, fest: true, b: 1, h: 1, feld: 'Ḭ', text: 'Uralter Stein mit leuchtenden Runen. Hier wählst du deine Klasse (Krieger oder Magier) und deine Waffe.' },
   tierkorb: { name: 'Tierkorb', preis: 150, b: 1, h: 1, feld: 'ȳ', gruppe: 'Möbel & Spaß', text: 'Hier wohnt dein Haustier. Danach suchst du dir einen Hund oder eine Katze aus.' },
   bank: { name: 'Bank', preis: 50, b: 1, h: 1, feld: 'ç', gruppe: 'Möbel & Spaß' },
@@ -132,7 +134,7 @@ export const DACH_ALLE = { Red: 'Rot', Blue: 'Blau', Green: 'Grün', Yellow: 'Ge
 export const WANDFARBEN = { creme: 'Creme', rosa: 'Rosa', mint: 'Mint', himmel: 'Himmelblau', holz: 'Holz', stein: 'Stein' };
 export const BEETE = ['beet_rot', 'beet_gelb', 'beet_blau', 'beet_rosa'];
 
-export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei', 'tierkorb', 'runenstein', 'waffenhaus', 'magierturm', 'lagerhaus']);
+export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei', 'tierkorb', 'runenstein', 'reiseportal', 'dungeonportal', 'waffenhaus', 'magierturm', 'lagerhaus']);
 
 export const SAATEN = {
   saat_weizen: { wird: 'weizen', dauer: 4, menge: 2 },

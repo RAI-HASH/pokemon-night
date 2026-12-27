@@ -14,7 +14,7 @@ import { auftraegeAuffrischen, fehltFuer, liefere, ablehnen } from './auftraege.
 import {
   neuesDorf, dorfKarte, bauOrt, bauFehler, baue, reisseAb, flaeche, objektAuf, stufe, restMinuten, pflanze, ernte,
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
-  anbauNachruesten, runensteinSetzen, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
+  anbauNachruesten, runensteinSetzen, portaleSetzen, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
@@ -53,6 +53,7 @@ export class DorfSpiel {
     this.g.flags.dorf ??= neuesDorf();
     anbauNachruesten(this.g.flags.dorf);          // alte Spielstände: Farmtruhe und Amboss bekommen ihren Platz
     runensteinSetzen(this.g.flags.dorf);          // Runenstein (Klasse wählen) steht bei jedem neben dem Haus
+    portaleSetzen(this.g.flags.dorf);             // Reiseportal und Dungeonportal: verschiebbar, nicht abreißbar
     for (let i = 0; i < 3; i++) {                  // alte Spielstände: Platz für Auftragstafel, Briefkasten und Projektplatz
       const weg = tafelFreiraeumen(this.g.flags.dorf);
       if (!weg) break;
@@ -164,6 +165,7 @@ export class DorfSpiel {
   interact(entry) {
     const g = this.g;
     if (entry.portal) return this._portal();
+    if (entry.dorf === 'dungeon') return this.g.dungeonBetreten?.();   // Dungeonportal (auch im Dorf des Freundes)
     if (entry.besuch) return this._besuch(entry);
     switch (entry.dorf) {
       case 'haus': return this.haus.betreten(false);
@@ -229,7 +231,7 @@ export class DorfSpiel {
     const freund = g.online?.freund?.();
     const rows = [];
     if (hier !== 'startdorf') rows.push({ label: 'Spielwelt (Startdorf)', ziel: { map: 'startdorf', x: 20, y: 18, dir: 'down' } });
-    if (hier !== 'heimatdorf') rows.push({ label: `Mein Dorf: ${MAPS.heimatdorf.name}`, ziel: { map: 'heimatdorf', ...DORF_ANKUNFT } });
+    if (hier !== 'heimatdorf') rows.push({ label: `Mein Dorf: ${MAPS.heimatdorf.name}`, ziel: { map: 'heimatdorf', ...(MAPS.heimatdorf.spawn ?? DORF_ANKUNFT) } });
     if (freund) rows.push({ label: `Dorf von ${freund.name}`, freund: true, disabled: hier === 'freundesdorf', grund: 'Hier bist du schon.' });
     else rows.push({ label: 'Dorf deines Freundes', disabled: true, grund: 'Verbinde dich erst: Pause-Menü, „Zusammen spielen“.' });
     this._menue('Portal: Wohin?', rows, (row) => {

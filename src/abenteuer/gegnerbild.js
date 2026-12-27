@@ -5,6 +5,7 @@
 // Gezeichnet wird in 16x16 „Kunstpixeln“ pro Feld; links/rechts ist gespiegelt.
 
 const OUT = '#1d1a2e';
+const sterne = (rect, benommen, time) => { if (benommen) for (let i = 0; i < 3; i++) { const w = time * 5 + (i * Math.PI * 2) / 3; rect(7.5 + Math.cos(w) * 5, -3 + Math.sin(w) * 1.2, 1, 1, '#ffe060'); } };
 const KNOCHEN = '#ece6d6', KNOCHEN_DUNKEL = '#b3a88f', HOEHLE = '#2a2238';
 
 /** Farben je Gegnerart. */
@@ -16,15 +17,15 @@ export const BILD = {
 };
 
 /** Farbe der Teilchen, wenn ein Gegner zerfällt. */
-export const ZERFALL = { boss: ['#ece6d6', '#e8c040'], schatten: ['#ece6d6', '#b3a88f'], hopser: ['#ece6d6', '#8a5a2a'], spucker: ['#7a56b0', '#ff6ad5'] };
+export const ZERFALL = { boss: ['#ece6d6', '#e8c040'], schatten: ['#ece6d6', '#b3a88f'], hopser: ['#ece6d6', '#8a5a2a'], spucker: ['#7a56b0', '#ff6ad5'], geist: ['#9ab0e8', '#e0f0ff'], flammenschaedel: ['#ff8a20', '#efe6d0'], daemonenfuerst: ['#ff3a5a', '#2a0a14'] };
 
 /**
  * Zeichnet einen Gegner. ox/oy = linke obere Ecke des Feldes in Bildschirmpixeln.
  * schritt = Laufbild (0/1), aua = blitzt weiß, zauber = 0..1 (Magier lädt einen Zauber auf),
  * benommen = Boss ist nach dem Aufprall benommen (graue Augen, Sternchen), wut = Boss holt aus (Augen glühen heller).
  */
-export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuft = false, aua = false, zauber = 0, time = 0, hoch = 0, benommen = false, wut = false } = {}) {
-  const boss = art === 'boss';
+export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuft = false, aua = false, zauber = 0, time = 0, hoch = 0, benommen = false, wut = false, zustand = 'ruhe', anteil = 1 } = {}) {
+  const boss = art === 'boss' || art === 'flammenschaedel' || art === 'daemonenfuerst';
   const u = (T / 16) * (boss ? 2 : 1);                             // Boss: doppelt so groß, um sein Feld herum nach oben gewachsen
   if (boss) { ox -= T / 2; oy -= T * 0.85; }
   let B = BILD[art];
@@ -45,6 +46,9 @@ export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuf
   ctx.fillRect(Math.round(ox + 4 * u), Math.round(oy + (14 + hoch * 7) * u), Math.ceil(8 * u), Math.ceil(2 * u));
 
   if (art === 'spucker') return magier(rect, umriss, fx, B, dir, seite, schritt, laeuft, zauber, time);
+  if (art === 'geist') { ctx.globalAlpha = 0.78 + 0.12 * Math.sin(time * 7 + ox); geist(rect, fx, dir, seite, time); ctx.globalAlpha = 1; return; }
+  if (art === 'flammenschaedel') { schaedel(rect, time, wut, zustand, anteil); return sterne(rect, benommen, time); }
+  if (art === 'daemonenfuerst') { fuerst(rect, fx, time, wut, zustand, schritt, laeuft, anteil); return sterne(rect, benommen, time); }
   skelett(rect, umriss, fx, B, art, dir, seite, schritt, laeuft);
   if (benommen) {                                                  // Sternchen kreisen über dem Kopf
     for (let i = 0; i < 3; i++) {
@@ -228,4 +232,83 @@ function stab(rect, umriss, x, B, zauber, time, verdeckt) {
   rect(x - 1, -2, 3, 3, B.kugel);
   rect(x - 1, -2, 1, 1, B.kugelHell);
   if (zauber > 0.5) rect(x, -1, 1, 1, '#ffffff');
+}
+
+/** Nachtgeist: Laken mit Kapuze, hohles Gesicht mit leuchtenden Augen, Fetzen am Saum wehen. */
+function geist(rect, fx, dir, seite, time) {
+  const b = Math.sin(time * 4) * 0.8;                              // schwebt auf und ab
+  const hell = '#a8bcf0', mitte = '#8298d8', dunkel = '#5a6aa8';
+  rect(5, 1 + b, 6, 2, OUT); rect(3, 2 + b, 10, 10, OUT);
+  rect(6, 2 + b, 4, 1, hell); rect(4, 3 + b, 8, 9, mitte); rect(5, 3 + b, 3, 6, hell);
+  for (let i = 0; i < 4; i++) {                                    // Fetzen unten
+    const h = 2 + ((Math.floor(time * 6) + i) % 2);
+    rect(3.5 + i * 2.3, 11.5 + b, 1.8, h, OUT); rect(3.8 + i * 2.3, 11.5 + b, 1.2, h - 0.5, dunkel);
+  }
+  rect(1.5, 6 + b + Math.sin(time * 5) * 0.6, 2, 3, mitte); rect(12.5, 6 + b - Math.sin(time * 5) * 0.6, 2, 3, mitte);   // Ärmel
+  if (dir === 'up') return;
+  const dx = seite ? (dir === 'left' ? -1 : 1) : 0;
+  rect(fx(5 + dx, 6), 5 + b, 6, 4, '#141a34');                     // hohles Gesicht
+  const auge = Math.floor(time * 3) % 7 ? '#a0f8ff' : '#ffffff';
+  if (!seite || dir === 'left') rect(fx(6 + dx), 6 + b, 1, 1.4, auge);
+  if (!seite || dir === 'right') rect(fx(9 + dx), 6 + b, 1, 1.4, auge);
+  rect(fx(7 + dx, 2), 8 + b, 2, 0.8, '#060a18');
+}
+
+/** Ignar, der Flammenschädel: riesiger schwebender Schädel mit Flammenkrone. Öffnet beim Feuerring das Maul. */
+function schaedel(rect, time, wut, zustand, anteil) {
+  const b = Math.sin(time * 2.4) * 0.6;
+  const zorn = anteil < 0.5;
+  for (let i = 0; i < 7; i++) {                                    // Flammenkrone
+    const h = 3 + (Math.sin(time * 10 + i * 1.3) + 1) * (zorn ? 2.2 : 1.5);
+    const x = 1.8 + i * 1.8;
+    rect(x, 4.5 + b - h, 1.8, h, i % 2 ? '#ff7a20' : '#ffb030');
+    rect(x + 0.5, 4.5 + b - h * 0.55, 0.8, h * 0.55, zorn ? '#ffffff' : '#fff2a0');
+  }
+  rect(2, 3.5 + b, 12, 8.5, OUT);
+  rect(3, 4 + b, 10, 7.5, '#efe6d0'); rect(3, 4 + b, 10, 1, '#fffaf0'); rect(3, 9.5 + b, 10, 2, '#c8bca0');
+  rect(6, 4.5 + b, 0.7, 2, '#8a7a60'); rect(6.7, 6 + b, 0.7, 1, '#8a7a60');   // Riss
+  rect(3.8, 6 + b, 3.2, 3, '#1a0a08'); rect(9, 6 + b, 3.2, 3, '#1a0a08');      // Augenhöhlen
+  const glut = wut ? (Math.floor(time * 20) % 2 ? '#ffffff' : '#ffe060') : '#ff5a10';
+  rect(4.8, 7 + b, 1.2, 1.2, glut); rect(10, 7 + b, 1.2, 1.2, glut);
+  rect(7.3, 9 + b, 1.4, 1.2, '#2a1410');
+  const maul = zustand === 'zauber' ? 1.6 : 0;                     // Maul klappt beim Feuerring auf
+  rect(3.5, 11.5 + b + maul, 9, 2.6, OUT); rect(4, 11.5 + b + maul, 8, 1.8, '#efe6d0');
+  for (let x = 4.4; x < 11.5; x += 1.5) rect(x, 11.2 + b + maul, 0.8, 0.9, '#ffffff');
+  if (maul) { rect(4, 11.5 + b, 8, maul, '#3a0a04'); rect(6, 11.6 + b, 4, maul * 0.6, '#ff8a20'); }
+}
+
+/** Vorgrimm, Fürst der Kammern: gehörnter Dämon mit Flügeln, schwarzer Rüstung und glühender Klinge. */
+function fuerst(rect, fx, time, wut, zustand, schritt, laeuft, anteil) {
+  const haut = '#8a1a22', hautHell = '#b02a32', ruest = '#2a2230', ruestHell = '#4a4058', gold = '#e8b040';
+  const zaubert = zustand === 'runen' || zustand === 'spirale' || zustand === 'zauber';
+  const flug = Math.sin(time * (wut ? 9 : 3)) * 0.8;
+  for (const s of [0, 1]) {                                        // Flügel hinter dem Körper
+    const x = s ? 12 : 0.2;
+    rect(x, 2.5 - flug, 3.8, 9, OUT); rect(x + 0.4, 3 - flug, 3, 7.5, '#3a0a14');
+    for (let i = 0; i < 3; i++) rect(x + 0.6 + (s ? i : 2 - i) * 0.9, 3.5 - flug + i * 2.2, 0.6, 2, '#6a1a2a');
+  }
+  const a = laeuft && schritt % 2 === 1, b2 = laeuft && !a;
+  rect(5, 12, 2.4, 4 - (a ? 0.8 : 0), OUT); rect(8.6, 12, 2.4, 4 - (b2 ? 0.8 : 0), OUT);   // Beine
+  rect(5.4, 12, 1.6, 3.4 - (a ? 0.8 : 0), ruest); rect(9, 12, 1.6, 3.4 - (b2 ? 0.8 : 0), ruest);
+  rect(4, 6, 8, 7, OUT); rect(4.5, 6.5, 7, 6, haut); rect(5, 7.5, 6, 3.5, ruest); rect(5, 7.5, 6, 0.8, ruestHell);
+  const rune = 0.5 + 0.5 * Math.sin(time * 6);
+  rect(7.2, 8.6, 1.6, 1.6, `rgba(255,${Math.round(60 + 120 * rune)},90,1)`);   // glühende Rune auf der Brust
+  rect(4, 6, 2.2, 1.5, ruestHell); rect(9.8, 6, 2.2, 1.5, ruestHell);   // Schulterplatten
+  const arm = zaubert ? -3 : 0;                                    // beim Zaubern Arme hoch
+  rect(2.5, 7 + arm, 2, 5, OUT); rect(2.9, 7.4 + arm, 1.3, 4.2, hautHell);
+  rect(11.5, 7 + arm, 2, 5, OUT); rect(11.8, 7.4 + arm, 1.3, 4.2, hautHell);
+  if (!zaubert) {                                                  // Klinge in der rechten Hand
+    rect(fx(13.2, 1.2), 1.5, 1.2, 10, OUT); rect(fx(13.4, 0.8), 2, 0.8, 9, '#1a0a10'); rect(fx(13.9, 0.3), 2, 0.3, 9, '#ff3a5a');
+    rect(fx(12.4, 2.8), 10.5, 2.8, 0.8, gold);
+  } else {                                                         // Kugel aus Höllenfeuer über dem Kopf
+    const r = 1.6 + Math.sin(time * 14) * 0.4;
+    rect(8 - r, -2.5 - r, r * 2, r * 2, '#ff3a5a'); rect(8 - r * 0.5, -2.5 - r * 0.5, r, r, '#ffd0d8');
+  }
+  rect(5, 1.5, 6, 5.2, OUT); rect(5.6, 2, 4.8, 4.2, haut); rect(5.6, 2, 4.8, 1, hautHell);   // Kopf
+  rect(4, -0.5, 1.6, 3.2, OUT); rect(10.4, -0.5, 1.6, 3.2, OUT);   // Hörner
+  rect(4.3, 0, 1, 2.6, '#e8dcc0'); rect(10.7, 0, 1, 2.6, '#e8dcc0'); rect(3.4, -1.5, 1, 1.6, '#e8dcc0'); rect(11.6, -1.5, 1, 1.6, '#e8dcc0');
+  const auge = wut ? (Math.floor(time * 20) % 2 ? '#ffffff' : '#ffe060') : '#ffd040';
+  rect(6.3, 3.4, 1.2, 0.9, auge); rect(8.5, 3.4, 1.2, 0.9, auge);
+  rect(6.8, 5.2, 2.4, 0.7, '#1a0a0a'); rect(7, 5.2, 0.5, 0.9, '#ffffff'); rect(8.5, 5.2, 0.5, 0.9, '#ffffff');   // Reißzähne
+  if (anteil < 0.33) for (let i = 0; i < 4; i++) rect(5.5 + i * 1.4, 1.2 - ((time * 6 + i) % 2), 0.8, 1, i % 2 ? '#ff8a20' : '#ffd040');   // Zorn: Flammenkrone
 }

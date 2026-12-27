@@ -24,10 +24,11 @@ export class PauseMenu {
    * @param {() => number}  opts.getMoney     deine Münzen
    * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null }) {
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null, onAusruestung = () => {}, getPartner = () => null }) {
     this.onHeim = onHeim;
     this.onHerzen = onHerzen;          // Abenteuer: Heiltränke füllen Herzen auf (gibt zurück, ob es geklappt hat)
     this.onFoto = onFoto;              // „Foto machen“ (src/ui/foto.js)
+    this.onAusruestung = onAusruestung; // Abenteuer: Rüstung anlegen (src/abenteuer/ausruestung.js)
     this.onZusammen = onZusammen;      // „Zusammen spielen“: Anmeldung und gemeinsame Welt (src/online/online.js)              // „Nach Hause“: ins eigene Heimatdorf
     this.teamIndex = 0;              // Auswahl in der Team-Liste
     this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
@@ -43,6 +44,7 @@ export class PauseMenu {
       getHere,
       getFlyTargets: () => this.getFlyTargets(),
       onFly: (t) => { this.close(); this.onFly(t); },
+      getPartner,
     });
     this.getAbilities = getAbilities;
     this.getFlyTargets = getFlyTargets;     // [{ id, name }] besuchte Städte (nur mit Flügelpass)
@@ -71,7 +73,7 @@ export class PauseMenu {
   labels() {
     const l = this.mitMonstern()
       ? ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte']
-      : ['Weiter', 'Beutel', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Foto machen'];
+      : ['Weiter', 'Beutel', 'Ausrüstung', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Foto machen'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern', 'Raum neu betreten');   // Raum neu betreten: Rettung, falls man irgendwo feststeckt
     return l;
@@ -147,7 +149,7 @@ export class PauseMenu {
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Aufträge') { this.view = 'quests'; this.questIndex = 0; }
       if (choice === 'Karte') { this.view = 'map'; this.worldMap.open(); }
-      if (choice === 'Reisen') { this.view = 'fly'; this.flyIndex = 0; }
+      if (choice === 'Reisen') { this.view = 'map'; this.worldMap.open({ reisen: true }); }   // Reisen als Karte: besuchte Orte antippen
       if (choice === 'Speichern') {
         this.message = this.onSave() ? 'Gespeichert!' : 'Speichern fehlgeschlagen!';
       }
@@ -155,7 +157,15 @@ export class PauseMenu {
       if (choice === 'Nach Hause') { this.close(); this.onHeim(); }
       if (choice === 'Zusammen spielen') { this.close(); this.onZusammen(); }
       if (choice === 'Foto machen') { this.close(); setTimeout(() => this.onFoto(), 60); }
+      if (choice === 'Ausrüstung') { this.close(); this.onAusruestung(); }
     }
+  }
+
+  /** Angetippt (Bildschirmpixel): auf der Karte einen Ort wählen oder hinreisen. */
+  tippen(px, py, T) {
+    if (!this.active || this.view !== 'map') return false;
+    if (this.worldMap.tippen(px, py, T)) { this.view = 'menu'; return true; }
+    return true;
   }
 
   render(ctx, W, H, T) {

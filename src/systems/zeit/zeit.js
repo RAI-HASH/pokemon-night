@@ -1,6 +1,6 @@
 // Tageszeit und Wetter. Reine Funktionen (ohne Bildschirm), damit sie sich testen lassen.
 //
-// Die Tageszeit folgt der Uhr des Geräts: Morgen 5-8, Tag 8-18, Abend 18-21, Nacht 21-5 Uhr.
+// Tageszeit: im Abenteuer gilt die Weltuhr (weltZeit, 20 Minuten pro Tag). phaseOf ist die alte Geräteuhr (Monster-Modus).
 // Das Wetter wird alle 20 Minuten neu "gewürfelt", aber aus der Uhrzeit und dem Karten-Namen berechnet:
 // Es muss nicht gespeichert werden, und wer die Karte wieder betritt, sieht dasselbe Wetter.
 
@@ -11,6 +11,33 @@ export function phaseOf(hour) {
   if (hour < 8) return 'morgen';
   if (hour < 18) return 'tag';
   return 'abend';
+}
+
+// ---- Weltuhr (Abenteuer): ein ganzer Tag dauert 20 Minuten, für alle gleich (aus der echten Uhrzeit berechnet) ----
+// Ablauf: Morgendämmerung 1/8, Tag 1/2 (10 Minuten hell), Abenddämmerung 1/8, Nacht 1/4.
+export const TAG_MINUTEN = 20;
+export const TAG_TEILE = [['morgen', 0.125], ['tag', 0.5], ['abend', 0.125], ['nacht', 0.25]];
+
+/**
+ * Stand der Weltuhr zu einem Zeitpunkt (ms seit 1970).
+ * @returns {{ phase:string, anteil:number, inPhase:number, stunde:number, minute:number, nacht:number, rot:number }}
+ *   anteil = 0..1 durch den ganzen Tag, inPhase = 0..1 durch die Tageszeit,
+ *   nacht = 0..1 wie dunkel es ist (weich übergeblendet), rot = 0..1 Morgen-/Abendrot,
+ *   stunde/minute = Uhrzeit auf der Spieluhr (Morgendämmerung beginnt um 6:00).
+ */
+export function weltZeit(nowMs) {
+  const laenge = TAG_MINUTEN * 60000;
+  const anteil = (((nowMs % laenge) + laenge) % laenge) / laenge;
+  let rest = anteil, phase = 'nacht', inPhase = 0;
+  for (const [p, l] of TAG_TEILE) {
+    if (rest < l) { phase = p; inPhase = rest / l; break; }
+    rest -= l;
+  }
+  const weich = (x) => x * x * (3 - 2 * x);
+  const nacht = phase === 'nacht' ? 1 : phase === 'tag' ? 0 : phase === 'abend' ? weich(inPhase) : 1 - weich(inPhase);
+  const rot = phase === 'abend' || phase === 'morgen' ? Math.sin(inPhase * Math.PI) : 0;
+  const stunden = (anteil * 24 + 6) % 24;
+  return { phase, anteil, inPhase, stunde: Math.floor(stunden), minute: Math.floor((stunden % 1) * 60), nacht, rot };
 }
 
 /** Farbüberzug für die Außenwelt je Tageszeit (rgba) oder null. */

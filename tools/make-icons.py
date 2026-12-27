@@ -21,54 +21,62 @@ def put(x, y, color):
         px[x, y] = ImageColor.getrgb(color)   # "#rrggbb" -> (r, g, b)
 
 
-# --- Nachthimmel: Farbbänder von oben nach unten ---
+# --- Nachthimmel: dunkles Lila nach unten heller ---
 for y in range(GRID):
-    color = "#0d1033" if y < 9 else "#161645" if y < 16 else "#241f66"
+    color = "#0b0718" if y < 8 else "#140c2a" if y < 15 else "#1e1240"
     for x in range(GRID):
         put(x, y, color)
 
 # --- Sterne ---
-for x, y in [(3, 3), (9, 6), (15, 2), (6, 11), (28, 14), (19, 5), (2, 16), (12, 9)]:
+for x, y in [(3, 3), (9, 2), (27, 3), (5, 10), (29, 11), (22, 1), (14, 4)]:
     put(x, y, "#ffffff")
-for x, y in [(20, 2), (4, 7), (26, 4)]:
-    put(x, y, "#9fa8ff")
+for x, y in [(19, 6), (2, 7), (25, 8)]:
+    put(x, y, "#c9a8ff")
 
-# --- Mond (Sichel): großer gelber Kreis minus versetzter Kreis ---
+# --- Portal: wirbelnder lila Ring hinter dem Stein ---
 for y in range(GRID):
     for x in range(GRID):
-        in_moon = math.hypot(x - 23, y - 9) <= 6.2
-        in_cut = math.hypot(x - 26, y - 7) <= 5.4
-        if in_moon and not in_cut:
-            put(x, y, "#f8e27a")
+        d = math.hypot((x - 16) / 1.0, (y - 14) / 1.15)
+        if d <= 11.5:
+            w = math.atan2(y - 14, x - 16) + d * 0.45          # Spirale
+            hell = 0.5 + 0.5 * math.sin(w * 3)
+            if d > 9.8:
+                put(x, y, "#e0b0ff" if hell > 0.6 else "#a050f0")   # leuchtender Rand
+            elif d > 8.6:
+                put(x, y, "#5a1a9a")
+            else:
+                put(x, y, "#7a2ad0" if hell > 0.55 else "#3a0f6a")
 
-# --- Hügel ---
+# --- Boden ---
 for x in range(GRID):
-    top = 25 + round(1.5 * math.cos((x - 22) / 5))
+    top = 26 + round(1.2 * math.cos((x - 16) / 6))
     for y in range(top, GRID):
-        put(x, y, "#14301f" if y > top else "#1f4d2e")
+        put(x, y, "#16301e" if y > top else "#2a5a34")
 
-# --- Monster (kleiner grüner Kobold) ---
-BODY, LIGHT, DARK = "#6fd36a", "#9af08f", "#3f9a44"
+# --- Runenstein: grauer Stein mit leuchtender Rune ---
+STEIN, HELL, DUNKEL, RAND = "#8a8aa0", "#b4b4c8", "#5a5a72", "#1d1a2e"
+for y in range(9, 28):
+    breite = 5 if y > 11 else 4 if y > 9 else 3
+    for x in range(16 - breite - 1, 16 + breite + 1):
+        put(x, y, RAND)
+for y in range(10, 27):
+    breite = 5 if y > 11 else 4 if y > 10 else 3
+    for x in range(16 - breite, 16 + breite):
+        put(x, y, HELL if x < 13 else DUNKEL if x > 18 else STEIN)
+# Rune (leuchtendes Lila): Algiz-Zeichen in einem Kreis
+GLUT, KERN = "#c060ff", "#f4d8ff"
 for y in range(GRID):
     for x in range(GRID):
-        d = math.hypot(x - 12, y - 21)
-        if d <= 5.2:
-            put(x, y, BODY)
-            if d > 4.0 and y > 22:
-                put(x, y, DARK)             # Schatten unten
-            if x - 12 < -1 and y - 21 < -1 and d > 2.5 and d < 4.2:
-                put(x, y, LIGHT)            # Glanzlicht oben links
-# Ohren
-for x, y in [(8, 15), (8, 16), (9, 16), (16, 15), (16, 16), (15, 16)]:
-    put(x, y, BODY)
-# Augen (weiß mit Pupille)
-for ex in (10, 14):
-    put(ex, 20, "#ffffff"); put(ex + 1, 20, "#ffffff")
-    put(ex, 21, "#ffffff"); put(ex + 1, 21, "#ffffff")
-    put(ex + 1, 21, "#1b1b2e")
-# Mund
-for x in (11, 12, 13):
-    put(x, 24, "#1b1b2e")
+        if abs(math.hypot(x - 16, y - 18) - 4.6) < 0.5:
+            put(x, y, GLUT)
+for y in range(14, 23):
+    put(16, y, KERN)
+for i in range(1, 4):
+    put(16 - i, 17 - i, KERN); put(16 + i, 17 - i, KERN)
+
+# Funken
+for x, y in [(9, 12), (23, 16), (8, 20), (24, 10)]:
+    put(x, y, "#f4d8ff")
 
 # --- Ausgabe ---
 OUT.mkdir(parents=True, exist_ok=True)

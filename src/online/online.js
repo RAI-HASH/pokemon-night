@@ -15,6 +15,8 @@ import { waffeFinden } from '../abenteuer/waffenwahl.js';
 import { outfitKey, outfitAusKey } from '../../data/abenteuer/outfits.js';
 import { lookAusProfil } from '../ui/profil.js';
 import { DORF_ANKUNFT } from '../dorf/dorf.js';
+import { MAPS } from '../../data/maps/index.js';
+import { ortVon } from '../systems/weltkarte/weltkarte.js';
 import { saveGame } from '../core/save.js';
 import { pill } from '../ui/theme.js';
 
@@ -258,7 +260,7 @@ export class Online {
       if (!this.partner?.dorf) { g.dialog.open('Dein Mitspieler hat noch kein Dorf gesichert.'); return; }
       g.dorf.besuchDorf = { dorf: this.partner.dorf, profil: this.partner.profil };
       g.dorf.karteNeu();
-      g.warp({ map: 'freundesdorf', ...DORF_ANKUNFT });
+      g.warp({ map: 'freundesdorf', ...(MAPS.freundesdorf?.spawn ?? DORF_ANKUNFT) });
     } catch (e) {
       g.dialog.open(fehlerText(e));
     }
@@ -379,6 +381,53 @@ export class Online {
     this.kanal.send({ type: 'broadcast', event: 'gegnerweg', payload: { id, m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id) } });
   }
 
+  /**
+   * Zu zweit am selben Ort: wer lenkt die Gegner? Der mit der kleineren Nummer ist der „Lenker“ (host),
+   * der andere sieht dieselben Gegner an denselben Plätzen (gast). Allein: null (jeder für sich).
+   */
+  gegnerRolle() {
+    if (!this.kanal || !this.zusammenHier()) return null;
+    return String(this.ich) < String(this.partner?.user_id ?? '') ? 'host' : 'gast';
+  }
+
+  /** Wo ist der andere gerade? Für die Karte: { id (Ort auf der Weltkarte), name, text }. */
+  partnerOrt() {
+    const a = this.andere;
+    if (!a || !this.partnerOnline || performance.now() - a.t > 8000) return null;
+    const name = this.freund()?.name ?? 'Mitspieler';
+    const m = String(a.m ?? '');
+    if (m.startsWith('dorf:') || m.startsWith('haus:')) return { id: 'startdorf', name, text: m.endsWith(String(this.ich)) ? 'in deinem Heimatdorf' : 'im eigenen Heimatdorf' };
+    if (m.startsWith('dg_')) return { id: 'startdorf', name, text: `im Dungeon (${MAPS[m]?.name ?? 'Vorraum'})` };
+    return { id: ortVon(m) ?? 'startdorf', name, text: MAPS[m]?.name ?? m };
+  }
+
+  /** Körpermitte des anderen in Feldern (damit die Gegner auch auf ihn losgehen). */
+  partnerMitte() {
+    const a = this.andere;
+    return this.zusammenHier() && a ? [a.x + 0.5, a.y + 0.6] : null;
+  }
+
+  /** Kampf-Ereignisse sofort schicken: Treffer, Lage der Gegner, Kugeln, Runenfelder. */
+  kampfSenden(art, daten) {
+    if (!this.kanal || !this.zusammenHier()) return;
+    this.kanal.send({ type: 'broadcast', event: 'kampf', payload: { a: art, m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), ...daten } });
+  }
+
+  /** Dungeon: Kammer leer gekämpft / eigene Schatztruhe geöffnet. */
+  dgKlar(n) { if (this.kanal && this.partnerOnline) this.kanal.send({ type: 'broadcast', event: 'dg', payload: { a: 'klar', n } }); }
+  dgTruhe(n) { if (this.kanal && this.partnerOnline) this.kanal.send({ type: 'broadcast', event: 'dg', payload: { a: 'truhe', n } }); }
+
+  /** Kampf-Ereignis vom anderen (nur am selben Ort). */
+  _kampf(p) {
+    if (p.m !== ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) return;
+    const ab = this.g.abenteuer;
+    if (!ab) return;
+    if (p.a === 'treffer') ab.trefferFern(this.g.world, p.id, p.s);
+    else if (p.a === 'lage') ab.lageEmpfangen(this.g.world, p.l);
+    else if (p.a === 'kugeln') ab.kugelnFern(p.l);
+    else if (p.a === 'felder') ab.felderFern(p.l);
+  }
+
   /** Beute vom anderen bekommen. */
   _beuteBekommen(b) {
     const g = this.g;
@@ -419,6 +468,11 @@ export class Online {
     k.on('broadcast', { event: 'beute' }, ({ payload }) => this._beuteBekommen(payload));
     k.on('broadcast', { event: 'gegnerweg' }, ({ payload }) => {        // der andere hat am selben Ort einen Gegner besiegt
       if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.abenteuer?.entfernen(this.g.world, payload.id);
+    });
+    k.on('broadcast', { event: 'kampf' }, ({ payload }) => this._kampf(payload));   // gleiche Gegner, gleiche Treffer (src/abenteuer/abenteuer.js)
+    k.on('broadcast', { event: 'dg' }, ({ payload }) => {                 // Dungeon: Tor offen, Truhe des anderen offen
+      if (payload.a === 'klar') this.g.dungeon?.fernKlar(payload.n);
+      if (payload.a === 'truhe') this.g.dungeon?.fernTruhe(payload.n);
     });
     k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen().catch(() => {}));
     k.on('broadcast', { event: 'projekt' }, ({ payload }) => { if (this.partner) this.partner.dorf = { ...(this.partner.dorf ?? {}), projekt: payload.projekt ?? {} }; });

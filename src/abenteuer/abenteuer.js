@@ -29,6 +29,8 @@ import { SICHERE_ORTE } from '../../data/spielmodus.js';
 import { edelsteinWurf } from '../dorf/schaetze.js';
 import { WAFFEN, START_WAFFE } from '../../data/abenteuer/waffen.js';
 import { gesaet, truheSorte } from './beute.js';
+import { werte } from './ruestung.js';
+import { zeichneRunenkreis } from './runenbild.js';
 import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
 import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
 
@@ -81,8 +83,16 @@ export const GEGNER_ARTEN = {
   schatten: { kp: 2, tempo: 1.9, schaden: 1, farbe: '#4a3a6a', augen: '#ffe060', stoss: true },   // stoss: holt aus und springt dich an
   hopser: { kp: 2, tempo: 5.2, schaden: 1, farbe: '#3a5a6a', augen: '#a0ffe0' },
   spucker: { kp: 2, tempo: 1.3, schaden: 1, farbe: '#6a3a4a', augen: '#ff9a60' },
-  boss: { kp: BOSS_KP, tempo: 0.9, schaden: 2, farbe: '#4a3a6a', augen: '#ff5050', gross: 2 },
+  boss: { kp: BOSS_KP, tempo: 0.9, schaden: 2, farbe: '#4a3a6a', augen: '#ff5050', gross: 2, name: 'Knochenritter' },
+  geist: { kp: 3, tempo: 2.2, schaden: 1, farbe: '#5a6aa0', augen: '#a0f0ff' },                // Nachtgeist: schwebt im Bogen auf dich zu (nachts draußen, im Dungeon)
+  // Bosse im Dungeon der zehn Kammern (data/maps/dungeon.js)
+  flammenschaedel: { kp: 60, tempo: 1.2, schaden: 2, gross: 2, boss: true, name: 'Ignar, der Flammenschädel' },
+  daemonenfuerst: { kp: 140, tempo: 1.35, schaden: 3, gross: 2, boss: true, name: 'Vorgrimm, Fürst der Kammern' },
 };
+
+/** Zustände der Gegner kurz für die Leitung (Mitspieler sieht dieselben Bewegungen). */
+const RICHTUNGEN = ['up', 'down', 'left', 'right'];
+const LEER_WERTE = { herzen: 0, schutz: 0, tempo: 0, gier: 0, heil: 0, dornen: 0, staerke: 0 };
 
 export class Abenteuer {
   /**
@@ -126,6 +136,16 @@ export class Abenteuer {
     this.wackeln = 0;
     this.time = 0;
     this._spieler = null;
+    this.felder = [];             // Runenfelder des Dämonenfürsten: explodieren nach kurzer Zeit
+    this.runen = [];              // leuchtende Runenkreise (Meteor-Einschlag, Bosszauber)
+    this.nacht = null;            // () => 0..1: wie dunkel es draußen ist (nachts mehr und stärkere Gegner)
+    this.dgLeer = null;           // (map) => true: diese Kammer ist in diesem Lauf schon leer gekämpft
+    this.onDgTruhe = null;        // (fund, eigene) => void: Schatztruhe hinter dem Dämonentor angefasst
+    this.netz = null;             // { rolle(): 'host'|'gast'|null, partner(): [x,y]|null, senden(art, daten) }: zu zweit am selben Ort
+    this._w = LEER_WERTE;
+    this._lageT = -9;
+    this._lageZeit = 0;
+    this._rufZahl = 0;
   }
 
   get herzen() { return this.flags.herzen; }
@@ -144,7 +164,7 @@ export class Abenteuer {
   }
 
   /** Bonus-Schaden: Waffe plus Schwert aus der Schmiede. */
-  _bonus() { return (this.waffe().bonus ?? 0) + (this.staerke?.() ?? 0); }
+  _bonus() { return (this.waffe().bonus ?? 0) + (this.staerke?.() ?? 0) + (this._w.staerke ?? 0); }
 
   /** Alle Herzen wieder voll (Pflegehaus, Gasthof, Aufwachen). */
   heilen() { this.herzen.hp = this.herzen.max; }
@@ -160,20 +180,36 @@ export class Abenteuer {
     this.blitze = [];
     this.funde = [];
     this.teilchen = [];
+    this.felder = [];
+    this.runen = [];
     this.schlag = null;
     this.laden = null;
     this.schub = { x: 0, y: 0 };
     const m = world.map;
-    this._stufe = gefahr(m);
+    this._stufe = m.dg ? m.dg.stufe ?? 1 : gefahr(m);
+    this._muenzFaktor = m.dg?.kammer ? 2 + m.dg.kammer : 1;              // Dungeon: Münzen sind viel mehr wert (Farm-Paradies)
+    this._lageT = -9;
+    this._rufZahl = 0;
     for (const h of HERZTEILE) {                                          // Herzteile liegen, bis man sie aufhebt
       if (h.map === m.id && !this.flags.taken?.[h.id]) this.funde.push({ x: h.x, y: h.y, art: 'herzteil', id: h.id, t: 0 });
     }
     if (m.boss && !this.flags.set?.[m.boss.flag]) this.gegner.push(this._neu('boss', m.boss.x, m.boss.y));
+    const leer = !!this.dgLeer?.(m);                                     // Dungeon: in diesem Lauf schon besiegt
+    if (m.dgBoss && !leer) {
+      const b = this._neu(m.dgBoss.art, m.dgBoss.x, m.dgBoss.y, m.gegnerStufe ?? 1);
+      b.id = `${m.id}:boss`;
+      this.gegner.push(b);
+    }
     if (m.gegner) {                                                       // Dungeons: Gegner stehen an festen Plätzen
-      for (const g of m.gegner) {
-        const [x, y, art] = Array.isArray(g) ? g : [g.x, g.y, g.art];
-        if (!blockiert(world, x, y, true)) this.gegner.push(this._neu(art ?? 'schatten', x, y));
-      }
+      if (leer) return;
+      m.gegner.forEach((g, i) => {
+        const [x, y, art, elite] = Array.isArray(g) ? g : [g.x, g.y, g.art, g.elite];
+        if (blockiert(world, x, y, true)) return;
+        const e = this._neu(art ?? 'schatten', x, y, m.gegnerStufe ?? 1);
+        e.id = `${m.id}:g${i}`;                                           // feste Nummer: beide Spieler meinen denselben Gegner
+        if (elite) { e.elite = true; e.kp = e.kpMax = Math.round(e.kp * 2.5); }
+        this.gegner.push(e);
+      });
       return;
     }
     if (SICHERE_ORTE.has(m.id) || m.fly || DOERFER.has(m.id)) return;   // Startdorf, Städte und Dörfer: keine Gegner zwischen den Leuten
@@ -187,16 +223,18 @@ export class Abenteuer {
         felder.push([x, y]);
       }
     }
-    const stufe = gefahr(m);                                             // weiter draußen: mehr und stärkere Gegner
-    const n = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
-    const arten = stufe >= 3 ? ['schatten', 'schatten', 'hopser', 'spucker', 'spucker'] : ['schatten', 'schatten', 'hopser', 'spucker'];
+    const nacht = (this.nacht?.() ?? 0) > 0.5 && !m.indoor && !m.cave;   // nachts: mehr Kreaturen, stärker, Nachtgeister
+    const stufe = Math.min(6, gefahr(m) + (nacht ? 1 : 0));              // weiter draußen: mehr und stärkere Gegner
+    const n0 = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
+    const n = nacht ? Math.round(n0 * 1.6) + 1 : n0;
+    const arten = [...(stufe >= 3 ? ['schatten', 'schatten', 'hopser', 'spucker', 'spucker'] : ['schatten', 'schatten', 'hopser', 'spucker']), ...(nacht ? ['geist', 'geist', 'geist'] : [])];
     for (let i = 0; i < n && felder.length; i++) {
       const [x, y] = felder.splice(Math.floor(rnd() * felder.length), 1)[0];
       const art = arten[Math.floor(rnd() * arten.length)];
       if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 6) continue;   // nicht direkt neben dir
       const g = this._neu(art, x, y, stufe);
       g.id = `${m.id}:${i}`;
-      if (rnd() < 0.06 + stufe * 0.02) { g.elite = true; g.kp = g.kpMax = Math.round(g.kp * 2.5); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
+      if (rnd() < (0.06 + stufe * 0.02) * (nacht ? 2 : 1)) { g.elite = true; g.kp = g.kpMax = Math.round(g.kp * 2.5); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
       this.gegner.push(g);
     }
     if (z != null && m.encounters && !m.indoor && !this.flags.truhen?.[m.id]?.includes?.(z)) this._truheSetzen(world, gesaet(`truhe:${m.id}:${z}`), z, stufe);
@@ -222,7 +260,7 @@ export class Abenteuer {
 
   /** Der Mitspieler hat einen Gegner besiegt: hier auch verschwinden lassen. Beim Boss gilt er für beide als besiegt (Beute für jeden). */
   entfernen(world, id) {
-    const g = this.gegner.find((x) => x.id === id || (x.boss && id === 'boss'));
+    const g = this.gegner.find((x) => x.id === id || (x.boss && id === 'boss'));   // Bosse heißen auf der Leitung einfach 'boss'
     if (!g) return;
     if (g.boss) { this._gegnerGetroffen(world, g, 999, 0, 0, { nach: true, fern: true }); return; }
     this.gegner.splice(this.gegner.indexOf(g), 1);
@@ -233,12 +271,13 @@ export class Abenteuer {
 
   _neu(art, x, y, stufe = 1) {
     const a = GEGNER_ARTEN[art];
-    const kp = art === 'boss' ? a.kp : a.kp + (stufe - 1);
-    return { art, boss: art === 'boss', fx: x, fy: y, vx: 0, vy: 0, kp, kpMax: kp, stufe, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0, id: `${art}${x}_${y}_${Math.floor(this.zufall() * 1e6)}` };
+    const boss = art === 'boss' || !!a.boss;
+    const kp = boss ? a.kp : a.kp + (stufe - 1);
+    return { art, boss, fx: x, fy: y, vx: 0, vy: 0, kp, kpMax: kp, stufe, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0, id: `${art}${x}_${y}_${Math.floor(this.zufall() * 1e6)}` };
   }
 
   /** Schaden eines Gegners an dir (halbe Herzen): weiter draußen trifft es härter. */
-  _gegnerSchaden(g) { return GEGNER_ARTEN[g.art].schaden + ((g.stufe ?? 1) >= 4 ? 1 : 0); }
+  _gegnerSchaden(g) { return GEGNER_ARTEN[g.art].schaden + ((g.stufe ?? 1) >= 4 ? 1 : 0) + ((g.stufe ?? 1) >= 6 && !g.boss ? 1 : 0); }
 
   /** A gedrückt und vor dir ist nichts zum Reden: Schwertschlag (Krieger) oder Arkankugel (Magier). */
   schwert(world) {
@@ -361,6 +400,19 @@ export class Abenteuer {
     if (this.stopp > 0) { this.stopp -= dt; return false; }            // Treffer-Stopp: alles hält kurz an
     this.unverwundbar = Math.max(0, this.unverwundbar - dt);
     const p = world.p;
+    this._w = werte(this.flags);                                         // Rüstung und Waffe: Wirkungen für dieses Bild
+    if (this._w.heil) {                                                  // Lebensstein: heilt langsam von selbst
+      this._heilT = (this._heilT ?? 0) + dt;
+      if (this._heilT >= this._w.heil) {
+        this._heilT = 0;
+        if (this.herzen.hp < this.herzen.max) { this.herzen.hp++; this._heilFunken(p); }
+      }
+    }
+    const aura = this.waffe().aura;                                      // exotische Waffe: schimmernde Aura
+    if (aura && Math.floor(this.time * 14) !== Math.floor((this.time - dt) * 14)) {
+      const [ax, ay] = this._mitte(p);
+      this.teilchen.push({ x: ax + (this.zufall() - 0.5) * 0.9, y: ay + (this.zufall() - 0.3) * 0.7, vx: 0, vy: -1.4, farbe: this.zufall() < 0.5 ? aura : '#ffffff', t: 0, dauer: 0.5, fall: -0.1 });
+    }
 
     // --- Schwert, Wirbelattacke, Zauber ---
     const aGehalten = !!input?.isDown?.('a');
@@ -440,7 +492,7 @@ export class Abenteuer {
       const v = input.vec ?? { x: 0, y: 0 };
       const schlaegt = !!this.schlag;
       const sp = this.sprint;
-      const tempo = sp ? sp.weite / sp.dauer : this.schild ? 0 : this.sprintLaden ? LAUF * 0.25 : schlaegt ? LAUF * 0.3 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') ? RENNEN : LAUF);
+      const tempo = (sp ? sp.weite / sp.dauer : this.schild ? 0 : this.sprintLaden ? LAUF * 0.25 : schlaegt ? LAUF * 0.3 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') ? RENNEN : LAUF)) * (sp ? 1 : 1 + (this._w.tempo ?? 0));
       const richtung = sp ? { x: Math.cos(sp.winkel), y: Math.sin(sp.winkel) } : v;
       stop = laufe(world, dt, { v: richtung, tempo, dreh: !sp && !this.sprintLaden && !this.laden && !this.schlag && !this.wurf, schub: this.schub });
     }
@@ -449,7 +501,21 @@ export class Abenteuer {
 
     // --- Gegner ---
     const [px, py] = this._mitte(p);
-    for (const g of [...this.gegner]) this._gegnerZug(world, g, dt, px, py);
+    const rolle = this.netz?.rolle?.() ?? null;
+    if (rolle === 'gast' && this.time - this._lageT < 1.5) {              // zu zweit: der andere lenkt die Gegner, hier laufen sie nur nach
+      for (const g of [...this.gegner]) this._gastZug(world, g, dt);
+    } else {
+      const fremd = rolle ? this.netz.partner?.() : null;                  // Gegner gehen auf den, der näher ist
+      for (const g of [...this.gegner]) {
+        let zx = px, zy = py;
+        if (fremd) { const [gx, gy] = this._mitte(g); if (Math.hypot(fremd[0] - gx, fremd[1] - gy) < Math.hypot(px - gx, py - gy)) [zx, zy] = fremd; }
+        this._gegnerZug(world, g, dt, zx, zy);
+      }
+      if (rolle === 'host') this._lageSenden(world, dt);
+    }
+
+    // --- Runenfelder (Dämonenfürst) und Runenkreise ---
+    if (this._felder(world, dt, px, py)) return true;
 
     // --- eigene Geschosse (Magier) ---
     this._geschosse(world, dt);
@@ -494,6 +560,7 @@ export class Abenteuer {
             continue;
           }
           if (this._autsch(gx, gy, this._gegnerSchaden(g))) return true;
+          if (this._w.dornen && this.gegner.includes(g)) this._gegnerGetroffen(world, g, this._w.dornen, gx - px, gy - py, { farbe: '#c8ff80' });   // Dornenrüstung
           break;
         }
       }
@@ -503,6 +570,11 @@ export class Abenteuer {
     for (const f of this.funde) f.t += dt;
     this.funde = this.funde.filter((f) => {
       if (f.art === 'truheAuf') return f.t < 1.2;                         // offene Truhe: kurz stehen lassen, dann weg
+      if (f.art === 'truheLeer') return true;                             // Truhe des Mitspielers, schon geöffnet: bleibt offen stehen
+      if (f.art === 'truhe' && f.dg?.fremd) {                             // Truhe des Mitspielers: gehört ihm
+        if (Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.85 && this.time - (this._fremdT ?? -9) > 2.5) { this._fremdT = this.time; this.onDgTruhe?.(f, false); }
+        return true;
+      }
       if (f.t >= (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) && f.art !== 'container' && f.art !== 'herzteil' && f.art !== 'truhe') return false;   // Herzcontainer, Herzteile und Truhen bleiben liegen, Edelsteine länger
       if (f.art === 'truhe' && Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.85) {   // Truhe: anfassen = aufmachen
         if (f.z != null) { this.flags.truhen ??= {}; this.flags.truhen[world.map.id] = [f.z]; }   // Welt-Truhe: erst im nächsten Abschnitt wieder (Elite-Truhen zählen nicht)
@@ -514,7 +586,7 @@ export class Abenteuer {
         this.ringe.push({ x: f.x + 0.5, y: f.y + 0.5, t: 0, dauer: 0.4, gross: 1.2, farbe: '#ffe080' });
         this.funde.push({ x: f.x, y: f.y, art: 'truheAuf', t: 0 });
         this.ton('fund');
-        this.onTruhe?.(f.stufe ?? 1, f.sorte ?? 'holz');
+        if (f.dg) this.onDgTruhe?.(f, true); else this.onTruhe?.(f.stufe ?? 1, f.sorte ?? 'holz');
         return false;
       }
       if (f.art === 'truhe') return true;
@@ -539,6 +611,8 @@ export class Abenteuer {
     this.ringe = this.ringe.filter((r) => r.t < r.dauer);
     for (const b of this.blitze) b.t += dt;
     this.blitze = this.blitze.filter((b) => b.t < 0.18);
+    for (const r of this.runen) r.t += dt;
+    this.runen = this.runen.filter((r) => r.t < r.dauer);
     return stop;
   }
 
@@ -563,12 +637,30 @@ export class Abenteuer {
       if (g.brennt <= 0 && this.gegner.includes(g)) { const [bx, by] = this._mitte(g); this._gegnerGetroffen(world, g, 1, 0, 0, { nach: true }); this._wolke(bx - 0.5, by - 0.5, '#ff8a30', 6); }
       if (!this.gegner.includes(g)) return;
     }
+    if (g.gift > 0) {                                                     // Gift: drei Mal ein Schaden, grüne Bläschen
+      g.giftT = (g.giftT ?? 0.5) - dt;
+      if (Math.floor(g.t * 8) % 2) this.teilchen.push({ x: g.fx + 0.3 + this.zufall() * 0.4, y: g.fy + 0.3, vx: 0, vy: -1.6, farbe: this.zufall() < 0.5 ? '#7ae060' : '#c8ff90', t: 0, dauer: 0.35, fall: -0.1 });
+      if (g.giftT <= 0) { g.giftT = 0.5; g.gift--; this._gegnerGetroffen(world, g, 1, 0, 0, { nach: true, element: 'gift' }); }
+      if (!this.gegner.includes(g)) return;
+    }
     g.langsam = Math.max(0, (g.langsam ?? 0) - dt);
     if (g.benommen > 0) { g.benommen -= dt; return; }
     const [gx, gy] = this._mitte(g);
     const dx = px - gx, dy = py - gy;
     const dist = Math.hypot(dx, dy) || 0.001;
     const sieht = dist < 6.5 && this._sicht(world, gx, gy, px, py);
+    if (a.boss && g.art !== 'boss') { this._bossZug(world, g, dt, dx, dy, dist, a); return; }
+    if (g.art === 'geist') {                                              // Nachtgeist: spürt dich von weit her und schwebt im Bogen auf dich zu
+      const nah = dist < 9;
+      const w = this.time * 2.2 + g.fx * 0.7;
+      const zx = nah ? dx / dist + Math.cos(w) * 0.55 : Math.cos(w * 0.4), zy = nah ? dy / dist + Math.sin(w) * 0.55 : Math.sin(w * 0.4);
+      const l = Math.hypot(zx, zy) || 1;
+      const t = a.tempo * (1 + ((g.stufe ?? 1) - 1) * 0.06) * (g.langsam > 0 ? 0.45 : 1) * (nah ? 1 : 0.35);
+      bewege(world, g, (zx / l) * t * dt, (zy / l) * t * dt, { gegner: true });
+      g.laeuft = 0.15; g.weg = (g.weg ?? 0) + t * dt;
+      g.dir = Math.abs(zx) > Math.abs(zy) ? (zx < 0 ? 'left' : 'right') : (zy < 0 ? 'up' : 'down');
+      return;
+    }
     let ziel = null;                                                      // { x, y }: Richtung, in die er läuft
     let tempo = a.tempo * (1 + ((g.stufe ?? 1) - 1) * 0.07) * (g.langsam > 0 ? 0.45 : 1);
     if (a.stoss) {                                                        // Skelettkrieger: holt kurz aus (blinkt rot), dann springt er dich an
@@ -634,7 +726,7 @@ export class Abenteuer {
         if (g.t >= ZAUBER_DAUER) {
           g.zustand = 'ruhe';
           g.cool = 2 + this.zufall() * 0.6;
-          this.kugeln.push({ fx: g.fx, fy: g.fy - 0.1, vx: (dx / dist) * 4.2, vy: (dy / dist) * 4.2, t: 0 });
+          this._kugelNeu([{ fx: g.fx, fy: g.fy - 0.1, vx: (dx / dist) * 4.2 * (1 + ((g.stufe ?? 1) - 1) * 0.05), vy: (dy / dist) * 4.2 * (1 + ((g.stufe ?? 1) - 1) * 0.05) }]);
           this.ton('schuss');
         }
         return;
@@ -808,6 +900,8 @@ export class Abenteuer {
     this.wackeln = Math.max(this.wackeln, 0.32);
     this.stopp = Math.max(this.stopp, 0.09);
     const rad = k.radius ?? FELS_RADIUS;
+    this.runen.push({ x: k.x, y: k.y, t: 0, dauer: 1.5, r: rad * 1.15, farbe: '#b040ff' });   // Runenkreis mit Pentagramm am Einschlag
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; this.teilchen.push({ x: k.x + Math.cos(a) * rad, y: k.y + Math.sin(a) * rad * 0.6, vx: 0, vy: -2.2, farbe: i % 2 ? '#d080ff' : '#ff4ad0', t: 0, dauer: 0.8, fall: -0.15 }); }
     this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.4, gross: rad * 1.25, farbe: '#e8d0a0' });
     this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.25, gross: rad * 0.7, farbe: k.farbe?.[0] ?? '#ffffff' });
     if ((k.gross ?? 1) >= 2) this.ringe.push({ x: k.x, y: k.y, t: -0.06, dauer: 0.5, gross: rad * 1.6, farbe: k.farbe?.[1] ?? '#ffffff' });
@@ -841,19 +935,26 @@ export class Abenteuer {
   }
 
   _gegnerGetroffen(world, g, schaden, rx, ry, o = {}) {
+    const eigen = !o.fern && !o.nach;                                     // eigener, direkter Treffer (nicht Nachbrennen, nicht vom Mitspieler)
+    const waffe = eigen ? this.waffe() : null;
+    if (waffe?.krit && this.zufall() < waffe.krit) { schaden *= 2; o = { ...o, krit: true, stark: true }; }   // Volltreffer
     g.kp -= schaden;
     g.aua = 0.25;
     const [gx, gy] = this._mitte(g);
-    if (!o.fern) this.zahlen.push({ x: gx, y: gy - 0.5, n: schaden, t: 0, stark: !!o.stark, farbe: o.element === 'feuer' ? '#ffb050' : o.element === 'eis' ? '#a8e8ff' : o.element === 'blitz' ? '#fff070' : '#ffffff' });
+    if (!o.fern) this.netz?.senden?.('treffer', { id: g.boss ? 'boss' : g.id, s: schaden });   // der Mitspieler zieht dieselben Lebenspunkte ab
+    if (!o.fern) this.zahlen.push({ x: gx, y: gy - 0.5, n: schaden, t: 0, stark: !!o.stark, krit: !!o.krit, farbe: o.krit ? '#ffd040' : o.element === 'feuer' ? '#ffb050' : o.element === 'eis' ? '#a8e8ff' : o.element === 'blitz' ? '#fff070' : o.element === 'gift' ? '#9aff70' : o.element === 'seele' ? '#e0a0ff' : '#ffffff' });
+    if (o.krit) { this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.3, gross: 1.4, farbe: '#ffd040' }); this.wackeln = Math.max(this.wackeln, 0.2); }
+    if (waffe?.raub && this.herzen.hp < this.herzen.max && this.zufall() < waffe.raub) { this.herzen.hp++; this._heilFunken(this._spieler); }   // Lebensraub
     if (!o.nach) {
       const l = Math.hypot(rx, ry) || 1;
       const wucht = (g.boss ? 2.5 : 9) * (o.stark ? 1.4 : 1) * (o.element === 'wucht' ? 1.8 : 1) * (o.sanft ? 0.4 : 1);   // Rundumschlag: nur ein kleines Stück zurück
       g.vx = (rx / l) * wucht; g.vy = (ry / l) * wucht;
-      g.benommen = g.boss ? Math.max(g.benommen, 0.15) : 0.35;
-      if (g.boss && g.zustand !== 'ansturm') g.zustand = 'ruhe';
+      g.benommen = g.boss ? Math.max(g.benommen, GEGNER_ARTEN[g.art].boss ? 0.04 : 0.15) : 0.35;   // Dungeon-Bosse lassen sich vom Dauerfeuer nicht festhalten
+      if (g.art === 'boss' && g.zustand !== 'ansturm') g.zustand = 'ruhe';
       if (g.art === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
       if (g.zustand === 'zauber' || g.zustand === 'ausholen' || g.zustand === 'stoss') { if (!g.boss) { g.zustand = 'ruhe'; g.cool = 0.8; } }   // Treffer unterbricht Zauber und Ausholen
       if (o.element === 'feuer') g.brennt = 1.1;
+      if (o.element === 'gift') { g.gift = 3; g.giftT = 0.5; }
       if (o.element === 'eis') { g.langsam = 2.2; this._wolke(gx - 0.5, gy - 0.5, '#c8f0ff', 5); }
       if (o.element === 'blitz' && !o.kette) {                          // Blitz springt zum nächsten Gegner
         const n = this.gegner.filter((h) => h !== g).map((h) => [h, Math.hypot(this._mitte(h)[0] - gx, this._mitte(h)[1] - gy)]).filter(([, d]) => d < 3).sort((a, b) => a[1] - b[1])[0];
@@ -874,16 +975,22 @@ export class Abenteuer {
     this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.35, gross: 1.5, farbe: '#ffe8a0' });
     if (!o.fern) this.onGegnerWeg?.(g.boss ? 'boss' : g.id);
     this.gegner.splice(this.gegner.indexOf(g), 1);
+    if (o.element === 'seele' && !o.fern && !g.boss) this._seelenKnall(world, gx, gy);   // Seelenwaffe: der Besiegte explodiert
     if (g.boss) {                                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
       this.flags.set ??= {};
-      this.flags.set[world.map.boss.flag] = true;
-      this._wolke(g.fx, g.fy - 0.4, '#ece6d6', 26);                       // der Knochenritter zerfällt
-      this._wolke(g.fx, g.fy - 0.4, '#e8c040', 14);
-      this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'container', t: 0 });
+      if (world.map.boss) this.flags.set[world.map.boss.flag] = true;
+      const [f1, f2] = ZERFALL[g.art] ?? ['#ece6d6', '#e8c040'];
+      this._wolke(g.fx, g.fy - 0.4, f1, 26);                              // der Boss zerfällt
+      this._wolke(g.fx, g.fy - 0.4, f2, 14);
+      if (!world.map.dg) this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'container', t: 0 });
+      else {                                                              // Dungeon-Boss: Münzregen statt Herzcontainer
+        for (let i = 0; i < 14; i++) this.funde.push({ x: g.fx + Math.cos(i * 0.45) * (1 + (i % 3) * 0.5), y: g.fy + Math.sin(i * 0.45) * (1 + (i % 3) * 0.5), art: 'muenze', wert: Math.round((20 + this._stufe * 10) * (1 + (this._w.gier ?? 0))), t: 0 });
+        this.runen.push({ x: gx, y: gy + 0.2, t: 0, dauer: 2.2, r: 3, farbe: '#ff3a5a' });
+      }
       this.wackeln = 0.5;
       this.stopp = 0.25;
       this.ton('boss');
-      this.onBoss?.(Math.round(g.fx), Math.round(g.fy));
+      this.onBoss?.(Math.round(g.fx), Math.round(g.fy), g.art);
     } else {
       const [f1, f2] = ZERFALL[g.art] ?? ['#5a4a7a', '#5a4a7a'];       // Skelett zerfällt in Knochen, Magier in Funken
       this._wolke(g.fx, g.fy, f1, 7);
@@ -893,6 +1000,215 @@ export class Abenteuer {
       this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art);
       this.ton('weg');
     }
+  }
+
+  // ---------------- Dungeon-Bosse ----------------
+
+  /** Flammenschädel (Kammer 5) und Dämonenfürst (Kammer 10): eigene Angriffe, wütender bei wenig Lebenspunkten, rufen Verstärkung. */
+  _bossZug(world, g, dt, dx, dy, dist, a) {
+    const f = g.kp / g.kpMax;
+    const fuerst = g.art === 'daemonenfuerst';
+    const wut = fuerst ? (f < 0.33 ? 1.5 : f < 0.66 ? 1.22 : 1) : (f < 0.5 ? 1.35 : 1);
+    if ((!g.ruf1 && f < (fuerst ? 0.66 : 0.5)) || (fuerst && !g.ruf2 && f < 0.33)) {   // Verstärkung rufen
+      if (!g.ruf1) g.ruf1 = true; else g.ruf2 = true;
+      this._rufen(world, g, fuerst ? ['spucker', 'spucker', 'schatten', 'geist'] : ['schatten', 'schatten', 'hopser']);
+      this.wackeln = Math.max(this.wackeln, 0.3);
+      this.ton('boss');
+      this.runen.push({ x: g.fx + 0.5, y: g.fy + 0.6, t: 0, dauer: 1.2, r: 2.4, farbe: '#ff3a5a' });
+    }
+    const zu = () => { g.zustand = 'ruhe'; g.t = 0; g.cool = (fuerst ? 1.4 : 1.8) / wut; };
+    if (g.zustand === 'ausholen') { if (g.t >= 0.5 / wut) { g.zustand = 'sturz'; g.t = 0; this.ton('ansturm'); } return; }
+    if (g.zustand === 'sturz') {                                          // Sturzflug (Schädel) oder Ansturm (Fürst) in deine Richtung
+      const v = (fuerst ? 9 : 8) * wut;
+      const st = bewege(world, g, g.sx * v * dt, g.sy * v * dt, { gegner: true });
+      g.laeuft = 0.15; g.weg = (g.weg ?? 0) + v * dt;
+      if (Math.floor(g.t * 30) % 2) this.teilchen.push({ x: g.fx + 0.5, y: g.fy + 0.6, vx: -g.sx * 2, vy: -g.sy * 2, farbe: fuerst ? '#ff3a5a' : '#ff8a20', t: 0, dauer: 0.35, fall: 0 });
+      if (st.x || st.y || g.t > 0.6) {
+        if (st.x || st.y) { g.benommen = 0.9 / wut; this.wackeln = Math.max(this.wackeln, 0.25); this._wolke(g.fx, g.fy, '#8f897b', 10); this.ton('treffer'); }
+        zu();
+      }
+      return;
+    }
+    if (g.zustand === 'zauber') {                                         // Feuerring: Kugeln in alle Richtungen
+      if (g.t >= 0.7) {
+        const n = fuerst ? 14 : 10, d = this.time;
+        this._kugelNeu(Array.from({ length: n }, (_, i) => { const w = d + (i / n) * Math.PI * 2; return { fx: g.fx, fy: g.fy - 0.1, vx: Math.cos(w) * 3.6, vy: Math.sin(w) * 3.6, art: 'feuer' }; }));
+        this.ringe.push({ x: g.fx + 0.5, y: g.fy + 0.4, t: 0, dauer: 0.35, gross: 2, farbe: '#ff8a20' });
+        this.ton('schuss');
+        zu();
+      }
+      return;
+    }
+    if (g.zustand === 'spirale') {                                        // Dämonenfürst: Feuerspirale
+      g.spT = (g.spT ?? 0) - dt;
+      if (g.spT <= 0) {
+        g.spT = 0.09 / wut;
+        const w = g.t * 6.5;
+        this._kugelNeu([0, Math.PI].map((o) => ({ fx: g.fx, fy: g.fy - 0.1, vx: Math.cos(w + o) * 3.8, vy: Math.sin(w + o) * 3.8, art: 'feuer' })));
+      }
+      if (g.t >= 1.8) zu();
+      return;
+    }
+    if (g.zustand === 'runen') {                                          // Dämonenfürst: Runenkreise unter euren Füßen, gleich explodieren sie
+      if (g.t >= 0.6) {
+        const ziele = [this._mitte(this._spieler), this.netz?.partner?.()].filter(Boolean);
+        const liste = [];
+        for (const [zx, zy] of ziele) {
+          liste.push({ x: zx, y: zy, r: 1.25 });
+          for (let i = 0; i < (f < 0.5 ? 3 : 2); i++) { const w = this.zufall() * Math.PI * 2, d = 1.6 + this.zufall() * 1.6; liste.push({ x: zx + Math.cos(w) * d, y: zy + Math.sin(w) * d, r: 1.15 }); }
+        }
+        this._feldNeu(liste);
+        zu();
+      }
+      return;
+    }
+    g.cool -= dt;                                                         // Ruhe: schweben (Schädel) oder schreiten (Fürst)
+    const w = this.time * 1.7;
+    const zx = dx / dist + (fuerst ? 0 : Math.cos(w) * 0.9), zy = dy / dist + (fuerst ? 0 : Math.sin(w) * 0.9);
+    const l = Math.hypot(zx, zy) || 1;
+    const t = a.tempo * wut * (dist < 1.6 ? 0.2 : 1);
+    bewege(world, g, (zx / l) * t * dt, (zy / l) * t * dt, { gegner: true });
+    g.laeuft = 0.15; g.weg = (g.weg ?? 0) + t * dt;
+    g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    if (g.cool > 0) return;
+    g.zug = (g.zug ?? 0) + 1;
+    g.t = 0;
+    const plan = fuerst ? ['runen', 'ausholen', 'spirale', 'runen', 'zauber', 'ausholen'] : ['zauber', 'zauber', 'ausholen'];
+    g.zustand = plan[g.zug % plan.length];
+    if (g.zustand === 'ausholen') { g.sx = dx / dist; g.sy = dy / dist; }
+  }
+
+  /** Boss ruft Verstärkung: Gegner erscheinen in roten Wolken um ihn herum. */
+  _rufen(world, g, arten) {
+    arten.forEach((art, i) => {
+      const w = (i / arten.length) * Math.PI * 2 + 0.4;
+      for (let d = 2; d <= 4; d++) {
+        const x = Math.round(g.fx + Math.cos(w) * d), y = Math.round(g.fy + Math.sin(w) * d);
+        if (blockiert(world, x, y, true)) continue;
+        const e = this._neu(art, x, y, g.stufe ?? 1);
+        e.id = `${world.map.id}:r${++this._rufZahl}`;
+        e.cool = 1.2; e.benommen = 0.6;
+        this.gegner.push(e);
+        this._wolke(x, y, '#ff3a5a', 8);
+        break;
+      }
+    });
+  }
+
+  /** Gegnerische Kugeln (Magier, Bosse). Zu zweit schickt der Lenker sie auch zum anderen. */
+  _kugelNeu(liste) {
+    for (const k of liste) this.kugeln.push({ fx: k.fx, fy: k.fy, vx: k.vx, vy: k.vy, art: k.art, t: 0 });
+    if (this.netz?.rolle?.() === 'host') this.netz.senden?.('kugeln', { l: liste.map((k) => [+k.fx.toFixed(2), +k.fy.toFixed(2), +k.vx.toFixed(2), +k.vy.toFixed(2), k.art === 'feuer' ? 1 : 0]) });
+  }
+
+  kugelnFern(l) { for (const [fx, fy, vx, vy, f] of l ?? []) this.kugeln.push({ fx, fy, vx, vy, art: f ? 'feuer' : undefined, t: 0 }); }
+
+  /** Runenfelder: erst leuchten sie auf, nach gut einer Sekunde explodieren sie. */
+  _feldNeu(liste) {
+    for (const f of liste) this.felder.push({ x: f.x, y: f.y, r: f.r, t: 0, dauer: 1.1 });
+    this.ton('zauber');
+    if (this.netz?.rolle?.() === 'host') this.netz.senden?.('felder', { l: liste.map((f) => [+f.x.toFixed(2), +f.y.toFixed(2), f.r]) });
+  }
+
+  felderFern(l) { for (const [x, y, r] of l ?? []) this.felder.push({ x, y, r, t: 0, dauer: 1.1 }); }
+
+  _felder(world, dt, px, py) {
+    for (const f of this.felder) {
+      f.t += dt;
+      if (f.t < f.dauer || f.knall) continue;
+      f.knall = true;
+      this.wackeln = Math.max(this.wackeln, 0.22);
+      this.ringe.push({ x: f.x, y: f.y, t: 0, dauer: 0.35, gross: f.r * 1.4, farbe: '#ff3a5a' }, { x: f.x, y: f.y, t: -0.05, dauer: 0.3, gross: f.r, farbe: '#ffd0e0' });
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.teilchen.push({ x: f.x, y: f.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 - 2, farbe: i % 2 ? '#ff3a5a' : '#c060ff', t: 0, dauer: 0.45, fall: 0.6 }); }
+      this.ton('krach');
+      if (!world.p.sprung && !this.sprint && Math.hypot(px - f.x, py - f.y) < f.r && this._autsch(f.x, f.y, 2)) return true;
+    }
+    this.felder = this.felder.filter((f) => f.t < f.dauer + 0.3);
+    return false;
+  }
+
+  /** Seelenwaffe: ein besiegter Gegner explodiert in violettem Licht und trifft die um ihn herum. */
+  _seelenKnall(world, x, y) {
+    this.ringe.push({ x, y, t: 0, dauer: 0.4, gross: 1.8, farbe: '#c060ff' });
+    this.runen.push({ x, y, t: 0, dauer: 0.8, r: 1.6, farbe: '#c060ff' });
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; this.teilchen.push({ x, y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, farbe: i % 2 ? '#f0d8ff' : '#c060ff', t: 0, dauer: 0.35, fall: 0 }); }
+    for (const h of [...this.gegner]) {
+      const [hx, hy] = this._mitte(h);
+      if (Math.hypot(hx - x, hy - y) < 1.8) this._gegnerGetroffen(world, h, 2 + Math.floor(this._bonus() / 2), hx - x, hy - y, { element: 'seele', farbe: '#c060ff', stark: true });
+    }
+  }
+
+  /** Grüne Funken und „+♥“ über der Figur (Lebensraub, Lebensstein). */
+  _heilFunken(p) {
+    if (!p) return;
+    const [x, y] = this._mitte(p);
+    this.zahlen.push({ x, y: y - 0.7, n: '+♥', t: 0, farbe: '#8aff9a' });
+    for (let i = 0; i < 6; i++) this.teilchen.push({ x: x + (this.zufall() - 0.5) * 0.6, y: y + 0.2, vx: 0, vy: -2.4, farbe: i % 2 ? '#8aff9a' : '#ffffff', t: 0, dauer: 0.5, fall: -0.1 });
+  }
+
+  // ---------------- Zu zweit: gleiche Gegner, gleiche Treffer ----------------
+
+  /** Mitspieler lenkt die Gegner: hier gleiten sie nur zu den Plätzen, die er schickt. */
+  _gastZug(world, g, dt) {
+    g.t += dt;
+    g.aua = Math.max(0, g.aua - dt);
+    g.laeuft = Math.max(0, (g.laeuft ?? 0) - dt);
+    g.vx = 0; g.vy = 0;
+    const z = g.ziel;
+    if (!z) return;
+    const k = Math.min(1, dt * 12);
+    const ax = g.fx, ay = g.fy;
+    if (Math.hypot(z.x - g.fx, z.y - g.fy) > 3) { g.fx = z.x; g.fy = z.y; } else { g.fx += (z.x - g.fx) * k; g.fy += (z.y - g.fy) * k; }
+    const d = Math.hypot(g.fx - ax, g.fy - ay);
+    if (d > 0.002) { g.laeuft = 0.15; g.weg = (g.weg ?? 0) + d; }
+    g.dir = z.dir;
+    if (g.zustand !== z.z) { g.zustand = z.z; g.t = 0; }
+    g.hoch = z.h;
+    g.benommen = z.b;
+  }
+
+  /** Der Lenker schickt ungefähr zehn Mal pro Sekunde, wo alle Gegner stehen. */
+  _lageSenden(world, dt) {
+    this._lageZeit += dt;
+    if (this._lageZeit < 0.1) return;
+    this._lageZeit = 0;
+    if (!this.gegner.length && this._lageLeer) return;
+    this._lageLeer = !this.gegner.length;
+    const r = (n) => +(+n || 0).toFixed(2);
+    this.netz.senden?.('lage', { l: this.gegner.map((g) => [g.id, g.art, r(g.fx), r(g.fy), RICHTUNGEN.indexOf(g.dir), g.zustand, r(g.hoch), g.elite ? 1 : 0, g.kp, r(Math.max(0, g.benommen))]) });
+  }
+
+  /** Lage vom Lenker: Gegner nachziehen, neue (vom Boss gerufene) anlegen, fehlende entfernen. */
+  lageEmpfangen(world, l) {
+    this._lageT = this.time;
+    const da = new Set();
+    for (const [id, art, x, y, di, z, h, el, kp, b] of l ?? []) {
+      da.add(id);
+      let g = this.gegner.find((e) => e.id === id);
+      if (!g) {
+        if (!GEGNER_ARTEN[art]) continue;
+        g = this._neu(art, x, y, world.map.gegnerStufe ?? this._stufe ?? 1);
+        g.id = id;
+        if (el) { g.elite = true; g.kpMax = Math.round(g.kpMax * 2.5); }
+        this.gegner.push(g);
+        this._wolke(x, y, '#ff3a5a', 6);
+      }
+      g.ziel = { x, y, dir: RICHTUNGEN[di] ?? 'down', z, h, b };
+      g.kp = Math.min(g.kp, kp);
+      g.fehlt = 0;
+    }
+    for (const g of [...this.gegner]) if (!da.has(g.id) && (g.fehlt = (g.fehlt ?? 0) + 1) >= 3) this.entfernen(world, g.id);
+  }
+
+  /** Der Mitspieler hat einen Gegner getroffen: dieselben Lebenspunkte abziehen (Boss-Leiste bleibt gleich). */
+  trefferFern(world, id, s) {
+    const g = this.gegner.find((x) => x.id === id || (x.boss && id === 'boss'));
+    if (g && s > 0 && s < 999) this._gegnerGetroffen(world, g, s, 0, 0, { fern: true, nach: true });
+  }
+
+  /** Schatztruhe des Mitspielers wurde geöffnet: hier auch offen zeigen. */
+  dgTruheAuf(n) {
+    for (const f of this.funde) if (f.art === 'truhe' && f.dg?.fremd && f.dg.kammer === n) f.art = 'truheLeer';
   }
 
   /** Ein Herzteil aufgehoben: mitzählen, bei 4 Teilen gibt es ein neues Herz. */
@@ -925,10 +1241,14 @@ export class Abenteuer {
   /** Mit etwas Glück liegt danach ein Herz oder Münzen da. */
   _fallenLassen(x, y, herzChance, muenzChance) {
     const r = this.zufall();
+    const f = this._muenzFaktor ?? 1, gier = this._w.gier ?? 0;
     if (r < herzChance) this.funde.push({ x, y, art: 'herz', t: 0 });
-    else if (r < herzChance + muenzChance) {
+    else if (r < herzChance + Math.min(0.95, muenzChance * (f > 1 ? 1.8 : 1) * (1 + gier))) {
       const st = this._stufe ?? 1;                                       // weiter draußen sind Münzen mehr wert
-      this.funde.push({ x, y, art: 'muenze', wert: this.zufall() < 0.2 ? 5 * st : st + Math.floor(this.zufall() * 3), t: 0 });
+      const wert = Math.round((this.zufall() < 0.2 ? 5 * st : st + Math.floor(this.zufall() * 3)) * f * (1 + gier));
+      if (f > 1) {                                                        // Dungeon: ein kleiner Münzregen (drei Münzen)
+        for (let i = 0; i < 3; i++) this.funde.push({ x: x + (i - 1) * 0.45, y: y + (i === 1 ? -0.3 : 0.1), art: 'muenze', wert: Math.max(1, Math.round(wert / 3)), t: 0 });
+      } else this.funde.push({ x, y, art: 'muenze', wert, t: 0 });
     }
   }
 
@@ -936,6 +1256,13 @@ export class Abenteuer {
   schaden(n = 1) {
     if (this.unverwundbar > 0 || this.sprint) return false;
     if (this.schild) { this._blocken(); return false; }
+    if (this._w.schutz && this.zufall() < this._w.schutz) {             // Rüstung: der Treffer prallt ab
+      this.unverwundbar = UNVERWUNDBAR * 0.5;
+      const p = this._spieler;
+      if (p) { const [px, py] = this._mitte(p); this.ringe.push({ x: px, y: py, t: 0, dauer: 0.3, gross: 1.1, farbe: '#c8d8ff' }); this.zahlen.push({ x: px, y: py - 0.7, n: 'Abgewehrt', t: 0, farbe: '#c8d8ff' }); }
+      this.ton('block');
+      return false;
+    }
     this.herzen.hp = Math.max(0, this.herzen.hp - n);
     this.unverwundbar = UNVERWUNDBAR;
     this.laden = null;
@@ -1063,16 +1390,19 @@ export class Abenteuer {
     const out = [];
     const p = world.p;
     for (const f of this.funde) {
-      if (!['container', 'herzteil', 'truhe', 'truheAuf'].includes(f.art) && f.t > (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) - 3 && Math.floor(f.t * 8) % 2) continue;   // blinkt, kurz bevor er verschwindet
+      if (!['container', 'herzteil', 'truhe', 'truheAuf', 'truheLeer'].includes(f.art) && f.t > (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) - 3 && Math.floor(f.t * 8) % 2) continue;   // blinkt, kurz bevor er verschwindet
       out.push({ y: f.y - 0.1, draw: () => zeichneFund(ctx, f, f.x * T - camX, f.y * T - camY, T, this.time) });
     }
+    for (const f of this.felder) out.push({ y: -1e9, draw: () => zeichneRunenkreis(ctx, f.x * T - camX, f.y * T - camY, f.r * T, { t: f.t, dauer: f.dauer, farbe: '#ff2a4a', warnung: true, time: this.time }) });
+    for (const r of this.runen) out.push({ y: -1e9 + 1, draw: () => zeichneRunenkreis(ctx, r.x * T - camX, r.y * T - camY, r.r * T, { t: r.t, dauer: r.dauer, farbe: r.farbe, time: this.time }) });
     for (const g of this.gegner) {
       const zittern = g.zustand === 'ausholen' ? Math.sin(this.time * 80) * T * 0.06 : 0;
       const ansturm = g.zustand === 'ansturm';
       const bild = {
         schritt: ansturm ? Math.floor(this.time * 12) : Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung' || ansturm,
         aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
-        benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm,
+        benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm || g.zustand === 'sturz',
+        zustand: g.zustand, anteil: g.kp / g.kpMax,
       };
       out.push({ y: g.fy, draw: () => {
         if (g.elite) {                                                    // Elite: goldene Aura
@@ -1085,7 +1415,7 @@ export class Abenteuer {
         if (g.elite && Math.sin(this.time * 7 + g.fx) > 0.6) { ctx.fillStyle = '#fff4b0'; ctx.fillRect(Math.round((g.fx + 0.2 + (this.time % 1) * 0.6) * T - camX), Math.round((g.fy + 0.1) * T - camY), Math.max(2, T / 16 * 2), Math.max(2, T / 16 * 2)); }
       } });
     }
-    for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time, k.zurueck) });
+    for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time, k.zurueck, k.art) });
     const mx = (p.fx + 0.5) * T - camX, my = (p.fy + 0.55) * T - camY;
     const w = this.waffe();
     const hinten = (a) => Math.sin(a) < -0.35;                            // zeigt nach oben: hinter der Figur
@@ -1151,6 +1481,25 @@ export class Abenteuer {
     const teile = this.flags.herzteile ?? 0;                          // gesammelte Herzteile: ein Herz, viertelweise gefüllt
     if (teile > 0) zeichneHerz(ctx, Math.round(T * 0.3 + (max / 2) * s * 10 + s * 3), Math.round(T * 0.3), s, 0, teile);
     if (schluessel !== null) zeichneSchluessel(ctx, Math.round(T * 0.3), Math.round(T * 0.3 + s * 11), s, schluessel);
+    const boss = this.gegner.find((g) => g.boss && GEGNER_ARTEN[g.art]?.name);   // Lebensleiste des Bosses (unten in der Mitte)
+    if (boss) {
+      const bw = Math.min(W * 0.56, T * 8), bh = Math.max(6, Math.round(T * 0.28));   // oben rechts: verdeckt weder Figur noch Uhr
+      const bx = Math.round(W - bw - T * 0.4), by = Math.round(T * 1.15);
+      ctx.fillStyle = 'rgba(10,6,16,0.75)';
+      ctx.fillRect(bx - 4, by - T * 0.62, bw + 8, bh + T * 0.62 + 4);
+      ctx.font = `bold ${Math.round(T * 0.38)}px "Trebuchet MS", Arial, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#ffd8e0';
+      ctx.fillText(GEGNER_ARTEN[boss.art].name, bx + bw / 2, by - 3);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#2a0a12';
+      ctx.fillRect(bx, by, bw, bh);
+      const k = Math.max(0, boss.kp / boss.kpMax);
+      ctx.fillStyle = k < 0.33 ? '#ff2a40' : k < 0.66 ? '#ff7a30' : '#d0304a';
+      ctx.fillRect(bx, by, Math.round(bw * k), bh);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(bx, by, Math.round(bw * k), Math.max(1, Math.round(bh / 3)));
+    }
   }
 }
 
@@ -1264,17 +1613,18 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
   }
 }
 
-function zeichneKugel(ctx, ox, oy, T, time, gold = false) {
+function zeichneKugel(ctx, ox, oy, T, time, gold = false, art = null) {
   const u = T / 16;
   const r = (3 + Math.sin(time * 20) * 0.5) * u;
   ctx.fillStyle = 'rgba(10,10,20,0.3)';
   ctx.fillRect(Math.round(ox + 5 * u), Math.round(oy + 13 * u), Math.round(6 * u), Math.round(1.5 * u));
   ctx.fillStyle = '#1d1a2e';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + u, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = gold ? 'rgba(255,224,112,0.45)' : 'rgba(255,106,213,0.35)';   // Zauberkugel der Gegner: rosa-violett; zurückgeschlagen: golden
+  const feuer = art === 'feuer' && !gold;                              // Feuerkugel der Bosse: orange mit gelbem Kern
+  ctx.fillStyle = gold ? 'rgba(255,224,112,0.45)' : feuer ? 'rgba(255,120,30,0.4)' : 'rgba(255,106,213,0.35)';   // Zauberkugel der Gegner: rosa-violett; zurückgeschlagen: golden
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + (gold ? 3.5 : 2.5) * u, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = gold ? '#ffd040' : '#ff6ad5';
+  ctx.fillStyle = gold ? '#ffd040' : feuer ? '#ff6a20' : '#ff6ad5';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffd0f4';
+  ctx.fillStyle = feuer ? '#fff0a0' : '#ffd0f4';
   ctx.fillRect(Math.round(ox + 7 * u), Math.round(oy + 6.5 * u), Math.round(1.5 * u), Math.round(1.5 * u));
 }

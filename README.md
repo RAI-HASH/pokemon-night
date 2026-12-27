@@ -1,4 +1,4 @@
-# Pokémon Night
+# Runenhain (früher Pokémon Night)
 
 Eigenes Monster-Sammelspiel im GBA-Pixel-Look als Webspiel fürs iPhone.
 Eigene Monster, eigene Story.
@@ -121,6 +121,15 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 105. **Preise von 1 bis 1000**, sinnvoll gestaffelt (Saat billig, Land und Sternenschwert teuer). Bewohner nur noch in Orten, nicht auf Routen, in Höhlen oder Dungeons.
 106. **Lagerhaus mit Lagerist:** Er zieht einen Karren zu allen Gebäuden (Eier, Brot, Eisen, Gemüsekorb sieht man auf dem Karren) und bringt alles ins Lager. A an der Lagerhaus-Tür zeigt den Bestand. **Schmiedknecht:** holt Erz von den Felsen in die Farmtruhe. Alle Arbeiter lassen sich pausieren.
 107. **Kritiker-Ideen:** Erste Schritte mit kleinen Belohnungen (an der Auftragstafel), Geschenke beim Dorf-Aufstieg, Aufträge ablehnen, einmalige Arena-Belohnung (Herzteil oder Edelsteine), der Schlafende als Endgegner in der Schlafkammer, mehr Edelsteine (bessere Schwerter haben mehr Glück), Proviant aus der Küche füllt Herzen, Frühlingssalat, drei neue gemeinsame Projekte mit Lohn, Gießen beim Freund lohnt sich mehr.
+108. **Runenhain:** neuer Name und neues Icon (Rune im Kreis vor einem lila Portal).
+109. **Portale im Heimatdorf:** Reiseportal und Dungeonportal stehen in jedem Dorf, lassen sich verschieben, aber nicht abreißen.
+110. **Dungeon der zehn Kammern:** Vorraum mit Lagertruhe und Heilbrunnen (wer fällt, wacht hier auf), dann zehn Kammern von unten nach oben, jede schwerer. Kammer 5: Ignar, der Flammenschädel; Kammer 10: Vorgrimm, Fürst der Kammern. Ist eine Kammer leer gekämpft, öffnet sich das Dämonentor und daneben stehen zwei Schatztruhen, eine für jeden Spieler.
+111. **Münzen-Paradies:** Im Dungeon fallen viel mehr Münzen (Münzregen), Kammer-Truhen geben 100 bis 3500 Münzen.
+112. **20 Dungeon-Waffen und Rüstung:** epische, legendäre und exotische Waffen mit Effekten (Gift, Seelenknall, Lebensraub, kritische Treffer, Münzglück, Aura), dazu Helm, Brust und Amulett mit Herzen, Schutz, Tempo, Heilung, Dornen und Stärke (Menü „Ausrüstung“).
+113. **Runenkreise:** Meteor-Einschläge des Magiers und Boss-Zauber zeigen einen lila Runenkreis mit blinkendem Pentagramm.
+114. **Weltuhr:** oben links eine Uhr für die ganze Welt. Ein Tag dauert 20 Minuten: halber Tag hell, je ein Achtel Morgen- und Abenddämmerung, ein Viertel Nacht. Nachts ist es dunkel, Pilze leuchten, Glühwürmchen und Irrlichter schwirren, und es gibt mehr und gefährlichere Gegner (Geister).
+115. **Reisen als Karte:** besuchte Städte auf der Karte antippen und hinreisen, eine rosa Herz-Nadel zeigt, wo der Mitspieler gerade ist.
+116. **Gleiche Gegner zu zweit:** Ein Spieler lenkt die Gegner und schickt ihre Plätze zehnmal pro Sekunde, jeder Treffer zählt sofort bei beiden. Besiegte Gegner verschwinden ohne Verzögerung.
 12. **Box:** Am PC im Pflegehaus (links oben) öffnet sich die Box wie im Vorbild: Infofeld mit Monster-Daten, Reiter, Banner mit Box-Nummer und eine Wiese mit 30 Plätzen pro Box. Mit dem Steuerkreuz bewegst du den Zeiger, am Rand blätterst du zur nächsten Box, mit A wählst du: ins Team holen, in die Box lagern oder tauschen. Ein kampffähiges Monster bleibt immer im Team. Gefangene Monster landen bei vollem Team automatisch in der Box.
 13. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 

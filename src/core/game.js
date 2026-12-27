@@ -24,7 +24,7 @@ import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
 import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
 import { EvolutionScene } from '../ui/evolution-scene.js';
-import { phaseOf, weatherFor, isOutdoor } from '../systems/zeit/zeit.js';
+import { weatherFor, isOutdoor, weltZeit } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
 import { talkToGiver, questLog } from '../systems/quests/quests.js';
 import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
@@ -39,6 +39,12 @@ import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
 import { Abenteuer } from '../abenteuer/abenteuer.js';
+import { Dungeon } from '../abenteuer/dungeon.js';
+import { DUNGEON_KARTEN } from '../../data/maps/dungeon.js';
+import { zeichneNachtlichter } from '../world/nachtlicht.js';
+import { zeichneWeltuhr } from '../ui/weltuhr.js';
+import { ruestungAnwenden } from '../abenteuer/ruestung.js';
+import { ausruestungMenue } from '../abenteuer/ausruestung.js';
 import { istKartenOrt, bannerFuer } from '../systems/weltkarte/weltkarte.js';
 import { sprichUndBuche } from '../systems/chronik/chronik.js';
 import { OrtsBanner } from '../ui/ortsbanner.js';
@@ -118,6 +124,7 @@ export class Game {
 
   start() {
     const saved = loadGame();
+    for (const m of DUNGEON_KARTEN) MAPS[m.id] = m;                     // Dungeon der zehn Kammern (nur über das Dungeonportal im Heimatdorf)
     MAPS.heimatdorf = dorfKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // Heimatdorf (src/dorf/): Karte aus dem gespeicherten Dorf
     MAPS.hausinnen = hausKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // dein Haus von innen (src/dorf/haus.js)
     const map = MAPS[saved?.player?.map] ?? (['freundesdorf', 'freundeshaus'].includes(saved?.player?.map) || !saved ? MAPS.heimatdorf : MAPS.startdorf);
@@ -155,8 +162,19 @@ export class Game {
       onTod: () => this._zusammenbruch(),
       ton: (art) => ABENTEUER_TOENE[art]?.(),
     });
+    this.dungeon = new Dungeon(this);  // Dungeon der zehn Kammern (src/abenteuer/dungeon.js)
     if (this.abenteuer) {
-      this.abenteuer.onBoss = (x, y) => {                       // Boss besiegt: Ausgang auf, beim ersten Mal Beute fürs Heimatdorf
+      ruestungAnwenden(this.flags);                              // Herzen der Rüstung (data/abenteuer/ruestung.js)
+      this.abenteuer.dgLeer = (m) => this.dungeon.leer(m);
+      this.abenteuer.onDgTruhe = (f, eigen) => this.dungeon.truhe(f, eigen);
+      this.abenteuer.nacht = () => (this.zeit?.phase === 'nacht' ? 1 : weltZeit(Date.now()).nacht);
+      this.abenteuer.netz = {                                    // zu zweit am selben Ort: einer lenkt die Gegner, Treffer zählen für beide
+        rolle: () => this.online?.gegnerRolle?.() ?? null,
+        partner: () => this.online?.partnerMitte?.() ?? null,
+        senden: (art, daten) => this.online?.kampfSenden?.(art, daten),
+      };
+      this.abenteuer.onBoss = (x, y, art) => {                  // Boss besiegt: Ausgang auf, beim ersten Mal Beute fürs Heimatdorf
+        if (this.world.map.dg) { this.dungeon.bossBesiegt(art); this.save(); return; }
         const flag = this.world.map.boss?.flag;
         const beute = flag ? bossBeute(this.flags.dorf ??= neuesDorf(), flag) : null;
         if (beute) for (const [id, n] of Object.entries(beute.steine)) this.items[id] = (this.items[id] ?? 0) + n;   // gleich in den Beutel: Funde am Boden verfallen
@@ -210,7 +228,7 @@ export class Game {
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
     [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
 
-    this.world = new World(map, player);
+    this.world = new World(MAPS[map.id] ?? map, player);              // MAPS[...]: das Dorf kann sich beim Laden noch geändert haben (neue Portale)
     this._hookWorld();
     this.letzterOrt = istKartenOrt(this.world.map.id) ? this.world.map.id : null;   // beim Start kein Banner
     // Falls der gespeicherte Platz ungültig ist (z. B. nach einer Kartenänderung): zurück zum Start
@@ -233,6 +251,8 @@ export class Game {
       onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
       onZusammen: () => this.online.menue(),
       onFoto: () => fotoMachen(this),
+      onAusruestung: () => ausruestungMenue(this),
+      getPartner: () => this.online?.partnerOrt?.() ?? null,
       onHerzen: MIT_MONSTERN ? null : (n) => {                         // Heiltrank im Abenteuer: Herzen auffüllen
         const h = this.abenteuer?.herzen;
         if (!h || h.hp >= h.max) return false;
@@ -310,6 +330,7 @@ export class Game {
       this.flags.raumEingang = { map: map.id, x: w.p.x, y: w.p.y, dir: w.p.dir };   // für „Raum neu betreten“
       this._refreshEnv();
       this.abenteuer?.neueKarte(w);
+      this.dungeon?.neueKarte(w);
       if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
     };
     this._refreshEnv();
@@ -320,9 +341,13 @@ export class Game {
   /** Tageszeit und Wetter jetzt. Zum Testen am Laptop überschreibbar: window.__game.zeit = { phase: 'nacht', weather: 'regen' }. */
   env() {
     const now = Date.now();
+    const wz = weltZeit(now);                                         // eine Uhr für die ganze Welt: 20 Minuten = ein Tag
+    const p = this.zeit?.phase;
     return {
-      phase: this.zeit?.phase ?? phaseOf(new Date(now).getHours()),
+      phase: p ?? wz.phase,
       weather: this.zeit?.weather ?? weatherFor(this.world.map, now),
+      nacht: this.mitMonstern ? null : p ? (p === 'nacht' ? 1 : p === 'tag' ? 0 : 0.5) : wz.nacht,
+      rot: this.mitMonstern ? 0 : p ? (p === 'abend' || p === 'morgen' ? 1 : 0) : wz.rot,
     };
   }
 
@@ -362,7 +387,12 @@ export class Game {
 
   /** A vor einem Feld mit Eintrag in map.interact: Text oder Aktion. */
   /** Bedingung (gates.js) im aktuellen Spielmodus: ohne Monster gilt alles Kampfabhängige als erfüllt. */
+  /** Dungeonportal im Heimatdorf: in den Vorraum. */
+  dungeonBetreten() { if (this.abenteuer) this.dungeon.betreten(); else this.dialog.open('Das Portal bleibt dunkel.'); }
+
   _bedingung(req) {
+    if (req?.dgKlar) return this.dungeon.klar(req.dgKlar);                // Dämonentor: Kammer leer gekämpft
+    if (req?.not?.dgKlar) return !this.dungeon.klar(req.not.dgKlar);
     return this.mitMonstern ? meets(this.flags, req) : meetsOhneKampf(this.flags, req);
   }
 
@@ -373,6 +403,7 @@ export class Game {
     }
     if (entry.npcAktion) { this.dorf.leben.aktion(entry.npcAktion); return; }   // Heimatdorf: Tier oder Arbeiter angesprochen
     if (entry.dorf || entry.portal) { this.dorf.interact(entry); return; }   // Heimatdorf und Portale
+    if (entry.dg) { this.dungeon.interact(entry.dg); return; }           // Vorraum des Dungeons: Lagertruhe, Heilbrunnen, Portal
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
     if (entry.tower) this._towerTalk();
     if (entry.safari) this._safariTalk();
@@ -740,7 +771,7 @@ export class Game {
    * Gibt seine Hälfte zurück (für den Text) oder null, wenn niemand da ist.
    */
   _teilen(beute, puffer = false) {
-    if (!this.online?.zusammenHier?.() || this.world.map.dorf) return null;
+    if (!this.online?.zusammenHier?.() || this.world.map.dorf || this.world.map.dg) return null;   // im Dungeon hat jeder eigene Truhen und Münzen
     const { seins } = teilen(beute, this.flags);
     this.money -= seins.muenzen;
     for (const [id, n] of Object.entries(seins.items)) this.items[id] -= n;
@@ -888,6 +919,7 @@ export class Game {
         return true;
       }
       if (warp.setsFlag) this.flags.set[warp.setsFlag] = true;
+      if (warp.dgFertig) this.dungeon.fertig();                          // oben aus der 10. Kammer: Lauf geschafft
       this._warp(warp);
       return true;
     }
@@ -1034,8 +1066,9 @@ export class Game {
   _zusammenbruch() {
     const hier = this.world.map;
     if (hier.wiederbeginn) {                                           // im Dungeon: zurück zum Eingang (Boss und Türen bleiben, wie sie sind)
-      this.world.setMap(hier, hier.wiederbeginn);
-      this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du kommst am Eingang wieder zu dir.']);
+      if (hier.dg) this.dungeon.tod();                                 // Dungeon der zehn Kammern: Lauf von vorn, Aufwachen im Vorraum
+      this.world.setMap(MAPS[hier.wiederbeginnKarte] ?? hier, hier.wiederbeginn);
+      this.dialog.open(hier.dg ? ['Dir wird schwarz vor Augen ...', 'Du erwachst im Vorraum. Die Kammern haben sich wieder gefüllt.'] : ['Dir wird schwarz vor Augen ...', 'Du kommst am Eingang wieder zu dir.']);
       this.save();
       return;
     }
@@ -1064,6 +1097,11 @@ export class Game {
 
   /** Antippen auf dem Spielbild: im Heimatdorf reagieren Tiere (Muh, Gack) und Leute. Nur, wenn gerade kein Menü offen ist. */
   _tippen(e) {
+    if (this.pause.active && !this.battle) {                                // Reisekarte: Orte antippen
+      const r = this.canvas.getBoundingClientRect();
+      if (this.pause.tippen((e.clientX - r.left) * (this.canvas.width / r.width), (e.clientY - r.top) * (this.canvas.height / r.height), this.T)) e.preventDefault();
+      return;
+    }
     if (this.battle || this.fade || this.dialog.active || this.auswahl.active || this.pause.active || this.profilOffen || this.shop.active || this.dorf.platz) return;
     if (!this.world?.map?.dorf) return;
     const r = this.canvas.getBoundingClientRect();
@@ -1124,7 +1162,7 @@ export class Game {
     this.beepAge += dt;
     this.banner.update(dt);
     this.envTimer = (this.envTimer ?? 0) + dt;
-    if (this.envTimer >= 1) { this.envTimer = 0; this._refreshEnv(); }       // Uhr und Wetter einmal pro Sekunde ansehen
+    if (this.envTimer >= 0.25) { this.envTimer = 0; this._refreshEnv(); }    // Uhr und Wetter regelmäßig ansehen (Dämmerung blendet weich)
     if (this.towerNext && !this.battle && !this.fade && !this.evolution.active && !this.dialog.active) {   // nächster Turm-Kampf
       this.towerNext = false;
       if (this.tower) this._towerBattle();
@@ -1161,6 +1199,7 @@ export class Game {
       this.world.update(dt, this.input);
     }
     this.dorf.update(dt);
+    this.dungeon?.update();
     this.online.update(dt);
   }
 
@@ -1173,6 +1212,7 @@ export class Game {
     }
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera);   // Düsterwald-Stimmung (src/world/stimmung.js)
+    if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
       ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
@@ -1187,7 +1227,13 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#1e2e22', fg: '#e8d8a0' });
     }
-    if (this.abenteuer) this.abenteuer.hud(ctx, canvas.width, canvas.height, T, this.world.map.dungeon ? (this.flags.schluessel[this.world.map.id] ?? 0) : null);   // Herzen oben links
+    if (this.abenteuer) {
+      const schl = this.world.map.dungeon && !this.world.map.dg ? (this.flags.schluessel[this.world.map.id] ?? 0) : null;
+      this.abenteuer.hud(ctx, canvas.width, canvas.height, T, schl);   // Herzen oben links
+      const s = Math.max(1, Math.round(T / 16));
+      const wz = weltZeit(Date.now());
+      zeichneWeltuhr(ctx, Math.round(T * 0.3), Math.round(T * 0.3 + s * (schl !== null ? 22 : 11)), T, this.zeit?.phase ? { ...wz, phase: this.zeit.phase } : wz);   // Weltuhr (src/ui/weltuhr.js)
+    }
     this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dorf.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);

@@ -3,6 +3,7 @@
 // Jedes Feld wird auf einem 16x16-Raster gedacht; "u" rechnet das auf die echte Feldgröße um.
 // Der Stil: dunkle Umrisse, drei Farbtöne pro Fläche (hell, mittel, dunkel), Licht kommt von oben links.
 
+import { pilzAuf, PILZ_FARBEN } from './nachtlicht.js';
 import { zeichneOutfit } from './outfitbild.js';
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
@@ -40,6 +41,16 @@ export const MIT_KRONE = new Set(['tree', 'pine', 'obstApfel', 'obstKirsche']);
 // Wandfarben im Heimatdorf (Umfärben): [Wand, Schatten-Sockel, helle Kante]
 export const WAENDE = { creme: ['#f2e8cc', '#b8aa88', '#d4c8a4'], rosa: ['#f8d8e0', '#c8a0a8', '#e8bcc8'], mint: ['#d4f0dc', '#98b8a0', '#b8dcc4'], himmel: ['#d8e8f8', '#a0b0c8', '#bcd0e8'], holz: ['#c89058', '#8a5a2e', '#a87040'], stein: ['#c4c4d0', '#8a8a98', '#a8a8b6'] };
 
+/** Farben der Dungeon-Kammern (map.dgFarbe): Boden, Fugen, Risse, Wand (Mitte, Licht, Fuge), Rune. */
+const DG_FARBEN = {
+  lila: { boden: ['#2e2638', '#352c40'], fuge: '#1e1828', riss: '#141018', wand: ['#3e3450', '#56486e', '#221c2e'], rune: '#c060ff' },
+  rot: { boden: ['#382428', '#402a2e'], fuge: '#241418', riss: '#160c0e', wand: ['#4e2a30', '#6e3a42', '#2a1418'], rune: '#ff3a5a' },
+  gruen: { boden: ['#24322a', '#2a3a30'], fuge: '#16201a', riss: '#0e1410', wand: ['#2e4234', '#42604a', '#18241c'], rune: '#5aff9a' },
+  blau: { boden: ['#222c3a', '#283444'], fuge: '#141c26', riss: '#0c1018', wand: ['#2c3a52', '#3e5272', '#161e2c'], rune: '#5ac8ff' },
+  gold: { boden: ['#3a3024', '#42382a'], fuge: '#261e14', riss: '#18120a', wand: ['#54442c', '#76603c', '#2c2416'], rune: '#ffc040' },
+  schwarz: { boden: ['#1c1620', '#221a26'], fuge: '#100c12', riss: '#08060a', wand: ['#2a2030', '#3e3046', '#120e16'], rune: '#ff2a6a' },
+};
+
 export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () => null) {
   const u = T / 16;
   const r = (x, y, w, h, color) => {
@@ -59,6 +70,12 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     r(9 + pick(4, 7), 10 + pick(4, 9), 2, 1, '#4f9f38');
     r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#8bdc66');           // helle Halme
     if (h % 4 === 0) r(11, 3 + pick(4, 15), 1, 2, '#8bdc66');
+    const pz = pilzAuf(tx, ty);                                    // kleine Pilze (leuchten nachts, src/world/nachtlicht.js)
+    if (pz) {
+      const hut = PILZ_FARBEN[pz.art][0];
+      r(pz.x, pz.y - 2, 1, 2, '#efe8d4'); r(pz.x - 2, pz.y - 3, 5, 1, hut); r(pz.x - 1, pz.y - 4, 3, 1, hut); r(pz.x - 1, pz.y - 4, 1, 1, '#f4ecdc');
+      if (pz.zwei) { r(pz.x + 4, pz.y, 1, 2, '#efe8d4'); r(pz.x + 3, pz.y - 1, 3, 1, hut); }
+    }
     rundeEcken((n) => n === 'water', '#e4f6ff', (cy) => (cy < 0 ? '#3a7bd5' : '#2f68bd'), false);   // Inseln und Landzungen rund
   };
 
@@ -1288,6 +1305,129 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         r(px - 0.5, py - 0.5, 1.5, 1.5, ['#c49cff', '#8af0ff', '#ffffff', '#e070ff'][i % 4]);
       }
       r(6, 3, 4, 1, '#e8c040'); r(7, 2, 2, 1, '#fff2a0');
+      break;
+    }
+
+    // ---------- Dungeon der zehn Kammern ----------
+    case 'dgBoden': case 'dgRune': case 'dgKnochen': case 'dgTeppich': case 'dgTorOffen': {
+      const P = DG_FARBEN[fx.dgFarbe] ?? DG_FARBEN.lila;
+      const hell = (tx * 7 + ty * 13) % 5 === 0;
+      r(0, 0, 16, 16, hell ? P.boden[1] : P.boden[0]);                 // Steinplatten mit Fugen
+      r(0, 0, 16, 1, P.fuge); r(0, 0, 1, 16, P.fuge);
+      if ((tx + ty) % 2) r(8, 0, 1, 8, P.fuge); else r(0, 8, 16, 1, P.fuge);
+      if ((tx * 3 + ty * 5) % 7 === 0) { r(3, 4, 2, 1, P.riss); r(5, 5, 1, 2, P.riss); }   // Risse
+      if (name === 'dgTeppich') { r(2, 0, 12, 16, '#5a0e1e'); r(3, 0, 10, 16, '#8a1a2e'); r(3, 0, 1, 16, '#c8a040'); r(12, 0, 1, 16, '#c8a040'); if (ty % 2 === 0) r(7, 6, 2, 2, '#c8a040'); }
+      if (name === 'dgKnochen') { r(3, 9, 6, 2, OUT); r(3, 9, 6, 1, '#d8d0bc'); r(2, 8, 2, 2, '#d8d0bc'); r(8, 8, 2, 2, '#d8d0bc'); r(9, 3, 4, 4, OUT); r(9, 3, 4, 3, '#e8e0cc'); r(10, 4, 1, 1, OUT); r(12, 4, 1, 1, OUT); }
+      if (name === 'dgRune') {                                         // Runenbahn: verbundene, glühende Linien mit Zeichen (Welle läuft durch)
+        const glut = 0.45 + 0.4 * Math.sin(time * 2.4 - (tx + ty) * 0.6);
+        const nach = [[0, -1, 7, 0, 2, 8], [0, 1, 7, 8, 2, 8], [-1, 0, 0, 7, 8, 2], [1, 0, 8, 7, 8, 2]];
+        r(5, 5, 6, 6, P.fuge);                                           // eingelassene Rinne
+        for (const [dx, dy, x, y, w, h] of nach) if (nb(dx, dy) === 'dgRune') r(x - (w === 2 ? 0 : 0), y, w, h, P.fuge);
+        ctx.save(); ctx.globalAlpha = glut;
+        for (const [dx, dy, x, y, w, h] of nach) if (nb(dx, dy) === 'dgRune') r(x + (w === 2 ? 0.5 : 0), y + (h === 2 ? 0.5 : 0), w === 2 ? 1 : w, h === 2 ? 1 : h, P.rune);
+        const z = (tx * 5 + ty * 3) % 4;                                 // vier verschiedene Runenzeichen
+        if (z === 0) { r(7, 5, 2, 6, P.rune); r(5, 6, 2, 1, P.rune); r(9, 9, 2, 1, P.rune); }
+        else if (z === 1) { r(5, 5, 6, 1, P.rune); r(7, 6, 2, 5, P.rune); r(5, 10, 2, 1, P.rune); }
+        else if (z === 2) { r(5, 7, 6, 2, P.rune); r(6, 5, 1, 2, P.rune); r(9, 9, 1, 2, P.rune); }
+        else { r(6, 5, 1, 6, P.rune); r(9, 5, 1, 6, P.rune); r(6, 7, 4, 1, P.rune); }
+        ctx.globalAlpha = glut * 0.35;
+        r(4, 4, 8, 8, P.rune);                                           // weicher Schein
+        ctx.restore();
+      }
+      if (name === 'dgTorOffen') {                                    // offenes Tor: Torbogen mit wirbelndem Licht
+        r(0, 0, 16, 16, OUT); r(1, 0, 14, 16, '#1a0e22');
+        r(0, 0, 3, 16, '#3a2a40'); r(13, 0, 3, 16, '#3a2a40'); r(0, 0, 16, 3, '#3a2a40');
+        const w = time * 3;
+        for (let i = 0; i < 10; i++) { const a = w + i * 0.63; r(8 + Math.cos(a) * (2 + (i % 4)) - 0.5, 9 + Math.sin(a) * (2 + (i % 4)) - 0.5, 1.5, 1.5, i % 2 ? '#ff4a7a' : '#c87aff'); }
+        r(6, 12, 4, 4, 'rgba(255,120,200,0.35)');
+      }
+      break;
+    }
+    case 'dgWand': {
+      const P = DG_FARBEN[fx.dgFarbe] ?? DG_FARBEN.lila;
+      const unten = nb(0, 1) !== 'dgWand';
+      r(0, 0, 16, 16, P.wand[0]);
+      for (let y = 0; y < 16; y += 4) {                                // Ziegel, versetzt
+        r(0, y, 16, 1, P.wand[2]);
+        const v = (y / 4 + ty) % 2 ? 4 : 0;
+        for (let x = v; x < 16; x += 8) r(x, y, 1, 4, P.wand[2]);
+        r(0, y + 1, 16, 1, P.wand[1]);
+      }
+      if (unten) { r(0, 12, 16, 4, P.wand[2]); r(0, 12, 16, 1, P.wand[1]); r(0, 15, 16, 1, OUT); }   // Mauerfuß zum Boden hin
+      break;
+    }
+    case 'dgFeuer': case 'dgStatue': case 'dgLager': case 'dgBrunnen': case 'dgTor': {
+      drawTile(ctx, 'dgBoden', ox, oy, T, tx, ty, time, fx, nb);
+      if (name === 'dgFeuer') {                                        // Feuerschale auf Steinsockel, Flammen tanzen
+        r(4, 9, 8, 7, OUT); r(5, 10, 6, 5, '#5a4a5a'); r(5, 10, 6, 1, '#8a7a8a');
+        r(2, 6, 12, 4, OUT); r(3, 6, 10, 3, '#6a5a6a'); r(3, 6, 10, 1, '#9a8a9a');
+        for (let i = 0; i < 4; i++) {
+          const h = 3 + Math.round((Math.sin(time * 9 + i * 1.9 + tx) + 1) * 2);
+          r(4 + i * 2, 6 - h, 2, h, i % 2 ? '#ff8a20' : '#ffc040'); r(4 + i * 2, 6 - Math.ceil(h / 2), 1, 1, '#fff4b0');
+        }
+      }
+      if (name === 'dgStatue') {                                       // gehörnte Dämonenstatue mit glühenden Augen
+        r(3, 12, 10, 4, OUT); r(4, 13, 8, 2, '#4a4252');
+        r(4, 2, 8, 11, OUT); r(5, 3, 6, 9, '#6a6278'); r(5, 3, 2, 9, '#8a82a0');
+        r(2, -1, 3, 4, OUT); r(11, -1, 3, 4, OUT); r(3, 0, 1, 3, '#a8a0b8'); r(12, 0, 1, 3, '#a8a0b8');
+        const glut = 0.5 + 0.5 * Math.sin(time * 3 + tx);
+        r(6, 5, 1, 1, `rgba(255,50,70,${glut})`); r(9, 5, 1, 1, `rgba(255,50,70,${glut})`);
+        r(6, 8, 4, 1, '#3a3246');
+      }
+      if (name === 'dgLager') {                                        // große beschlagene Lagertruhe
+        r(1, 4, 14, 11, OUT); r(2, 5, 12, 9, '#6a3a1e'); r(2, 5, 12, 3, '#8a5228'); r(2, 8, 12, 1, OUT);
+        r(1, 4, 2, 11, '#a8a0b0'); r(13, 4, 2, 11, '#a8a0b0'); r(7, 7, 2, 3, '#e8c040'); r(7, 9, 2, 1, OUT);
+      }
+      if (name === 'dgBrunnen') {                                      // Heilbrunnen: Wasser leuchtet grün-türkis, Funken steigen
+        r(1, 6, 14, 10, OUT); r(2, 7, 12, 8, '#6a6a7a'); r(2, 7, 12, 1, '#9a9aaa');
+        r(3, 8, 10, 4, '#2ad0b0'); r(4, 8, 6, 1, '#a0fff0');
+        for (let i = 0; i < 3; i++) { const yy = 7 - ((time * 6 + i * 3) % 7); r(5 + i * 3, yy, 1, 1, '#c0fff4'); }
+        r(7, 1, 2, 6, OUT); r(7, 2, 2, 4, '#9a9aaa');
+      }
+      if (name === 'dgTor') {                                          // Dämonentor zu: schwere Flügel, Schädel, Ketten, glühende Runen
+        r(0, 0, 16, 16, OUT); r(1, 1, 14, 15, '#2a1a26');
+        r(1, 1, 6, 15, '#3e2434'); r(9, 1, 6, 15, '#3e2434'); r(7, 1, 2, 15, '#160c14');
+        for (const y of [4, 10]) { r(1, y, 14, 1, '#6a5a60'); }
+        r(5, 5, 6, 5, OUT); r(6, 5, 4, 4, '#d8d0bc'); r(6, 6, 1, 1, '#ff2a40'); r(9, 6, 1, 1, '#ff2a40'); r(7, 8, 2, 1, OUT);   // Schädel
+        const glut = 0.4 + 0.6 * Math.abs(Math.sin(time * 2));
+        r(2, 12, 1, 2, `rgba(255,40,80,${glut})`); r(13, 12, 1, 2, `rgba(255,40,80,${glut})`); r(4, 13, 1, 1, `rgba(200,80,255,${glut})`); r(11, 13, 1, 1, `rgba(200,80,255,${glut})`);
+      }
+      break;
+    }
+    case 'dgLava': {
+      const w = Math.sin(time * 2 + tx * 0.9 + ty * 0.5);
+      r(0, 0, 16, 16, '#a8200a'); r(0, 0, 16, 16, w > 0 ? 'rgba(255,120,20,0.45)' : 'rgba(255,60,0,0.25)');
+      r((tx * 5 + Math.floor(time * 3)) % 14, 4, 3, 1, '#ffd040'); r((tx * 3 + 8 + Math.floor(time * 2)) % 14, 10, 2, 1, '#ffe080');
+      if ((Math.floor(time * 2) + tx + ty) % 9 === 0) { r(7, 7, 2, 2, '#ffe080'); r(7, 5, 2, 1, 'rgba(255,200,80,0.6)'); }   // Blase
+      break;
+    }
+    case 'dgAbgrund': {
+      r(0, 0, 16, 16, '#05030a');
+      if (nb(0, -1) !== 'dgAbgrund') { r(0, 0, 16, 3, '#2a1e30'); r(0, 3, 16, 1, '#120a18'); }   // Kante oben
+      if ((tx * 7 + ty * 3) % 11 === 0) r(6, 8, 1, 1, 'rgba(180,120,255,0.5)');
+      break;
+    }
+
+    case 'dungeonportal': {                                          // Dämonenportal: schwarzer Obsidianbogen mit Hörnern, rot-lila Wirbel
+      ground();
+      r(1, 14, 14, 2, 'rgba(0,0,0,0.35)');
+      r(0, 1, 16, 15, OUT);
+      r(1, 2, 14, 14, '#2a2234'); r(1, 2, 14, 1, '#4a3a5a');
+      r(0, -1, 2, 3, OUT); r(14, -1, 2, 3, OUT); r(0, 0, 1, 2, '#d8c8b0'); r(15, 0, 1, 2, '#d8c8b0');   // Hörner
+      for (let y = 5; y < 16; y += 4) { r(1, y, 3, 1, '#1a1424'); r(12, y, 3, 1, '#1a1424'); }
+      const glut = 0.6 + 0.4 * Math.sin(time * 4 + tx);
+      r(2, 6, 1, 1, `rgba(255,60,90,${glut})`); r(13, 6, 1, 1, `rgba(255,60,90,${glut})`);   // glühende Runen
+      r(2, 11, 1, 1, `rgba(190,90,255,${glut})`); r(13, 11, 1, 1, `rgba(190,90,255,${glut})`);
+      r(4, 4, 8, 12, '#14081e');
+      for (let i = 0; i < 12; i++) {                                 // Wirbel nach innen
+        const w = -time * 2.6 + i * 0.55;
+        const rr2 = 3.6 - (i % 6) * 0.55;
+        const px = 8 + Math.cos(w) * rr2 * 0.95;
+        const py = 10 + Math.sin(w) * rr2 * 1.45;
+        r(px - 0.5, py - 0.5, 1.5, 1.5, ['#ff3a6a', '#b04aff', '#ff8a3a', '#7a1aff'][i % 4]);
+      }
+      r(7, 9, 2, 2, `rgba(255,200,230,${glut})`);                    // glühender Kern
+      r(6, 2, 4, 2, OUT); r(7, 2, 2, 1, '#ff3a6a');                  // Schädelstein oben
       break;
     }
 

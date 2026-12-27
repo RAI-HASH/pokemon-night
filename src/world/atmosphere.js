@@ -5,15 +5,20 @@ import { TINT, hash01 } from '../systems/zeit/zeit.js';
 
 export function drawAtmosphere(ctx, W, H, T, time, env) {
   if (!env) return;
+  const weich = env.nacht != null;                   // Weltuhr: Dunkelheit und Dämmerungsrot weich übergeblendet
+  const nacht = weich ? env.nacht : env.phase === 'nacht' ? 1 : 0;
   const tint = TINT[env.phase];
-  if (tint) {
+  if (weich) {
+    if (nacht > 0) { ctx.fillStyle = `rgba(6,16,34,${(0.56 * nacht).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }   // düstere Nacht
+    if (env.rot > 0) { ctx.fillStyle = env.phase === 'morgen' ? `rgba(255,150,130,${(0.2 * env.rot).toFixed(3)})` : `rgba(255,100,40,${(0.24 * env.rot).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  } else if (tint) {
     ctx.fillStyle = tint;
     ctx.fillRect(0, 0, W, H);
   }
-  if (env.phase === 'nacht') {                       // sanfter Rand: die Nacht wirkt dichter
+  if (nacht > 0) {                                   // sanfter Rand: die Nacht wirkt dichter
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
     g.addColorStop(0, 'rgba(4,10,6,0)');
-    g.addColorStop(1, 'rgba(4,10,6,0.35)');
+    g.addColorStop(1, `rgba(4,8,14,${(0.42 * nacht).toFixed(3)})`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }

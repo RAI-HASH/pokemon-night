@@ -187,6 +187,21 @@ export const TILE_INFO = {
   'ȱ': { name: 'eaveBrownTrueffel', solid: true },
   'ȳ': { name: 'tierkorb', solid: true },
   'Ḭ': { name: 'runenstein', solid: true },                     // Klasse wählen: Krieger oder Magier
+  'Ⱬ': { name: 'dungeonportal', solid: true },                  // Dämonenportal im Heimatdorf: in den Vorraum des Dungeons (A)
+  // ---- Dungeon der zehn Kammern (data/maps/dungeon.js) ----
+  'Ɖ': { name: 'dgBoden', solid: false },                       // dunkler Steinboden (Farbe je Kammer: map.dgFarbe)
+  'Ɗ': { name: 'dgWand', solid: true },                         // Ziegelwand
+  'Ǝ': { name: 'dgFeuer', solid: true },                        // Feuerschale (Licht)
+  'Ə': { name: 'dgLava', solid: true },                         // Lava (nur zum Ansehen, nicht betretbar)
+  'Ɛ': { name: 'dgRune', solid: false },                        // leuchtender Runenkreis im Boden
+  'Ƒ': { name: 'dgKnochen', solid: false },                     // Knochen am Boden
+  'Ɠ': { name: 'dgTor', solid: true },                          // Dämonentor, verschlossen (öffnet sich, wenn die Kammer leer ist)
+  'Ɣ': { name: 'dgTorOffen', solid: false },                    // Dämonentor, offen
+  'Ɩ': { name: 'dgTeppich', solid: false },                     // roter Teppich (Bossweg)
+  'Ɨ': { name: 'dgStatue', solid: true },                       // Dämonenstatue
+  'Ƙ': { name: 'dgAbgrund', solid: true },                      // Abgrund
+  'ƙ': { name: 'dgLager', solid: true },                        // Lagertruhe im Vorraum (A)
+  'ƚ': { name: 'dgBrunnen', solid: true },                      // Heilbrunnen im Vorraum (A)
   // Haus von innen (Heimatdorf): Möbel aus data/dorf/moebel.js, Bilder in src/dorf/moebelbild.js
   'Ḁ': { name: 'doppelbett', solid: true },
   'ḁ': { name: 'sessel', solid: true },

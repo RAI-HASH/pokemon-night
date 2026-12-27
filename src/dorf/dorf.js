@@ -29,7 +29,7 @@ const GRUND = [
   '#............................#',
   '#.YYYY...........f.....f.....#',
   '#.yyyy.......................#',
-  '#.HHÐHκ.ǽ..S..ȩ....Ω..Ɏ......#',
+  '#.HHÐHκ.ǽ..S..ȩ.......Ɏ......#',
   '#...,,,,,,,,,,,,,,,,,,.......#',
   '#....................,.......#',
   '#...f................,....f..#',
@@ -104,7 +104,42 @@ export function neuesDorf(now = Date.now()) {
   for (let i = 0; i < 4; i++) objekte.push({ id: `start${i}`, art: 'feld', x: 7 + i, y: 7 });
   const d = { objekte, erz: {}, arbeiter: {}, schwert: 1, angelegt: now, naechsteId: 1 };
   runensteinSetzen(d);
+  portaleSetzen(d);
   return d;
+}
+
+/** Das Reiseportal steht am alten Platz, das Dungeonportal neben dem Runenstein. Beide sind verschiebbar, aber nicht abreißbar. */
+export function portaleSetzen(dorf) {
+  let neu = false;
+  if (!dorf.objekte.some((o) => o.art === 'reiseportal')) {
+    const besetzt = dorf.objekte.some((o) => flaeche(o.art, o.x, o.y).some(([x, y]) => x === DORF_PORTAL.x && y === DORF_PORTAL.y));
+    const platz = besetzt ? freierPlatz(dorf, 'reiseportal', DORF_PORTAL.x, DORF_PORTAL.y) : [DORF_PORTAL.x, DORF_PORTAL.y];
+    if (platz) { dorf.objekte.push({ id: 'reiseportal', art: 'reiseportal', x: platz[0], y: platz[1] }); neu = true; }
+  }
+  if (!dorf.objekte.some((o) => o.art === 'dungeonportal')) {
+    const stein = dorf.objekte.find((o) => o.art === 'runenstein') ?? DORF_TUER;
+    const platz = freierPlatz(dorf, 'dungeonportal', stein.x, stein.y);
+    if (platz) { dorf.objekte.push({ id: 'dungeonportal', art: 'dungeonportal', x: platz[0], y: platz[1] }); neu = true; }
+  }
+  return neu;
+}
+
+/** Erster freier Bauplatz rund um x, y (nah zuerst). */
+function freierPlatz(dorf, art, x0, y0) {
+  for (let r = 1; r < 10; r++) {
+    for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (!bauFehler(dorf, art, x0 + dx, y0 + dy)) return [x0 + dx, y0 + dy];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!bauFehler(dorf, art, x0 + dx, y0 + dy)) return [x0 + dx, y0 + dy];
+  }
+  return null;
+}
+
+/** Wo man aus dem Reiseportal kommt: das freie Feld davor (sonst daneben, sonst der alte Platz). */
+export function portalAnkunft(dorf, rows = null) {
+  const p = dorf?.objekte?.find((o) => o.art === 'reiseportal');
+  if (!p) return { ...DORF_ANKUNFT };
+  const frei = (x, y) => (rows ? TILE_INFO[rows[y]?.[x]]?.solid === false : !bauFehler(dorf, 'feld', x, y));
+  for (const [dx, dy, dir] of [[0, 1, 'down'], [1, 0, 'right'], [-1, 0, 'left'], [0, -1, 'up']]) if (frei(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy, dir };
+  return { ...DORF_ANKUNFT };
 }
 
 /** Der Runenstein (Klasse wählen) steht von Anfang an neben dem Haus. Alte Spielstände bekommen ihn nachgeliefert. */
@@ -683,7 +718,6 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
   interact[k(DORF_TUER.x, DORF_TUER.y)] = { dorf: 'haus', besuch };
   interact[k(DORF_KISTE.x, DORF_KISTE.y)] = { dorf: 'markt', besuch };
   interact[k(DORF_TAFEL.x, DORF_TAFEL.y)] = { dorf: 'bauen', besuch };
-  interact[k(DORF_PORTAL.x, DORF_PORTAL.y)] = { portal: true };
   interact[k(DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y)] = { dorf: 'auftraege', besuch };
   interact[k(DORF_POST.x, DORF_POST.y)] = { dorf: 'post', besuch };
   interact[k(DORF_PROJEKT.x, DORF_PROJEKT.y)] = { dorf: 'projekt', besuch };
@@ -726,6 +760,8 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
       if (SITZE[o.art]) interact[k(o.x, o.y)] = { dorf: 'sitz', id: o.id, besuch };   // hinsetzen (auch zu zweit)
       if (o.art === 'tierkorb') interact[k(o.x, o.y)] = { dorf: 'tierkorb', id: o.id, besuch };
       if (o.art === 'runenstein') interact[k(o.x, o.y)] = { dorf: 'runenstein', id: o.id, besuch };
+      if (o.art === 'reiseportal') interact[k(o.x, o.y)] = { portal: true };
+      if (o.art === 'dungeonportal') interact[k(o.x, o.y)] = { dorf: 'dungeon', besuch };
     }
   }
 
@@ -774,7 +810,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     dorf: true,
     besuch,
     rows: rows.map((r) => r.join('')),
-    spawn: { ...DORF_ANKUNFT },
+    spawn: portalAnkunft(dorf, rows),
     respawn: { x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' },
     wiederbeginn: { x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' },
     warps: {},

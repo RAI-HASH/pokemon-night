@@ -17,7 +17,10 @@ export class WorldMapView {
    * @param {() => {id:string,name:string}[]} opts.getFlyTargets  Ziele, zu denen man fliegen darf (leer ohne Flügelpass)
    * @param {(t:{id:string,name:string}) => void} opts.onFly
    */
-  constructor({ getVisited, getFlags = () => ({}), getHere, getFlyTargets = () => [], onFly = () => {} }) {
+  constructor({ getVisited, getFlags = () => ({}), getHere, getFlyTargets = () => [], onFly = () => {}, getPartner = () => null }) {
+    this.getPartner = getPartner;    // { id, name, text }: wo der Mitspieler gerade ist (Herz auf der Karte)
+    this.reisen = false;             // Reisen: besuchte Orte antippen = hinreisen
+    this._punkte = [];
     this.getVisited = getVisited;
     this.getFlags = getFlags;
     this.getHere = getHere;
@@ -29,11 +32,23 @@ export class WorldMapView {
     this.time = 0;
   }
 
-  open() {
+  open({ reisen = false } = {}) {
+    this.reisen = reisen;
     this.here = ortVon(this.getHere());
     this.sel = this.here && this.sichtbar().has(this.here) ? this.here : (this.sichtbar().has('startdorf') ? 'startdorf' : [...this.sichtbar()][0]);
     this.cam = { x: WELTKARTE[this.sel].x, y: WELTKARTE[this.sel].y };
     this.time = 0;
+  }
+
+  /** Auf die Karte getippt (Bildschirmpixel): Ort auswählen, beim Reisen gleich hinreisen. true = Karte schließen. */
+  tippen(px, py, T) {
+    const treffer = this._punkte.map((p) => [p, Math.hypot(p.x - px, p.y - py)]).filter(([, d]) => d < T * 0.8).sort((a, b) => a[1] - b[1])[0];
+    if (!treffer) return false;
+    const id = treffer[0].id;
+    const ziel = this.getFlyTargets().find((t) => t.id === id);
+    if (ziel && (this.reisen || this.sel === id)) { this.onFly(ziel); return true; }
+    this.sel = id;
+    return false;
   }
 
   sichtbar() {
@@ -75,7 +90,7 @@ export class WorldMapView {
     // Kopf: Titel und Zähler
     const font = Math.round(T * 0.5);
     const head = Math.round(font * 1.9);
-    heading(ctx, 'WELTKARTE', x + pad, y + pad * 0.8, w - pad * 2, font);
+    heading(ctx, this.reisen ? 'REISEN' : 'WELTKARTE', x + pad, y + pad * 0.8, w - pad * 2, font);
     const z = zaehle(visited);
     const pw = pill(ctx, x + w - pad, y + pad * 0.6, `${z.besucht}/${z.gesamt} Orte`, { size: Math.round(T * 0.34), bg: C.blue, align: 'right' });
     const kz = komplettZaehler(this.getFlags());
@@ -126,6 +141,7 @@ export class WorldMapView {
 
     // Orte (erst die Wege-Punkte, dann Dörfer, dann Städte oben drauf)
     const flug = new Set(this.getFlyTargets().map((t) => t.id));
+    this._punkte = [];
     const ordnung = { route: 0, ort: 1, dorf: 2, stadt: 3 };
     const liste = [...ids].sort((a, b) => ordnung[WELTKARTE[a].typ] - ordnung[WELTKARTE[b].typ]);
     for (const id of liste) {
@@ -133,6 +149,7 @@ export class WorldMapView {
       const sy = py(id);
       if (sx < mx - T || sx > mx + mw + T || sy < my - T || sy > my + mh + T) continue;
       zeichnePunkt(ctx, sx, sy, T, WELTKARTE[id].typ, !!visited[id], flug.has(id));
+      this._punkte.push({ id, x: sx, y: sy });
       if (visited[id] && fortschritt(id, flags)?.komplett) zeichneStern(ctx, sx + T * 0.34, sy - T * 0.34, T * 0.2);
     }
 
@@ -163,6 +180,18 @@ export class WorldMapView {
       ctx.lineWidth = Math.max(1.5, T * 0.06);
       ctx.stroke();
     }
+    // Mitspieler: rosa Herz-Nadel mit Namen (etwas rechts versetzt, damit sie deinen Pfeil nicht verdeckt)
+    const pa = this.getPartner();
+    if (pa?.id && WELTKARTE[pa.id]) {
+      const hx = px(pa.id) + T * 0.42, hy = py(pa.id) - T * 0.5 - Math.abs(Math.sin(this.time * 3 + 1)) * T * 0.1;
+      ctx.fillStyle = '#1d1a2e';
+      ctx.beginPath(); ctx.arc(hx, hy, T * 0.26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff6aa8';
+      ctx.beginPath(); ctx.arc(hx, hy, T * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(hx - T * 0.1, hy + T * 0.15); ctx.lineTo(hx, hy + T * 0.38); ctx.lineTo(hx + T * 0.1, hy + T * 0.15); ctx.fill();
+      text(ctx, '♥', hx, hy - T * 0.16, { size: Math.round(T * 0.26), color: '#fff', align: 'center' });
+      pill(ctx, hx + T * 0.3, hy - T * 0.2, pa.name, { size: Math.round(T * 0.28), bg: '#c0306a', align: 'left' });
+    }
     ctx.restore();
 
     // Rahmen um die Kartenfläche
@@ -180,7 +209,8 @@ export class WorldMapView {
     const status = this.sel === this.here ? 'Hier bist du' : bekanntSel ? 'besucht' : 'noch nicht besucht';
     pill(ctx, mx + mw, fy + T * 0.02, art, { size: Math.round(T * 0.32), bg: C.night2, align: 'right' });
     const kannFliegen = flug.has(this.sel);
-    text(ctx, `${status}${kannFliegen ? '   A = hinfliegen' : ''}   B = zurück`, mx, fy + T * 0.82, { size: Math.round(T * 0.34), color: C.inkSoft });
+    text(ctx, `${status}${kannFliegen ? (this.reisen ? '   Antippen oder A = hinreisen' : '   A = hinfliegen') : this.reisen ? '   (nur besuchte Städte)' : ''}   B = zurück`, mx, fy + T * 0.82, { size: Math.round(T * 0.34), color: C.inkSoft });
+    if (pa) text(ctx, `♥ ${pa.name}: ${pa.text}`, mx, fy + T * 1.28 + (bekanntSel && fortschritt(this.sel, flags) ? T * 0.46 : 0), { size: Math.round(T * 0.34), color: '#c0306a' });
     const f = bekanntSel ? fortschritt(this.sel, flags) : null;
     if (f) {
       const zeile = `Aufgaben ${f.quests[0]}/${f.quests[1]}   Trainer ${f.trainer[0]}/${f.trainer[1]}   Chronik ${f.chronik[0]}/${f.chronik[1]}${f.komplett ? '   ★ komplett' : ''}`;

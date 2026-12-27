@@ -1,12 +1,13 @@
 // Waffen finden und ausrüsten (ohne Zeichnen, damit es Tests leicht haben). Daten: data/abenteuer/waffen.js.
 
-import { WAFFEN, FUNDWAFFEN, START_WAFFE } from '../../data/abenteuer/waffen.js';
+import { WAFFEN, FUNDWAFFEN, START_WAFFE, SELTENHEIT } from '../../data/abenteuer/waffen.js';
 
-const ELEMENT_TEXT = { feuer: 'brennt nach', eis: 'bremst Gegner', blitz: 'Blitz springt über', stern: 'durchbohrt Gegner', wucht: 'stößt weit weg' };
+const ELEMENT_TEXT = { feuer: 'brennt nach', eis: 'bremst Gegner', blitz: 'Blitz springt über', stern: 'durchbohrt Gegner', wucht: 'stößt weit weg', gift: 'vergiftet', seele: 'Besiegte explodieren' };
 
 /** Kurzer Text für Menüs: „+2 Schaden · brennt nach“. */
 export function waffenText(w) {
-  return [`+${w.bonus} Schaden`, ELEMENT_TEXT[w.element], w.reich > 0 ? 'mehr Reichweite' : null].filter(Boolean).join(' · ');
+  return [SELTENHEIT[w.selten]?.name, `+${w.bonus} Schaden`, ELEMENT_TEXT[w.element], w.raub ? `${Math.round(w.raub * 100)} % Lebensraub` : null, w.krit ? `${Math.round(w.krit * 100)} % Volltreffer` : null,
+    w.gier ? 'mehr Münzen' : null, w.reich > 0 ? 'mehr Reichweite' : null].filter(Boolean).join(' · ');
 }
 
 /** Ausgerüstete Waffe einer Klasse (Id). */
