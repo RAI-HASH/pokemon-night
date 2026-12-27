@@ -9,9 +9,9 @@ import { innenAnlegen, insLager } from './haus.js';
 const FUND_ANSEHEN = 5;                       // ein seltener Fund macht das Dorf berühmter
 
 /** Lässt ein Gegner (oder Gras: art 'gras') einen Edelstein fallen? Gibt die Id zurück oder null. */
-export function edelsteinWurf(art, zufall = Math.random) {
+export function edelsteinWurf(art, zufall = Math.random, glueck = 1) {
   const b = BEUTE[art];
-  if (!b || zufall() >= b.chance) return null;
+  if (!b || zufall() >= b.chance * glueck) return null;               // bessere Schwerter haben mehr Glück
   if (art !== 'gras' && zufall() < STERNSPLITTER_CHANCE) return 'edel_sternsplitter';
   return b.steine[Math.floor(zufall() * b.steine.length)];
 }

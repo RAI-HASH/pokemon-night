@@ -94,3 +94,26 @@ export function miau() {
   klang(700, 1000, 0.12, { typ: 'triangle', volume: 0.07 });
   klang(1000, 650, 0.22, { typ: 'triangle', volume: 0.07, delay: 0.12 });
 }
+
+/** Kurzes Rauschen mit Tiefpass: dumpfer Einschlag (Treffer, Felsbrocken). tief = Grenzfrequenz, dauer in Sekunden. */
+export function rumms(dauer = 0.18, tief = 900, volume = 0.22, delay = 0) {
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + delay;
+  const n = Math.max(1, Math.floor(a.sampleRate * dauer));
+  const buf = a.createBuffer(1, n, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const q = a.createBufferSource();
+  q.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(tief, t0);
+  f.frequency.exponentialRampToValueAtTime(Math.max(60, tief / 6), t0 + dauer);
+  const g = a.createGain();
+  g.gain.setValueAtTime(volume, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+  q.connect(f).connect(g).connect(a.destination);
+  q.start(t0);
+  q.stop(t0 + dauer + 0.02);
+}

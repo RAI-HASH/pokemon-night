@@ -13,10 +13,10 @@ export const EDELSTEINE = {
 
 /** Wer was fallen lässt: chance pro besiegtem Gegner (gras = abgeschnittenes Gras oder Busch). */
 export const BEUTE = {
-  schatten: { chance: 0.08, steine: ['edel_topas', 'edel_rubin'] },
-  hopser: { chance: 0.08, steine: ['edel_topas', 'edel_smaragd'] },
-  spucker: { chance: 0.12, steine: ['edel_saphir', 'edel_amethyst'] },
-  gras: { chance: 0.012, steine: ['edel_topas', 'edel_smaragd'] },
+  schatten: { chance: 0.13, steine: ['edel_topas', 'edel_rubin'] },
+  hopser: { chance: 0.13, steine: ['edel_topas', 'edel_smaragd'] },
+  spucker: { chance: 0.18, steine: ['edel_saphir', 'edel_amethyst'] },
+  gras: { chance: 0.02, steine: ['edel_topas', 'edel_smaragd'] },
 };
 export const STERNSPLITTER_CHANCE = 0.04;   // so oft ist ein Edelstein von einem Gegner stattdessen ein Sternsplitter
 
@@ -27,6 +27,12 @@ export const BOSS_BEUTE = {
     steine: { edel_rubin: 2, edel_saphir: 1, edel_amethyst: 1 },
     plaene: ['ritterstatue'],
     moebel: ['ritterruestung', 'knochenhelm'],
+  },
+  schlafkammer_boss: {
+    name: 'Der Schlafende',
+    steine: { edel_sternsplitter: 2, edel_saphir: 2, edel_amethyst: 2 },
+    plaene: [],
+    moebel: [],
   },
 };
 
@@ -41,11 +47,25 @@ export const SCHATZ_FUNDE = {
   moebel_eiskristall: { moebel: 'eiskristall' },
 };
 
+/**
+ * Wertvolle Fundstücke aus Truhen und von Elite-Gegnern: zum Verkaufen auf dem Markt oder für die Sammlung.
+ * selten: 1 = Silbertruhe, 2 = Goldtruhe, 3 = nur ganz selten in Goldtruhen weit draußen.
+ */
+export const FUNDSTUECKE = {
+  fund_muenzbeutel: { name: 'Alter Münzbeutel', wert: 60, selten: 1, desc: 'Ein Beutel voller fremder Münzen.' },
+  fund_kelch: { name: 'Goldkelch', wert: 140, selten: 1, desc: 'Ein Kelch aus purem Gold.' },
+  fund_ring: { name: 'Rubinring', wert: 220, selten: 2, desc: 'Ein Ring mit einem funkelnden Rubin.' },
+  fund_kompass: { name: 'Sternenkompass', wert: 300, selten: 2, desc: 'Die Nadel zeigt immer zum nächsten Schatz. Sagt man.' },
+  fund_krone: { name: 'Alte Krone', wert: 500, selten: 3, desc: 'Die Krone eines vergessenen Königs.' },
+  fund_schaedel: { name: 'Kristallschädel', wert: 800, selten: 3, desc: 'Ein Schädel aus reinem Kristall. Er leuchtet leise.' },
+};
+
 /** Für die Anzeige im Beutel (gleiches Format wie die anderen Gegenstände). */
 export const SCHATZ_ITEMS = {
+  ...Object.fromEntries(Object.entries(FUNDSTUECKE).map(([id, e]) => [id, { name: e.name, kind: 'dorf', wert: e.wert, desc: e.desc }])),
   ...Object.fromEntries(Object.entries(EDELSTEINE).map(([id, e]) => [id, { name: e.name, kind: 'dorf', wert: e.wert, desc: e.desc }])),
   ...Object.fromEntries(Object.keys(SCHATZ_FUNDE).map((id) => [id, { name: id.startsWith('plan_') ? 'Alter Bauplan' : 'Fundstück', kind: 'dorf', desc: 'Kommt sofort ins Dorf oder ins Haus.' }])),
 };
 
 /** Herzamulett aus der Schmiede: einmal schmieden, ein Herz mehr im Abenteuer. */
-export const HERZAMULETT = { name: 'Herzamulett', preis: 1500, kosten: { edel_rubin: 3, edel_smaragd: 3, edel_topas: 3 } };
+export const HERZAMULETT = { name: 'Herzamulett', preis: 750, kosten: { edel_rubin: 3, edel_smaragd: 3, edel_topas: 3 } };

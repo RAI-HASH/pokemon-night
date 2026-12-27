@@ -2,9 +2,13 @@
 // Eigener Entwurf, nichts übernommen. Läuft nur im Spielmodus ohne Monster (data/spielmodus.js).
 //
 //   Laufen      frei in 8 Richtungen (src/abenteuer/lauf.js), B gehalten = rennen
-//   A           Schwertschlag im Bogen vor dir (wenn vor dir niemand zum Reden ist)
-//   A halten    Wirbelattacke aufladen (man läuft langsamer und behält die Blickrichtung), loslassen = Rundumschlag
-//   Treffer     Gegner blitzen auf, werden zurückgestoßen, kurzer Treffer-Stopp, beim Boss wackelt das Bild
+//   Klassen     Krieger (Schwert) oder Magier (Arkankräfte), gewählt am Runenstein im Heimatdorf (flags.klasse)
+//   A           Krieger: Schwertschlag im Bogen, schnell drücken = Kombo aus drei Schlägen (der dritte trifft doppelt)
+//               Magier:  Arkankugel, fliegt schnell zum nächsten Gegner
+//   Auto-Aim    Schlag und Zauber drehen sich zum nächsten Gegner vor dir (man muss nicht genau zielen)
+//   A halten    Krieger: Wirbelattacke (Rundumschlag). Magier: Felsbrocken schleudern (trifft alles im Umkreis)
+//   Treffer     Gegner blitzen auf, fliegen zurück, Treffer-Stopp, das Bild wackelt, Schadenszahlen und Stoßwellen
+//   Waffen      data/abenteuer/waffen.js: Feuer brennt nach, Eis bremst, Blitz springt über, Sterne durchbohren
 //   Schaden     Rückstoß weg vom Gegner, kurz unverwundbar (Figur blinkt)
 //
 // Gegner, siehe GEGNER_ARTEN (Aussehen: src/abenteuer/gegnerbild.js; Nahkämpfer = Skelette, Fernkämpfer = Magier):
@@ -23,9 +27,22 @@ import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
 import { EDELSTEINE } from '../../data/dorf/schaetze.js';
 import { SICHERE_ORTE } from '../../data/spielmodus.js';
 import { edelsteinWurf } from '../dorf/schaetze.js';
+import { WAFFEN, START_WAFFE } from '../../data/abenteuer/waffen.js';
+import { gesaet, truheSorte } from './beute.js';
+import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
+import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
 
 export const START_HERZEN = 6;          // in halben Herzen: 6 = 3 Herzen
-export const SCHWERT_DAUER = 0.24;      // Sekunden pro Schlag
+export const SCHWERT_DAUER = 0.2;       // Sekunden pro Schlag (der dritte Kombo-Schlag dauert etwas länger)
+export const KOMBO_FENSTER = 0.38;      // so lange nach einem Schlag zählt der nächste Druck als Kombo
+export const ZIEL_WEITE = 2.8;          // Auto-Aim des Schwerts: so weit sucht es nach Gegnern
+export const ZIEL_KEGEL = 1.75;         // ... in diesem halben Winkel um die Blickrichtung (gut 100°)
+export const ZAUBER_PAUSE = 0.2;        // Magier: so schnell hintereinander fliegen Arkankugeln
+export const KUGEL_TEMPO = 11;          // Felder pro Sekunde
+export const FELS_DAUER = 0.5;          // Flugzeit des Felsbrockens
+export const FELS_RADIUS = 1.6;
+export const SPRINT_LADEN = 1.0;        // Sprintschlag: so lange lädt er auf (laufen, A tippen, beim zweiten Mal halten)
+export const SPRINT_DAUER = 0.3;
 export const WIRBEL_LADEN = 0.65;       // so lange A halten, bis die Wirbelattacke bereit ist
 export const WIRBEL_DAUER = 0.42;
 export const UNVERWUNDBAR = 1.0;        // nach einem Treffer kurz unverwundbar (Figur blinkt)
@@ -40,10 +57,28 @@ const REIBUNG = 10;                     // wie schnell ein Rückstoß abklingt
 const SCHNEIDBAR = { G: '.', u: '.' };  // hohes Gras und Büsche werden zu kurzem Gras (bis man die Karte wieder betritt)
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WINKEL = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const ACHT = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'];
+
+/** Winkel (Bogenmaß) in eine der 8 Blickrichtungen. */
+export const richtung8 = (w) => ACHT[((Math.round(w / (Math.PI / 4)) % 8) + 8) % 8];
+/** Winkel in eine der 4 Hauptrichtungen (für Türen, Ansprechen und Rätsel). */
+export const richtung4 = (w) => ['right', 'down', 'left', 'up'][((Math.round(w / (Math.PI / 2)) % 4) + 4) % 4];
+/** Blickwinkel der Figur (8 Richtungen, wenn sie schräg läuft). */
+export function blickWinkel(p) {
+  const d8 = p.dir8 && p.dir8.includes(p.dir) ? p.dir8 : p.dir;
+  return ACHT.indexOf(d8) * (Math.PI / 4);
+}
+
+/** Wie gefährlich eine Gegend ist (1..5), aus der Stufe der früheren wilden Monster. */
+export function gefahr(map) {
+  const l = Object.values(map?.encounters ?? {}).flat().map((e) => e?.max).filter(Number.isFinite);
+  const lv = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 5;
+  return Math.max(1, Math.min(5, 1 + Math.floor(lv / 16)));
+}
 
 /** Gegnerarten: Werte, die man leicht nachstellen kann. */
 export const GEGNER_ARTEN = {
-  schatten: { kp: 2, tempo: 1.7, schaden: 1, farbe: '#4a3a6a', augen: '#ffe060' },
+  schatten: { kp: 2, tempo: 1.9, schaden: 1, farbe: '#4a3a6a', augen: '#ffe060', stoss: true },   // stoss: holt aus und springt dich an
   hopser: { kp: 2, tempo: 5.2, schaden: 1, farbe: '#3a5a6a', augen: '#a0ffe0' },
   spucker: { kp: 2, tempo: 1.3, schaden: 1, farbe: '#6a3a4a', augen: '#ff9a60' },
   boss: { kp: BOSS_KP, tempo: 0.9, schaden: 2, farbe: '#4a3a6a', augen: '#ff5050', gross: 2 },
@@ -65,10 +100,22 @@ export class Abenteuer {
     this.ton = ton;
     this.zufall = zufall;
     this.onBoss = null;
+    this.onTruhe = null;          // (stufe) => void: eine Welt-Truhe geöffnet (game.js verteilt die Beute)
+    this.onGegnerWeg = null;      // (id) => void: Gegner besiegt (für den Mitspieler am selben Ort)
+    this.zyklus = null;           // () => Nummer des 20-Minuten-Abschnitts: gleiche Truhen und Gegner für beide Spieler
     this.onContainer = null;
     this.onHerzteil = null;       // (ganzesHerz: boolean, teile: number) => void
     this.gegner = [];
     this.kugeln = [];             // Geschosse der Spucker
+    this.geschosse = [];          // eigene: Arkankugeln und Felsbrocken des Magiers
+    this.zahlen = [];             // Schadenszahlen, die kurz aufsteigen
+    this.ringe = [];              // Stoßwellen bei Treffern
+    this.blitze = [];             // Blitz springt über: Linie zwischen zwei Gegnern
+    this.combo = null;            // { n, t }: letzter Kombo-Schlag
+    this.wurf = null;             // Magier: Arm-Animation beim Zaubern { t, winkel }
+    this.zauberPause = 0;
+    this.zauberPuffer = false;
+    this.aHalt = 0;
     this.funde = [];
     this.teilchen = [];
     this.schlag = null;           // { t, dir, art: 'hieb' | 'wirbel', getroffen: Set }
@@ -83,6 +130,22 @@ export class Abenteuer {
 
   get herzen() { return this.flags.herzen; }
 
+  /** Gewählte Klasse ('krieger' oder 'magier', Runenstein im Heimatdorf). */
+  klasse() { return this.flags.klasse === 'magier' ? 'magier' : 'krieger'; }
+
+  /** Ausgerüstete Waffe der aktuellen Klasse. */
+  /** Stufe einer Fähigkeit (1..3, aufgewertet beim Schmied oder Zauberer). */
+  kraft(id) { return Math.min(3, Math.max(1, this.flags.kraft?.[id] ?? 1)); }
+
+  waffe() {
+    const k = this.klasse();
+    const id = this.flags.waffe?.[k];
+    return WAFFEN[id]?.klasse === k ? { id, ...WAFFEN[id] } : { id: START_WAFFE[k], ...WAFFEN[START_WAFFE[k]] };
+  }
+
+  /** Bonus-Schaden: Waffe plus Schwert aus der Schmiede. */
+  _bonus() { return (this.waffe().bonus ?? 0) + (this.staerke?.() ?? 0); }
+
   /** Alle Herzen wieder voll (Pflegehaus, Gasthof, Aufwachen). */
   heilen() { this.herzen.hp = this.herzen.max; }
 
@@ -91,12 +154,17 @@ export class Abenteuer {
     this._spieler = world.p;
     this.gegner = [];
     this.kugeln = [];
+    this.geschosse = [];
+    this.zahlen = [];
+    this.ringe = [];
+    this.blitze = [];
     this.funde = [];
     this.teilchen = [];
     this.schlag = null;
     this.laden = null;
     this.schub = { x: 0, y: 0 };
     const m = world.map;
+    this._stufe = gefahr(m);
     for (const h of HERZTEILE) {                                          // Herzteile liegen, bis man sie aufhebt
       if (h.map === m.id && !this.flags.taken?.[h.id]) this.funde.push({ x: h.x, y: h.y, art: 'herzteil', id: h.id, t: 0 });
     }
@@ -109,34 +177,170 @@ export class Abenteuer {
       return;
     }
     if (SICHERE_ORTE.has(m.id) || m.fly || DOERFER.has(m.id)) return;   // Startdorf, Städte und Dörfer: keine Gegner zwischen den Leuten
+    const z = this.zyklus?.();
+    const rnd = z != null ? gesaet(`${m.id}:${z}`) : this.zufall;      // gesät: beide Spieler sehen dieselben Gegner und Truhen
     const felder = [];
     for (let y = 0; y < world.h; y++) {
       for (let x = 0; x < world.w; x++) {
         if (!TILE_INFO[world.charAt(x, y)]?.encounter) continue;          // Gegner wohnen dort, wo früher wilde Monster waren
-        if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 6) continue;
         if (blockiert(world, x, y, true)) continue;
         felder.push([x, y]);
       }
     }
-    const n = Math.min(5, Math.round(felder.length / 40) + (felder.length ? 1 : 0));
-    const arten = ['schatten', 'schatten', 'hopser', 'spucker'];
+    const stufe = gefahr(m);                                             // weiter draußen: mehr und stärkere Gegner
+    const n = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
+    const arten = stufe >= 3 ? ['schatten', 'schatten', 'hopser', 'spucker', 'spucker'] : ['schatten', 'schatten', 'hopser', 'spucker'];
     for (let i = 0; i < n && felder.length; i++) {
-      const [x, y] = felder.splice(Math.floor(this.zufall() * felder.length), 1)[0];
-      this.gegner.push(this._neu(arten[Math.floor(this.zufall() * arten.length)], x, y));
+      const [x, y] = felder.splice(Math.floor(rnd() * felder.length), 1)[0];
+      const art = arten[Math.floor(rnd() * arten.length)];
+      if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 6) continue;   // nicht direkt neben dir
+      const g = this._neu(art, x, y, stufe);
+      g.id = `${m.id}:${i}`;
+      if (rnd() < 0.06 + stufe * 0.02) { g.elite = true; g.kp = g.kpMax = Math.round(g.kp * 2.5); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
+      this.gegner.push(g);
     }
+    if (z != null && m.encounters && !m.indoor && !this.flags.truhen?.[m.id]?.includes?.(z)) this._truheSetzen(world, gesaet(`truhe:${m.id}:${z}`), z, stufe);
   }
 
-  _neu(art, x, y) {
+  /** Alle 20 Minuten liegt draußen eine neue Truhe an einem neuen Platz (für beide Spieler derselbe). */
+  _truheSetzen(world, rnd, z, stufe) {
+    const plaetze = [];
+    for (let y = 2; y < world.h - 2; y++) {
+      for (let x = 2; x < world.w - 2; x++) {
+        const t = world.tileAt(x, y);
+        if (!t || t.solid || t.requires || t.hazard || t.slide || t.push || t.ledge) continue;
+        if (world.map.warps?.[`${x},${y}`] || world.map.interact?.[`${x},${y}`] || world.npcAt?.(x, y)) continue;
+        if (blockiert(world, x, y, true)) continue;
+        if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 5) continue;
+        plaetze.push([x, y]);
+      }
+    }
+    if (!plaetze.length) return;
+    const [x, y] = plaetze[Math.floor(rnd() * plaetze.length)];
+    this.funde.push({ x, y, art: 'truhe', z, stufe, sorte: truheSorte(stufe, rnd), t: 0 });
+  }
+
+  /** Der Mitspieler hat einen Gegner besiegt: hier auch verschwinden lassen. Beim Boss gilt er für beide als besiegt (Beute für jeden). */
+  entfernen(world, id) {
+    const g = this.gegner.find((x) => x.id === id || (x.boss && id === 'boss'));
+    if (!g) return;
+    if (g.boss) { this._gegnerGetroffen(world, g, 999, 0, 0, { nach: true, fern: true }); return; }
+    this.gegner.splice(this.gegner.indexOf(g), 1);
+    const [f1, f2] = ZERFALL[g.art] ?? ['#5a4a7a', '#5a4a7a'];
+    this._wolke(g.fx, g.fy, f1, 7);
+    this._wolke(g.fx, g.fy, f2, 5);
+  }
+
+  _neu(art, x, y, stufe = 1) {
     const a = GEGNER_ARTEN[art];
-    return { art, boss: art === 'boss', fx: x, fy: y, vx: 0, vy: 0, kp: a.kp, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0 };
+    const kp = art === 'boss' ? a.kp : a.kp + (stufe - 1);
+    return { art, boss: art === 'boss', fx: x, fy: y, vx: 0, vy: 0, kp, kpMax: kp, stufe, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0, id: `${art}${x}_${y}_${Math.floor(this.zufall() * 1e6)}` };
   }
 
-  /** A gedrückt und vor dir ist nichts zum Reden: Schwertschlag. */
+  /** Schaden eines Gegners an dir (halbe Herzen): weiter draußen trifft es härter. */
+  _gegnerSchaden(g) { return GEGNER_ARTEN[g.art].schaden + ((g.stufe ?? 1) >= 4 ? 1 : 0); }
+
+  /** A gedrückt und vor dir ist nichts zum Reden: Schwertschlag (Krieger) oder Arkankugel (Magier). */
   schwert(world) {
-    if (this.schlag || world.p.sprung || world.p.rutsch) return;
-    this.schlag = { t: 0, dir: world.p.dir, art: 'hieb', getroffen: new Set() };
+    if (world.p.sprung || world.p.rutsch || this.sprint || this.schild) return;
+    const doppel = this.time - (this._aT ?? -9) < 0.32;
+    this._aT = this.time;
+    const v = this._v ?? { x: 0, y: 0 };
+    if (doppel && Math.hypot(v.x, v.y) > 0.5) {                          // beim Laufen 2× schnell A
+      this._aT = -9;
+      if (this.klasse() === 'magier') { this._sprintStart(world, Math.atan2(v.y, v.x), 'blink'); return; }
+      this.schlag = null; this.laden = null;
+      this.sprintLaden = { t: 0, winkel: Math.atan2(v.y, v.x) };         // Krieger: gehalten lassen = Sprintschlag lädt
+      return;
+    }
+    if (this.klasse() === 'magier') { this._zauber(world); return; }
+    if (this.schlag) { if (this.schlag.art === 'hieb') this.schlag.nochmal = true; return; }   // gepuffert: der nächste Schlag kommt sofort danach
+    const weiter = this.combo && this.time - this.combo.t < KOMBO_FENSTER;
+    this._hieb(world, weiter ? this.combo.n + 1 : 1);
+  }
+
+  /** Ein Kombo-Schlag (1, 2, 3): zielt automatisch auf den nächsten Gegner vor dir und macht einen kleinen Ausfallschritt. */
+  _hieb(world, n) {
+    n = ((n - 1) % 3) + 1;
+    const p = world.p;
+    const [px, py] = this._mitte(p);
+    let winkel = blickWinkel(p);
+    const ziel = this._zielen(px, py, winkel, ZIEL_WEITE, ZIEL_KEGEL);
+    if (ziel) {
+      winkel = Math.atan2(ziel[1] - py, ziel[0] - px);
+      p.dir = richtung4(winkel); p.dir8 = richtung8(winkel);
+    }
+    const ausfall = n === 3 ? 5 : 3;
+    this.schub.x += Math.cos(winkel) * ausfall; this.schub.y += Math.sin(winkel) * ausfall;
+    this.schlag = { t: 0, dir: p.dir, winkel, art: 'hieb', n, seite: n === 2 ? -1 : 1, getroffen: new Set() };
+    this.combo = { n, t: this.time };
     this.laden = null;
-    this.ton('schlag');
+    if (n === 3 && this.kraft('schlag') >= 3) {                           // Stufe 3: leuchtende Schwertwelle
+      const w = this.waffe();
+      this.geschosse.push({ art: 'welle', x: px + Math.cos(winkel) * 0.6, y: py + Math.sin(winkel) * 0.6, vx: Math.cos(winkel) * 9, vy: Math.sin(winkel) * 9, winkel, t: 0, r: 0.55, schaden: 2 + this._bonus(), element: w.element, farbe: w.farben, getroffen: new Set() });
+    }
+    this.ton(n === 3 ? 'schlag3' : 'schlag');
+  }
+
+  /** Nächster Gegner im Kegel um die Blickrichtung (Auto-Aim). Ganz nahe Gegner zählen in jeder Richtung. */
+  _zielen(px, py, winkel, weite, kegel) {
+    let best = null, wert = Infinity;
+    for (const g of this.gegner) {
+      if (g.hoch > 0.6) continue;
+      const [gx, gy] = this._mitte(g);
+      const d = Math.hypot(gx - px, gy - py);
+      if (d > weite + (g.boss ? 0.6 : 0)) continue;
+      let w = Math.atan2(gy - py, gx - px) - winkel;
+      w = Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));
+      if (w > kegel && d > 1.1) continue;
+      const v = d + w * 0.9;                                              // nah und gerade vor dir zuerst
+      if (v < wert) { wert = v; best = [gx, gy]; }
+    }
+    return best;
+  }
+
+  /** Magier: Arkankugel. Zu schnell gedrückt = gepuffert, sie fliegt, sobald es geht. */
+  _zauber(world) {
+    if (this.zauberPause > 0) { this.zauberPuffer = true; return; }
+    const p = world.p;
+    const [px, py] = this._mitte(p);
+    let winkel = blickWinkel(p);
+    const ziel = this._zielen(px, py, winkel, 7, 1.0);
+    if (ziel) { winkel = Math.atan2(ziel[1] - py, ziel[0] - px); p.dir = richtung4(winkel); p.dir8 = richtung8(winkel); }
+    const w = this.waffe();
+    const hx = px + Math.cos(winkel) * 0.55, hy = py - 0.1 + Math.sin(winkel) * 0.45;
+    const st = this.kraft('kugel');
+    const faecher = st === 1 ? [0] : st === 2 ? [-0.14, 0.14] : [-0.24, 0, 0.24];   // Stufe 2: zwei, Stufe 3: drei verfolgende Kugeln
+    for (const d of faecher) {
+      const a = winkel + d;
+      this.geschosse.push({ art: 'kugel', x: hx, y: hy, vx: Math.cos(a) * KUGEL_TEMPO, vy: Math.sin(a) * KUGEL_TEMPO, t: 0, r: 0.3 + st * 0.03 + (w.reich ?? 0) * 0.5, schaden: 1 + this._bonus(), element: w.element, farbe: w.farben, getroffen: new Set(), such: st >= 3, stufe: st });
+    }
+    this.wurf = { t: 0, winkel };
+    this.zauberPause = ZAUBER_PAUSE;
+    this.zauberPuffer = false;
+    this.schub.x -= Math.cos(winkel) * 1.5; this.schub.y -= Math.sin(winkel) * 1.5;   // kleiner Rückstoß
+    for (let i = 0; i < 5; i++) {                                          // Funken an der Hand
+      const a = winkel + (this.zufall() - 0.5) * 1.6;
+      this.teilchen.push({ x: hx, y: hy, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, farbe: w.farben[1], t: 0, dauer: 0.16, fall: 0 });
+    }
+    this.ton('zauber');
+  }
+
+  /** Magier, A losgelassen nach dem Aufladen: Felsbrocken fliegt im Bogen und schlägt ein. */
+  _fels(world) {
+    const p = world.p;
+    const [px, py] = this._mitte(p);
+    let winkel = blickWinkel(p);
+    const ziel = this._zielen(px, py, winkel, 6, 1.3);
+    const [zx, zy] = ziel ?? [px + Math.cos(winkel) * 3.5, py + Math.sin(winkel) * 3.5];
+    if (ziel) { winkel = Math.atan2(zy - py, zx - px); p.dir = richtung4(winkel); p.dir8 = richtung8(winkel); }
+    const st = this.kraft('fels');
+    const radius = FELS_RADIUS * (st >= 2 ? 1.3 : 1);
+    const fels = (nx, ny, t0) => this.geschosse.push({ art: 'fels', vonX: px, vonY: py - 0.2, x: px, y: py, nachX: nx, nachY: ny, t: t0, radius, schaden: 3 + (st >= 2 ? 1 : 0) + this._bonus(), element: this.waffe().element, farbe: this.waffe().farben, gross: st });
+    fels(zx, zy, 0);
+    if (st >= 3) { fels(zx + Math.cos(winkel + 1.6) * 1.4, zy + Math.sin(winkel + 1.6) * 1.4, -0.12); fels(zx + Math.cos(winkel - 1.6) * 1.4, zy + Math.sin(winkel - 1.6) * 1.4, -0.24); }   // Meteorhagel
+    this.wurf = { t: 0, winkel, gross: true };
+    this.ton('wurf');
   }
 
   /** Spieler blinkt nach einem Treffer. */
@@ -158,34 +362,87 @@ export class Abenteuer {
     this.unverwundbar = Math.max(0, this.unverwundbar - dt);
     const p = world.p;
 
-    // --- Schwert und Wirbelattacke ---
+    // --- Schwert, Wirbelattacke, Zauber ---
     const aGehalten = !!input?.isDown?.('a');
+    const bGehalten = !!input?.isDown?.('b');
+    const magier = this.klasse() === 'magier';
+    const [px0, py0] = this._mitte(p);
+    this._v = input?.vec ?? { x: 0, y: 0 };
+    const steht = Math.hypot(this._v.x, this._v.y) < 0.2;
+    this.aHalt = aGehalten ? this.aHalt + dt : 0;
+    for (const g of this.gegner) if (g.ko > 0) g.ko -= dt;
+
+    // Schild (Krieger): stehen bleiben und B halten, höchstens 5 Sekunden, dann 1 Sekunde Pause. Laufen + B = rennen.
+    this.schildPause = Math.max(0, (this.schildPause ?? 0) - dt);
+    if (!bGehalten) this._bFrei = true;
+    if (this.schild) {
+      this.schild.t += dt;
+      if (!bGehalten || !steht || this.schild.t >= SCHILD_DAUER || magier) {
+        if (this.schild.t >= SCHILD_DAUER) this.ton('bereit');
+        this.schild = null; this.schildPause = SCHILD_PAUSE;
+      }
+    } else if (!magier && bGehalten && steht && this._bFrei !== false && this.schildPause <= 0 && !this.schlag && !this.sprint && !this.sprintLaden && !p.sprung && !p.rutsch) {
+      this.schild = { t: 0 };
+      this._bFrei = false;                                               // nach dem Ende erst B loslassen, dann wieder
+      this.laden = null;
+      this.ringe.push({ x: px0, y: py0 - 0.1, t: 0, dauer: 0.25, gross: 0.9, farbe: '#a8e0ff' });
+      this.ton('schild');
+    }
+
+    // Sprintschlag (Krieger): A gehalten lassen = 1 Sekunde aufladen, dann los
+    if (this.sprintLaden) {
+      const sl = this.sprintLaden;
+      if (!aGehalten || magier) this.sprintLaden = null;                  // zu früh losgelassen: kein Sprint
+      else {
+        sl.t += dt;
+        if (!steht) sl.winkel = Math.atan2(this._v.y, this._v.x);
+        p.dir = richtung4(sl.winkel); p.dir8 = richtung8(sl.winkel);
+        if (Math.floor(sl.t * 20) !== Math.floor((sl.t - dt) * 20)) this.teilchen.push({ x: px0 - Math.cos(sl.winkel) * 0.4, y: py0 + 0.35, vx: -Math.cos(sl.winkel) * 2 + (this.zufall() - 0.5), vy: -1.5, farbe: '#d8c8a8', t: 0, dauer: 0.3, fall: 0.5 });
+        if (!sl.bereitTon && sl.t > SPRINT_LADEN * 0.85) { sl.bereitTon = true; this.ton('bereit'); }
+        if (sl.t >= SPRINT_LADEN) { this.sprintLaden = null; this._sprintStart(world, sl.winkel, 'sprint'); }
+      }
+    }
+    if (this.sprint) this._sprintTick(world, dt);
     if (this.schlag) {
       const s = this.schlag;
       s.t += dt;
       this._treffe(world);
-      const dauer = s.art === 'wirbel' ? WIRBEL_DAUER : SCHWERT_DAUER;
+      const dauer = s.art === 'wirbel' ? s.dauer ?? WIRBEL_DAUER : SCHWERT_DAUER * (s.n === 3 ? 1.3 : 1);
       if (s.t >= dauer) {
         this.schlag = null;
-        if (s.art === 'hieb' && aGehalten) this.laden = { t: 0, bereit: false };   // A noch gehalten: aufladen
+        if (s.nochmal) this._hieb(world, s.n + 1);                           // schnell zweimal gedrückt: nahtlos weiter
+        else if (s.art === 'hieb' && aGehalten) this.laden = { t: 0, bereit: false };   // A noch gehalten: aufladen
       }
     } else if (this.laden) {
       if (aGehalten) {
         this.laden.t += dt;
-        if (!this.laden.bereit && this.laden.t >= WIRBEL_LADEN) { this.laden.bereit = true; this.ton('bereit'); }
+        if (!this.laden.bereit && this.laden.t >= (magier || this.kraft('wirbel') < 2 ? WIRBEL_LADEN : WIRBEL_LADEN * 0.65)) { this.laden.bereit = true; this.ton('bereit'); }
       } else {
-        if (this.laden.bereit) { this.schlag = { t: 0, dir: p.dir, art: 'wirbel', getroffen: new Set() }; this.ton('wirbel'); }
+        if (this.laden.bereit && magier) this._fels(world);
+        else if (this.laden.bereit) {
+          const doppelt = this.kraft('wirbel') >= 3;
+          this.schlag = { t: 0, dir: p.dir, winkel: blickWinkel(p), art: 'wirbel', dauer: WIRBEL_DAUER * (doppelt ? 1.7 : 1), doppelt, getroffen: new Set() };
+          if (doppelt) for (let i = 0; i < 3; i++) this.ringe.push({ x: px0, y: py0, t: -i * 0.12, dauer: 0.35, gross: 1.9 + i * 0.25, farbe: i % 2 ? '#ffd040' : '#ff6a20' });   // Flammenring
+          this.ton('wirbel');
+        }
         this.laden = null;
       }
+    } else if (magier && this.aHalt > 0.22 && !this.zauberPuffer) {
+      this.laden = { t: this.aHalt - 0.22, bereit: false };                // Magier hält A: Felsbrocken aufladen
     }
+    this.zauberPause = Math.max(0, this.zauberPause - dt);
+    if (magier && this.zauberPuffer && this.zauberPause <= 0) this._zauber(world);
+    if (this.wurf && (this.wurf.t += dt) > 0.22) this.wurf = null;
 
     // --- Figur laufen lassen ---
     let stop = false;
     if (input) {
       const v = input.vec ?? { x: 0, y: 0 };
       const schlaegt = !!this.schlag;
-      const tempo = schlaegt ? 0 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') ? RENNEN : LAUF);
-      stop = laufe(world, dt, { v, tempo, dreh: !this.laden && !this.schlag, schub: this.schub });
+      const sp = this.sprint;
+      const tempo = sp ? sp.weite / sp.dauer : this.schild ? 0 : this.sprintLaden ? LAUF * 0.25 : schlaegt ? LAUF * 0.3 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') ? RENNEN : LAUF);
+      const richtung = sp ? { x: Math.cos(sp.winkel), y: Math.sin(sp.winkel) } : v;
+      stop = laufe(world, dt, { v: richtung, tempo, dreh: !sp && !this.sprintLaden && !this.laden && !this.schlag && !this.wurf, schub: this.schub });
     }
     const abkling = Math.max(0, 1 - REIBUNG * dt);
     this.schub.x *= abkling; this.schub.y *= abkling;
@@ -194,11 +451,26 @@ export class Abenteuer {
     const [px, py] = this._mitte(p);
     for (const g of [...this.gegner]) this._gegnerZug(world, g, dt, px, py);
 
+    // --- eigene Geschosse (Magier) ---
+    this._geschosse(world, dt);
+
     // --- Kugeln ---
     for (const k of this.kugeln) {
       k.t += dt; k.fx += k.vx * dt; k.fy += k.vy * dt;
-      if (k.t > 3 || world.isBlocked(Math.floor(k.fx + 0.5), Math.floor(k.fy + 0.6))) k.weg = true;
-      else if (this.unverwundbar <= 0 && !p.sprung && Math.hypot(k.fx + 0.5 - px, k.fy + 0.6 - py) < 0.45) {
+      if (k.t > 3 || world.isBlocked(Math.floor(k.fx + 0.5), Math.floor(k.fy + 0.6))) { k.weg = true; if (k.zurueck) this._knall(k.fx + 0.5, k.fy + 0.6, ['#ffe070', '#ffffff'], 0.6); }
+      else if (k.zurueck) {                                               // zurückgeschlagen: trifft jetzt die Gegner
+        for (const g of [...this.gegner]) {
+          const [gx, gy] = this._mitte(g);
+          if (Math.hypot(gx - k.fx - 0.5, gy - k.fy - 0.6) > (g.boss ? 0.95 : 0.6)) continue;
+          k.weg = true;
+          this._gegnerGetroffen(world, g, 2 + this._bonus(), k.vx, k.vy, { stark: true, farbe: '#ffe070' });
+          this._knall(k.fx + 0.5, k.fy + 0.6, ['#ffe070', '#ffffff'], 1.1);
+          break;
+        }
+      } else if (this.schild && Math.hypot(k.fx + 0.5 - px, k.fy + 0.6 - py) < 0.75) {
+        this._zurueck(k);                                                 // prallt vom Schild ab
+        this._blocken(k.fx + 0.5, k.fy + 0.6);
+      } else if (this.unverwundbar <= 0 && !this.sprint && !p.sprung && Math.hypot(k.fx + 0.5 - px, k.fy + 0.6 - py) < 0.45) {
         k.weg = true;
         if (this._autsch(k.fx + 0.5, k.fy + 0.6, 1)) return true;
       }
@@ -211,14 +483,41 @@ export class Abenteuer {
         if (g.hoch > 0.4) continue;                                       // ein Hopser in der Luft trifft nicht
         const [gx, gy] = this._mitte(g);
         const r = g.boss ? 0.95 : 0.62;
-        if (Math.abs(gx - px) < r && Math.abs(gy - py) < r * 0.9) { if (this._autsch(gx, gy, GEGNER_ARTEN[g.art].schaden)) return true; break; }
+        if (Math.abs(gx - px) < r && Math.abs(gy - py) < r * 0.9) {
+          if (this.sprint) continue;                                       // im Sprint unverwundbar
+          if (this.schild) {                                               // Schild: der Gegner prallt ab
+            const l = Math.hypot(gx - px, gy - py) || 1;
+            g.vx = ((gx - px) / l) * (g.boss ? 4 : 8); g.vy = ((gy - py) / l) * (g.boss ? 4 : 8);
+            g.benommen = Math.max(g.benommen, 0.4);
+            if (g.zustand === 'stoss' || g.zustand === 'ansturm') { g.zustand = 'ruhe'; g.cool = 1; }
+            this._blocken(gx, gy);
+            continue;
+          }
+          if (this._autsch(gx, gy, this._gegnerSchaden(g))) return true;
+          break;
+        }
       }
     }
 
     // --- Funde einsammeln ---
     for (const f of this.funde) f.t += dt;
     this.funde = this.funde.filter((f) => {
-      if (f.t >= (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) && f.art !== 'container' && f.art !== 'herzteil') return false;   // Herzcontainer und Herzteile bleiben liegen, Edelsteine länger
+      if (f.art === 'truheAuf') return f.t < 1.2;                         // offene Truhe: kurz stehen lassen, dann weg
+      if (f.t >= (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) && f.art !== 'container' && f.art !== 'herzteil' && f.art !== 'truhe') return false;   // Herzcontainer, Herzteile und Truhen bleiben liegen, Edelsteine länger
+      if (f.art === 'truhe' && Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.85) {   // Truhe: anfassen = aufmachen
+        if (f.z != null) { this.flags.truhen ??= {}; this.flags.truhen[world.map.id] = [f.z]; }   // Welt-Truhe: erst im nächsten Abschnitt wieder (Elite-Truhen zählen nicht)
+        if (f.sorte === 'gold') { this.wackeln = Math.max(this.wackeln, 0.15); for (let i = 0; i < 3; i++) this.ringe.push({ x: f.x + 0.5, y: f.y + 0.5, t: -i * 0.1, dauer: 0.45, gross: 1.4 + i * 0.4, farbe: i % 2 ? '#ffffff' : '#ffd040' }); }
+        for (let i = 0; i < 14; i++) {
+          const a = -Math.PI / 2 + (this.zufall() - 0.5) * 2.2;
+          this.teilchen.push({ x: f.x + 0.5, y: f.y + 0.4, vx: Math.cos(a) * 3.5, vy: Math.sin(a) * 4, farbe: i % 3 ? '#f0c030' : '#ffffff', t: 0, dauer: 0.6, fall: 0.6 });
+        }
+        this.ringe.push({ x: f.x + 0.5, y: f.y + 0.5, t: 0, dauer: 0.4, gross: 1.2, farbe: '#ffe080' });
+        this.funde.push({ x: f.x, y: f.y, art: 'truheAuf', t: 0 });
+        this.ton('fund');
+        this.onTruhe?.(f.stufe ?? 1, f.sorte ?? 'holz');
+        return false;
+      }
+      if (f.art === 'truhe') return true;
       if (Math.hypot(f.x + 0.5 - px, f.y + 0.6 - py) < 0.62) {
         if (f.art === 'herz') this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);
         else if (f.art === 'container') { this.herzen.max += 2; this.herzen.hp = this.herzen.max; this.onContainer?.(); }
@@ -231,9 +530,15 @@ export class Abenteuer {
       return true;
     });
 
-    // --- Teilchen (Grasschnipsel, Rauch, Funken) ---
+    // --- Teilchen (Grasschnipsel, Rauch, Funken), Zahlen, Stoßwellen, Blitze ---
     for (const t of this.teilchen) { t.t += dt; t.x += t.vx * dt; t.y += t.vy * dt; t.vy += 9 * dt * (t.fall ?? 1); }
     this.teilchen = this.teilchen.filter((t) => t.t < t.dauer);
+    for (const z of this.zahlen) z.t += dt;
+    this.zahlen = this.zahlen.filter((z) => z.t < 0.7);
+    for (const r of this.ringe) r.t += dt;
+    this.ringe = this.ringe.filter((r) => r.t < r.dauer);
+    for (const b of this.blitze) b.t += dt;
+    this.blitze = this.blitze.filter((b) => b.t < 0.18);
     return stop;
   }
 
@@ -252,13 +557,38 @@ export class Abenteuer {
       bewege(world, g, g.vx * dt, g.vy * dt, { gegner: true });
       g.vx *= abkling; g.vy *= abkling;
     }
+    if (g.brennt > 0) {                                                   // Feuer: brennt nach
+      g.brennt -= dt;
+      if (Math.floor(g.t * 10) % 2) this.teilchen.push({ x: g.fx + 0.3 + this.zufall() * 0.4, y: g.fy + 0.2, vx: 0, vy: -2.5, farbe: this.zufall() < 0.5 ? '#ff8a30' : '#ffd060', t: 0, dauer: 0.3, fall: -0.2 });
+      if (g.brennt <= 0 && this.gegner.includes(g)) { const [bx, by] = this._mitte(g); this._gegnerGetroffen(world, g, 1, 0, 0, { nach: true }); this._wolke(bx - 0.5, by - 0.5, '#ff8a30', 6); }
+      if (!this.gegner.includes(g)) return;
+    }
+    g.langsam = Math.max(0, (g.langsam ?? 0) - dt);
     if (g.benommen > 0) { g.benommen -= dt; return; }
     const [gx, gy] = this._mitte(g);
     const dx = px - gx, dy = py - gy;
     const dist = Math.hypot(dx, dy) || 0.001;
     const sieht = dist < 6.5 && this._sicht(world, gx, gy, px, py);
     let ziel = null;                                                      // { x, y }: Richtung, in die er läuft
-    let tempo = a.tempo;
+    let tempo = a.tempo * (1 + ((g.stufe ?? 1) - 1) * 0.07) * (g.langsam > 0 ? 0.45 : 1);
+    if (a.stoss) {                                                        // Skelettkrieger: holt kurz aus (blinkt rot), dann springt er dich an
+      if (g.zustand === 'stoss') {
+        const st = bewege(world, g, g.sx * 7.5 * dt, g.sy * 7.5 * dt, { gegner: true });
+        g.laeuft = 0.15; g.weg = (g.weg ?? 0) + 7.5 * dt;
+        if (g.t > 0.24 || st.x || st.y) { g.zustand = 'ruhe'; g.t = 0; g.cool = 1.1 + this.zufall() * 0.6; g.benommen = 0.25; }
+        return;
+      }
+      if (g.zustand === 'ausholen') {
+        if (g.t >= 0.38) { g.zustand = 'stoss'; g.t = 0; this.ton('ansturm'); }
+        return;
+      }
+      g.cool -= dt;
+      if (sieht && dist < 2.4 && g.cool <= 0) {
+        g.zustand = 'ausholen'; g.t = 0; g.sx = dx / dist; g.sy = dy / dist;
+        g.dir = richtung4(Math.atan2(dy, dx));
+        return;
+      }
+    }
 
     if (g.art === 'boss') {
       const wut = g.kp <= BOSS_KP / 2 ? 1.3 : 1;                          // halb besiegt: wird schneller
@@ -361,57 +691,188 @@ export class Abenteuer {
     const p = world.p;
     const [px, py] = this._mitte(p);
     const wirbel = s.art === 'wirbel';
-    const k = s.t / (wirbel ? WIRBEL_DAUER : SCHWERT_DAUER);
-    if (!wirbel && k < 0.15) return;                                      // erst ausholen
-    const reichweite = wirbel ? WIRBEL_REICHWEITE : SCHWERT_REICHWEITE;
+    const dritter = s.n === 3;
+    const k = s.t / (wirbel ? s.dauer ?? WIRBEL_DAUER : SCHWERT_DAUER * (dritter ? 1.3 : 1));
+    if (!wirbel && k < 0.12) return;                                      // erst ausholen
+    if (wirbel && s.doppelt && !s.zweite && k > 0.5) { s.zweite = true; s.getroffen.clear(); }   // Doppelwirbel: zweite Runde trifft nochmal
+    const waffe = this.waffe();
+    const ks = this.kraft('schlag'), kw = this.kraft('wirbel');
+    const reichweite = (wirbel ? WIRBEL_REICHWEITE + (kw >= 2 ? 0.35 : 0) : SCHWERT_REICHWEITE + (dritter ? 0.2 : 0)) + (waffe.reich ?? 0);
+    const bogen = SCHWERT_WINKEL * (dritter ? (ks >= 2 ? 1.4 : 1.2) : 1);
+    const mitte = s.winkel ?? WINKEL[s.dir];
     const trifft = (x, y, extra = 0) => {
       const d = Math.hypot(x - px, y - py);
       if (d > reichweite + extra) return false;
       if (wirbel || d < 0.35) return true;
-      let w = Math.atan2(y - py, x - px) - WINKEL[s.dir];
+      let w = Math.atan2(y - py, x - px) - mitte;
       w = Math.atan2(Math.sin(w), Math.cos(w));
-      return Math.abs(w) <= SCHWERT_WINKEL;
+      return Math.abs(w) <= bogen;
     };
     for (const g of [...this.gegner]) {
       if (s.getroffen.has(g) || g.hoch > 0.6) continue;
       const [gx, gy] = this._mitte(g);
       if (!trifft(gx, gy, g.boss ? 0.5 : 0.25)) continue;
       s.getroffen.add(g);
-      this._gegnerGetroffen(world, g, (wirbel ? 2 : 1) + (this.staerke?.() ?? 0), gx - px, gy - py);   // staerke: besseres Schwert aus der Schmiede
+      const extra = (dritter && ks >= 2 ? 1 : 0) + (wirbel && kw >= 3 ? 1 : 0);
+      this._gegnerGetroffen(world, g, (wirbel || dritter ? 2 : 1) + extra + this._bonus(), gx - px, gy - py, { element: waffe.element, farbe: waffe.farben?.[0], stark: wirbel || dritter, sanft: wirbel });
     }
-    for (const kg of this.kugeln) {
-      if (!kg.weg && trifft(kg.fx + 0.5, kg.fy + 0.6, 0.2)) { kg.weg = true; this._wolke(kg.fx, kg.fy, '#ffb070', 6); this.ton('gras'); }
+    for (const kg of this.kugeln) {                                       // Zauberkugeln der Gegner: zurückschlagen!
+      if (!kg.weg && !kg.zurueck && trifft(kg.fx + 0.5, kg.fy + 0.6, 0.25)) this._zurueck(kg);
     }
     if (s.grasFertig) return;
     s.grasFertig = wirbel ? k > 0.9 : k > 0.6;
     const [tx, ty] = fussFeld(p.fx, p.fy);
     for (let y = ty - 2; y <= ty + 2; y++) {
       for (let x = tx - 2; x <= tx + 2; x++) {
-        const c = world.charAt(x, y);
-        if (!SCHNEIDBAR[c] || world.rows[y]?.[x] !== c || !trifft(x + 0.5, y + 0.5, 0.15)) continue;
-        world.geschnitten.set(`${x},${y}`, SCHNEIDBAR[c]);
-        this._wolke(x, y, c === 'u' ? '#3f8a3a' : '#5cb848', 7, 0.6);
-        this._fallenLassen(x, y, 0.08, 0.12);
-        this._edelstein(x, y, 'gras');
-        this.ton('gras');
+        if (trifft(x + 0.5, y + 0.5, 0.15)) this._schneide(world, x, y);
       }
     }
   }
 
-  _gegnerGetroffen(world, g, schaden, rx, ry) {
+  /**
+   * Ein Gegner wird getroffen. o.element: Feuer/Eis/Blitz/Wucht der Waffe, o.stark: dicker Treffer (Wirbel, dritter Kombo-Schlag, Fels),
+   * o.nach: Nachbrennen (kein Rückstoß, keine Kette), o.kette: schon übergesprungener Blitz.
+   */
+  /** Arkankugeln fliegen und treffen, Felsbrocken fliegen im Bogen und schlagen ein. */
+  _geschosse(world, dt) {
+    for (const k of this.geschosse) {
+      k.t += dt;
+      if (k.art === 'welle') {                                             // Schwertwelle: fliegt kurz und durchschneidet alles
+        k.x += k.vx * dt; k.y += k.vy * dt;
+        for (const g of [...this.gegner]) {
+          if (k.getroffen.has(g)) continue;
+          const [gx, gy] = this._mitte(g);
+          if (Math.hypot(gx - k.x, gy - k.y) > k.r + (g.boss ? 0.7 : 0.35)) continue;
+          k.getroffen.add(g);
+          this._gegnerGetroffen(world, g, k.schaden, k.vx, k.vy, { element: k.element, farbe: k.farbe[1], stark: true });
+        }
+        for (const kg of this.kugeln) if (!kg.weg && !kg.zurueck && Math.hypot(kg.fx + 0.5 - k.x, kg.fy + 0.6 - k.y) < 0.7) this._zurueck(kg);
+        this._schneide(world, Math.floor(k.x), Math.floor(k.y));
+        if (k.t > 0.42) k.weg = true;
+        continue;
+      }
+      if (k.art === 'kugel') {
+        if (k.such) {                                                      // Stufe 3: die Kugel verfolgt den nächsten Gegner
+          const z = this.gegner.map((g) => this._mitte(g)).filter(([gx, gy]) => Math.hypot(gx - k.x, gy - k.y) < 6).sort((a, b) => Math.hypot(a[0] - k.x, a[1] - k.y) - Math.hypot(b[0] - k.x, b[1] - k.y))[0];
+          if (z) {
+            const soll = Math.atan2(z[1] - k.y, z[0] - k.x), ist = Math.atan2(k.vy, k.vx);
+            const d = Math.atan2(Math.sin(soll - ist), Math.cos(soll - ist));
+            const a = ist + Math.max(-7 * dt, Math.min(7 * dt, d));
+            k.vx = Math.cos(a) * KUGEL_TEMPO; k.vy = Math.sin(a) * KUGEL_TEMPO;
+          }
+        }
+        k.x += k.vx * dt; k.y += k.vy * dt;
+        this.teilchen.push({ x: k.x, y: k.y, vx: (this.zufall() - 0.5) * 1.5, vy: (this.zufall() - 0.5) * 1.5, farbe: this.zufall() < 0.5 ? k.farbe[0] : k.farbe[1], t: 0, dauer: 0.2, fall: 0 });
+        for (const kg of this.kugeln) {                                    // gegnerische Zauberkugeln lösen sich auf
+          if (!kg.weg && Math.hypot(kg.fx + 0.5 - k.x, kg.fy + 0.6 - k.y) < k.r + 0.3) { kg.weg = true; this._wolke(kg.fx, kg.fy, '#ffb070', 6); }
+        }
+        for (const g of [...this.gegner]) {
+          if (k.getroffen.has(g) || g.hoch > 0.6) continue;
+          const [gx, gy] = this._mitte(g);
+          if (Math.hypot(gx - k.x, gy - k.y) > k.r + (g.boss ? 0.75 : 0.4)) continue;
+          k.getroffen.add(g);
+          this._gegnerGetroffen(world, g, k.schaden, k.vx, k.vy, { element: k.element, farbe: k.farbe[0] });
+          if (k.element === 'feuer') {                                    // Glutstab: die Kugel explodiert
+            for (const h of [...this.gegner]) {
+              const [hx, hy] = this._mitte(h);
+              if (h !== g && Math.hypot(hx - k.x, hy - k.y) < 1.2) this._gegnerGetroffen(world, h, 1, hx - k.x, hy - k.y, { element: 'feuer', farbe: '#ff8a30' });
+            }
+          }
+          this._knall(k.x, k.y, k.farbe, k.element === 'feuer' ? 1.3 : 0.9);
+          if (k.element !== 'stern' || k.getroffen.size >= 3) { k.weg = true; break; }   // Sternenstab: durchbohrt bis zu drei Gegner
+        }
+        const t = world.tileAt(Math.floor(k.x), Math.floor(k.y));
+        if (!k.weg && (k.t > (k.such ? 1.1 : 0.85) || !t || (t.solid && t.name !== 'water' && !t.ledge && !t.hazard))) {
+          k.weg = true;
+          this._knall(k.x, k.y, k.farbe, 0.55);
+          this._schneide(world, Math.floor(k.x), Math.floor(k.y));
+        }
+      } else if (k.art === 'fels') {
+        if (k.t < 0) continue;                                             // Meteorhagel: kommt etwas später
+        const f = Math.min(1, k.t / FELS_DAUER);
+        k.x = k.vonX + (k.nachX - k.vonX) * f; k.y = k.vonY + (k.nachY - k.vonY) * f;
+        k.hoch = Math.sin(f * Math.PI) * 1.7;
+        k.dreh = f * 8;
+        if (f >= 1) { k.weg = true; this._einschlag(world, k); }
+      }
+    }
+    this.geschosse = this.geschosse.filter((k) => !k.weg);
+  }
+
+  /** Der Felsbrocken schlägt ein: trifft alles im Umkreis, Staub, Steine fliegen, das Bild bebt. */
+  _einschlag(world, k) {
+    for (const g of [...this.gegner]) {
+      const [gx, gy] = this._mitte(g);
+      if (Math.hypot(gx - k.x, gy - k.y) <= (k.radius ?? FELS_RADIUS) + (g.boss ? 0.6 : 0)) this._gegnerGetroffen(world, g, k.schaden, gx - k.x, gy - k.y, { element: k.element ?? 'wucht', stark: true, farbe: '#e8d0a0' });
+    }
+    this.wackeln = Math.max(this.wackeln, 0.32);
+    this.stopp = Math.max(this.stopp, 0.09);
+    const rad = k.radius ?? FELS_RADIUS;
+    this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.4, gross: rad * 1.25, farbe: '#e8d0a0' });
+    this.ringe.push({ x: k.x, y: k.y, t: 0, dauer: 0.25, gross: rad * 0.7, farbe: k.farbe?.[0] ?? '#ffffff' });
+    if ((k.gross ?? 1) >= 2) this.ringe.push({ x: k.x, y: k.y, t: -0.06, dauer: 0.5, gross: rad * 1.6, farbe: k.farbe?.[1] ?? '#ffffff' });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + this.zufall() * 0.3, v = 2.5 + this.zufall() * 3.5;
+      this.teilchen.push({ x: k.x, y: k.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 2, farbe: i % 3 ? '#8a7a62' : '#c8b898', t: 0, dauer: 0.5, fall: 0.8 });
+    }
+    const [tx, ty] = [Math.floor(k.x), Math.floor(k.y)];
+    for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (Math.hypot(x + 0.5 - k.x, y + 0.5 - k.y) <= rad) this._schneide(world, x, y);
+    this.ton('krach');
+  }
+
+  /** Kleine Explosion (Arkankugel trifft). */
+  _knall(x, y, farbe, groesse) {
+    this.ringe.push({ x, y, t: 0, dauer: 0.22, gross: groesse, farbe: farbe[1] });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + this.zufall();
+      this.teilchen.push({ x, y, vx: Math.cos(a) * 4.5 * groesse, vy: Math.sin(a) * 4.5 * groesse, farbe: i % 2 ? farbe[0] : farbe[1], t: 0, dauer: 0.25, fall: 0 });
+    }
+  }
+
+  /** Hohes Gras oder Busch an (x, y) abschneiden (mit Chance auf Herz, Münze oder Edelstein). */
+  _schneide(world, x, y) {
+    const c = world.charAt(x, y);
+    if (!SCHNEIDBAR[c] || world.rows[y]?.[x] !== c) return;
+    world.geschnitten.set(`${x},${y}`, SCHNEIDBAR[c]);
+    this._wolke(x, y, c === 'u' ? '#3f8a3a' : '#5cb848', 7, 0.6);
+    this._fallenLassen(x, y, 0.08, 0.12);
+    this._edelstein(x, y, 'gras');
+    this.ton('gras');
+  }
+
+  _gegnerGetroffen(world, g, schaden, rx, ry, o = {}) {
     g.kp -= schaden;
     g.aua = 0.25;
-    const l = Math.hypot(rx, ry) || 1;
-    const wucht = g.boss ? 2.5 : 8;
-    g.vx = (rx / l) * wucht; g.vy = (ry / l) * wucht;
-    g.benommen = g.boss ? Math.max(g.benommen, 0.15) : 0.35;
-    if (g.boss && g.zustand !== 'ansturm') g.zustand = 'ruhe';
-    if (g.art === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
-    if (g.art === 'spucker' && g.zustand === 'zauber') { g.zustand = 'ruhe'; g.cool = 0.8; }   // Treffer unterbricht den Zauber
-    this.stopp = 0.05;
     const [gx, gy] = this._mitte(g);
+    if (!o.fern) this.zahlen.push({ x: gx, y: gy - 0.5, n: schaden, t: 0, stark: !!o.stark, farbe: o.element === 'feuer' ? '#ffb050' : o.element === 'eis' ? '#a8e8ff' : o.element === 'blitz' ? '#fff070' : '#ffffff' });
+    if (!o.nach) {
+      const l = Math.hypot(rx, ry) || 1;
+      const wucht = (g.boss ? 2.5 : 9) * (o.stark ? 1.4 : 1) * (o.element === 'wucht' ? 1.8 : 1) * (o.sanft ? 0.4 : 1);   // Rundumschlag: nur ein kleines Stück zurück
+      g.vx = (rx / l) * wucht; g.vy = (ry / l) * wucht;
+      g.benommen = g.boss ? Math.max(g.benommen, 0.15) : 0.35;
+      if (g.boss && g.zustand !== 'ansturm') g.zustand = 'ruhe';
+      if (g.art === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
+      if (g.zustand === 'zauber' || g.zustand === 'ausholen' || g.zustand === 'stoss') { if (!g.boss) { g.zustand = 'ruhe'; g.cool = 0.8; } }   // Treffer unterbricht Zauber und Ausholen
+      if (o.element === 'feuer') g.brennt = 1.1;
+      if (o.element === 'eis') { g.langsam = 2.2; this._wolke(gx - 0.5, gy - 0.5, '#c8f0ff', 5); }
+      if (o.element === 'blitz' && !o.kette) {                          // Blitz springt zum nächsten Gegner
+        const n = this.gegner.filter((h) => h !== g).map((h) => [h, Math.hypot(this._mitte(h)[0] - gx, this._mitte(h)[1] - gy)]).filter(([, d]) => d < 3).sort((a, b) => a[1] - b[1])[0];
+        if (n) {
+          const [hx, hy] = this._mitte(n[0]);
+          this.blitze.push({ x1: gx, y1: gy, x2: hx, y2: hy, t: 0 });
+          this._gegnerGetroffen(world, n[0], Math.max(1, schaden - 1), hx - gx, hy - gy, { element: 'blitz', kette: true });
+        }
+      }
+      this.stopp = Math.max(this.stopp, o.stark ? 0.085 : 0.055);           // Treffer-Stopp: macht Wumms
+      this.wackeln = Math.max(this.wackeln, o.stark ? 0.16 : 0.07);
+      this.ringe.push({ x: gx, y: gy, t: 0, dauer: o.stark ? 0.3 : 0.2, gross: o.stark ? 1.2 : 0.75, farbe: o.farbe ?? '#ffffff' });
+    }
+    if (!this.gegner.includes(g)) return;
     this._funken(gx, gy);
-    if (g.kp > 0) { this.ton('treffer'); if (g.boss) this.wackeln = 0.15; return; }
+    if (g.kp > 0) { this.ton(o.stark ? 'rumms' : 'treffer'); if (g.boss) this.wackeln = Math.max(this.wackeln, 0.18); return; }
+    this.stopp = Math.max(this.stopp, 0.1);
+    this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.35, gross: 1.5, farbe: '#ffe8a0' });
+    if (!o.fern) this.onGegnerWeg?.(g.boss ? 'boss' : g.id);
     this.gegner.splice(this.gegner.indexOf(g), 1);
     if (g.boss) {                                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
       this.flags.set ??= {};
@@ -428,6 +889,7 @@ export class Abenteuer {
       this._wolke(g.fx, g.fy, f1, 7);
       this._wolke(g.fx, g.fy, f2, 5);
       this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, 0.45);
+      if (g.elite) { this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'truhe', z: null, stufe: this._stufe ?? 1, sorte: this.zufall() < 0.25 ? 'gold' : 'silber', t: 0 }); this.ton('bereit'); }
       this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art);
       this.ton('weg');
     }
@@ -451,7 +913,7 @@ export class Abenteuer {
 
   /** Mit Glück liegt ein Edelstein da (fürs Heimatdorf, data/dorf/schaetze.js). Er rollt ein Stück neben die anderen Funde. */
   _edelstein(x, y, art) {
-    const id = edelsteinWurf(art, this.zufall);
+    const id = edelsteinWurf(art, this.zufall, 1 + 0.12 * ((this.flags.dorf?.schwert ?? 1) - 1));   // Schwert-Glück: +12 % pro Stufe
     if (id) this.edelsteinAblegen(x + (this.funde.some((f) => f.x === x && f.y === y) ? 1 : 0), y, id);
   }
 
@@ -464,12 +926,16 @@ export class Abenteuer {
   _fallenLassen(x, y, herzChance, muenzChance) {
     const r = this.zufall();
     if (r < herzChance) this.funde.push({ x, y, art: 'herz', t: 0 });
-    else if (r < herzChance + muenzChance) this.funde.push({ x, y, art: 'muenze', wert: this.zufall() < 0.2 ? 5 : 1, t: 0 });
+    else if (r < herzChance + muenzChance) {
+      const st = this._stufe ?? 1;                                       // weiter draußen sind Münzen mehr wert
+      this.funde.push({ x, y, art: 'muenze', wert: this.zufall() < 0.2 ? 5 * st : st + Math.floor(this.zufall() * 3), t: 0 });
+    }
   }
 
   /** Schaden in halben Herzen (Gegner, Kugeln, Flammen). true = zusammengebrochen. */
   schaden(n = 1) {
-    if (this.unverwundbar > 0) return false;
+    if (this.unverwundbar > 0 || this.sprint) return false;
+    if (this.schild) { this._blocken(); return false; }
     this.herzen.hp = Math.max(0, this.herzen.hp - n);
     this.unverwundbar = UNVERWUNDBAR;
     this.laden = null;
@@ -488,6 +954,91 @@ export class Abenteuer {
       this.schub = { x: ((px - qx) / l) * 9, y: ((py - qy) / l) * 9 };
     }
     return false;
+  }
+
+  /** Zauberkugel zurückschleudern: gleiche Linie, andere Richtung, schneller und golden. */
+  _zurueck(kg) {
+    kg.vx *= -1.7; kg.vy *= -1.7;
+    kg.zurueck = true; kg.t = 0;
+    this.ringe.push({ x: kg.fx + 0.5, y: kg.fy + 0.6, t: 0, dauer: 0.22, gross: 0.8, farbe: '#ffe070' });
+    for (let i = 0; i < 6; i++) { const a = Math.atan2(kg.vy, kg.vx) + (this.zufall() - 0.5) * 1.4; this.teilchen.push({ x: kg.fx + 0.5, y: kg.fy + 0.6, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, farbe: i % 2 ? '#ffffff' : '#ffe070', t: 0, dauer: 0.2, fall: 0 }); }
+    this.stopp = Math.max(this.stopp, 0.05);
+    this.ton('schlag3');
+  }
+
+  /** Etwas prallt am Schild ab: Funken und ein heller Klang. */
+  _blocken(qx, qy) {
+    const p = this._spieler;
+    if (!p || this.time - (this._blockT ?? -9) < 0.12) return;
+    this._blockT = this.time;
+    const [px, py] = this._mitte(p);
+    const a = qx != null ? Math.atan2(qy - py, qx - px) : -Math.PI / 2;
+    const rx = px + Math.cos(a) * 0.6, ry = py - 0.1 + Math.sin(a) * 0.55;
+    this.ringe.push({ x: rx, y: ry, t: 0, dauer: 0.2, gross: 0.6, farbe: '#c8ecff' });
+    for (let i = 0; i < 7; i++) { const b = a + (this.zufall() - 0.5) * 1.8; this.teilchen.push({ x: rx, y: ry, vx: Math.cos(b) * 4.5, vy: Math.sin(b) * 4.5, farbe: i % 2 ? '#ffffff' : '#a8e0ff', t: 0, dauer: 0.22, fall: 0.3 }); }
+    if (this.schild) this.schild.treffer = 0.18;
+    this.ton('block');
+  }
+
+  /** Sprintschlag (Krieger) oder Arkansprung (Magier) beginnt. */
+  _sprintStart(world, winkel, art) {
+    const p = world.p;
+    const st = this.kraft(art === 'blink' ? 'sprung' : 'sprint');
+    const weite = art === 'blink' ? 3 : [0, 3.5, 4.5, 5.5][st];
+    this.sprint = { art, t: 0, dauer: art === 'blink' ? 0.13 : SPRINT_DAUER * (weite / 4), weite, winkel, st, getroffen: new Set(), spur: [] };
+    p.dir = richtung4(winkel); p.dir8 = richtung8(winkel);
+    this.schlag = null; this.laden = null; this.schub = { x: 0, y: 0 };
+    const [px, py] = this._mitte(p);
+    const f = art === 'blink' ? this.waffe().farben : ['#ffffff', '#ffe8a0'];
+    this.ringe.push({ x: px, y: py, t: 0, dauer: 0.25, gross: 1, farbe: f[0] });
+    for (let i = 0; i < 10; i++) { const a = winkel + Math.PI + (this.zufall() - 0.5) * 1.6; this.teilchen.push({ x: px, y: py + 0.3, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 - 1, farbe: art === 'blink' ? f[i % 2] : '#d8c8a8', t: 0, dauer: 0.35, fall: 0.4 }); }
+    this.wackeln = Math.max(this.wackeln, 0.08);
+    this.ton(art === 'blink' ? 'zauber' : 'schlag3');
+  }
+
+  /** Während des Sprints: jeden Gegner auf dem Weg umhauen (0,5 Sekunden k. o.), Kugeln zurückwerfen, Gras schneiden. */
+  _sprintTick(world, dt) {
+    const s = this.sprint;
+    const p = world.p;
+    s.t += dt;
+    const [px, py] = this._mitte(p);
+    s.spur.push({ x: px, y: py, t: s.t });
+    if (s.spur.length > 9) s.spur.shift();
+    if (s.art === 'sprint') {
+      for (const g of [...this.gegner]) {
+        if (s.getroffen.has(g)) continue;
+        const [gx, gy] = this._mitte(g);
+        if (Math.hypot(gx - px, gy - py) > (g.boss ? 1.1 : 0.85)) continue;
+        s.getroffen.add(g);
+        const w = this.waffe();
+        this._gegnerGetroffen(world, g, 2 + (s.st >= 2 ? 1 : 0) + this._bonus(), Math.cos(s.winkel) + (gx - px), Math.sin(s.winkel) + (gy - py), { element: w.element, farbe: w.farben?.[1], stark: true });
+        if (this.gegner.includes(g)) { g.benommen = Math.max(g.benommen, 0.5); g.ko = 0.5; }   // ausgeknockt: kleine Sternchen
+      }
+      for (const kg of this.kugeln) if (!kg.weg && !kg.zurueck && Math.hypot(kg.fx + 0.5 - px, kg.fy + 0.6 - py) < 0.9) this._zurueck(kg);
+      const [tx, ty] = fussFeld(p.fx, p.fy);
+      this._schneide(world, tx, ty);
+    }
+    if (s.t < s.dauer) return;
+    this.sprint = null;
+    this.schub = { x: Math.cos(s.winkel) * 2, y: Math.sin(s.winkel) * 2 };   // kleines Ausrutschen am Ende
+    if (s.art === 'sprint' && s.st >= 3) this._druckwelle(world, px, py, 1.6, 2 + this._bonus(), '#ffe8a0', false);   // Stufe 3: Schockwelle
+    if (s.art === 'blink' && s.st >= 2) this._druckwelle(world, px, py, s.st >= 3 ? 2.3 : 1.4, (s.st >= 3 ? 3 : 2) + this._bonus(), this.waffe().farben[0], s.st >= 3);
+    if (s.art === 'blink') for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.teilchen.push({ x: px, y: py, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, farbe: this.waffe().farben[i % 2], t: 0, dauer: 0.3, fall: 0 }); }
+  }
+
+  /** Druckwelle um (x, y): trifft alles im Umkreis. blitze = Arkannova mit Blitzen zu jedem Gegner. */
+  _druckwelle(world, x, y, radius, schaden, farbe, blitze) {
+    for (const g of [...this.gegner]) {
+      const [gx, gy] = this._mitte(g);
+      if (Math.hypot(gx - x, gy - y) > radius + (g.boss ? 0.5 : 0)) continue;
+      if (blitze) this.blitze.push({ x1: x, y1: y, x2: gx, y2: gy, t: 0 });
+      this._gegnerGetroffen(world, g, schaden, gx - x, gy - y, { stark: true, farbe });
+    }
+    for (let i = 0; i < 3; i++) this.ringe.push({ x, y, t: -i * 0.07, dauer: 0.35, gross: radius * (0.7 + i * 0.3), farbe: i === 1 ? '#ffffff' : farbe });
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; this.teilchen.push({ x, y, vx: Math.cos(a) * radius * 3, vy: Math.sin(a) * radius * 2.4, farbe: i % 2 ? '#ffffff' : farbe, t: 0, dauer: 0.35, fall: 0 }); }
+    this.wackeln = Math.max(this.wackeln, 0.22);
+    this.stopp = Math.max(this.stopp, 0.07);
+    this.ton('krach');
   }
 
   _wolke(x, y, farbe, n, fall = 0) {
@@ -512,7 +1063,7 @@ export class Abenteuer {
     const out = [];
     const p = world.p;
     for (const f of this.funde) {
-      if (f.art !== 'container' && f.t > FUND_DAUER - 3 && Math.floor(f.t * 8) % 2) continue;   // blinkt, kurz bevor er verschwindet
+      if (!['container', 'herzteil', 'truhe', 'truheAuf'].includes(f.art) && f.t > (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) - 3 && Math.floor(f.t * 8) % 2) continue;   // blinkt, kurz bevor er verschwindet
       out.push({ y: f.y - 0.1, draw: () => zeichneFund(ctx, f, f.x * T - camX, f.y * T - camY, T, this.time) });
     }
     for (const g of this.gegner) {
@@ -523,18 +1074,61 @@ export class Abenteuer {
         aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
         benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm,
       };
-      out.push({ y: g.fy, draw: () => zeichneGegnerBild(ctx, g.art, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild) });
+      out.push({ y: g.fy, draw: () => {
+        if (g.elite) {                                                    // Elite: goldene Aura
+          ctx.globalAlpha = 0.3 + 0.15 * Math.sin(this.time * 5);
+          ctx.fillStyle = '#ffd040';
+          ctx.beginPath(); ctx.ellipse((g.fx + 0.5) * T - camX, (g.fy + 0.85) * T - camY, T * 0.55, T * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        zeichneGegnerBild(ctx, g.art, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild);
+        if (g.elite && Math.sin(this.time * 7 + g.fx) > 0.6) { ctx.fillStyle = '#fff4b0'; ctx.fillRect(Math.round((g.fx + 0.2 + (this.time % 1) * 0.6) * T - camX), Math.round((g.fy + 0.1) * T - camY), Math.max(2, T / 16 * 2), Math.max(2, T / 16 * 2)); }
+      } });
     }
-    for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time) });
+    for (const k of this.kugeln) out.push({ y: k.fy, draw: () => zeichneKugel(ctx, k.fx * T - camX, k.fy * T - camY, T, this.time, k.zurueck) });
     const mx = (p.fx + 0.5) * T - camX, my = (p.fy + 0.55) * T - camY;
+    const w = this.waffe();
+    const hinten = (a) => Math.sin(a) < -0.35;                            // zeigt nach oben: hinter der Figur
     if (this.schlag) {
       const s = this.schlag;
-      out.push({ y: p.fy + (s.dir === 'up' && s.art === 'hieb' ? -0.01 : 0.01), draw: () => (s.art === 'wirbel' ? zeichneWirbel(ctx, mx, my, T, s.dir, s.t / WIRBEL_DAUER) : zeichneHieb(ctx, mx, my, T, s.dir, s.t / SCHWERT_DAUER)) });
-    } else if (this.laden) {
+      const a = s.winkel ?? WINKEL[s.dir];
+      out.push({ y: p.fy + (hinten(a) && s.art === 'hieb' ? -0.01 : 0.01), draw: () => (s.art === 'wirbel' ? zeichneWirbel(ctx, mx, my, T, a, s.t / WIRBEL_DAUER, w, WIRBEL_REICHWEITE) : zeichneHieb(ctx, mx, my, T, a, s.t / (SCHWERT_DAUER * (s.n === 3 ? 1.3 : 1)), w, s, SCHWERT_WINKEL)) });
+    } else if (this.sprintLaden) {                                       // Sprintschlag lädt: Klinge zurück, glüht immer heller
+      const sl = this.sprintLaden;
+      out.push({ y: p.fy + 0.01, draw: () => {
+        const k = Math.min(1, sl.t / SPRINT_LADEN);
+        ctx.globalAlpha = 0.25 + k * 0.45;
+        ctx.fillStyle = w.farben[1];
+        ctx.beginPath(); ctx.ellipse(mx, my + T * 0.35, T * (0.3 + k * 0.4), T * (0.12 + k * 0.12), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        zeichneLaden(ctx, mx, my, T, sl.winkel + Math.PI * 0.85, k >= 0.85, this.time, w);
+      } });
+    } else if (this.sprint?.art === 'sprint') {
+      const sp = this.sprint;
+      out.push({ y: p.fy + 0.01, draw: () => zeichneKlinge(ctx, mx + Math.cos(sp.winkel) * T * 0.25, my + Math.sin(sp.winkel) * T * 0.2, T, sp.winkel, w, T * 1.1) });
+    } else if (this.laden && this.klasse() === 'krieger') {
       const l = this.laden;
-      out.push({ y: p.fy + (p.dir === 'up' ? -0.01 : 0.01), draw: () => zeichneLaden(ctx, mx, my, T, p.dir, l.bereit, this.time) });
+      const a = blickWinkel(p);
+      out.push({ y: p.fy + (hinten(a) ? -0.01 : 0.01), draw: () => zeichneLaden(ctx, mx, my, T, a, l.bereit, this.time, w) });
+    }
+    if (this.klasse() === 'magier' && !p.sitz) {                          // Magier: Stab immer in der Hand
+      const a = this.wurf?.winkel ?? blickWinkel(p);
+      const l = this.laden;
+      out.push({ y: p.fy + (hinten(a) || p.dir === 'up' ? -0.01 : 0.01), draw: () => zeichneStab(ctx, mx, my, T, a, w, { wurf: this.wurf ? this.wurf.t / 0.22 : -1, gross: this.wurf?.gross, laden: l, time: this.time }) });
+    }
+    for (const k of this.geschosse) {
+      if (k.t < 0) continue;                                              // Meteorhagel: noch nicht geworfen
+      out.push({ y: k.y + 0.4, draw: () => (k.art === 'welle' ? zeichneWelle(ctx, k, T, camX, camY) : zeichneGeschoss(ctx, k, T, camX, camY, this.time)) });
+    }
+    if (this.sprint) { const sp = this.sprint; out.push({ y: p.fy - 0.02, draw: () => zeichneSpur(ctx, sp, T, camX, camY, sp.art === 'blink' ? w.farben : ['#ffffff', w.farben[1]]) }); }
+    if (this.schild) {
+      const sch = this.schild;
+      out.push({ y: p.fy + 0.02, draw: () => zeichneSchild(ctx, mx, my, T, blickWinkel(p), this.time, sch.treffer > 0 ? (sch.treffer -= 1 / 60) : 0) });
     }
     out.push({ y: 999, draw: () => {
+      zeichneTreffer(ctx, T, camX, camY, this);
+      for (const g of this.gegner) if (g.ko > 0) zeichneSterne(ctx, (g.fx + 0.5) * T - camX, (g.fy - 0.15 - g.hoch * 0.45) * T - camY, T, this.time);
+      if (this.schild) zeichneUhr(ctx, mx, my - T * 1.15, T, Math.min(1, this.schild.t / SCHILD_DAUER));
       for (const t of this.teilchen) {
         ctx.globalAlpha = 1 - t.t / t.dauer;
         ctx.fillStyle = t.farbe;
@@ -612,6 +1206,32 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
   const hop = Math.sin(time * 5 + f.x) * u * 0.8;
   ctx.fillStyle = 'rgba(10,20,10,0.25)';
   ctx.fillRect(Math.round(ox + 5 * u), Math.round(oy + 12 * u), Math.round(6 * u), Math.round(2 * u));
+  if (f.art === 'truhe' || f.art === 'truheAuf') {                       // Welt-Truhe (alle 20 Minuten neu): Holz mit Goldbeschlag
+    const auf = f.art === 'truheAuf';
+    const p = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+    if (!auf) { ctx.fillStyle = `rgba(255,230,140,${0.18 + 0.12 * Math.sin(time * 3 + f.x)})`; ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 9 * u, 9 * u, 0, Math.PI * 2); ctx.fill(); }
+    const [holz, holzHell, holzDunkel, band, bandHell, licht] = {
+      silber: ['#5a6a8a', '#7a8aaa', '#3a4660', '#d8e0ea', '#ffffff', 'rgba(170,210,255,'],
+      gold: ['#c89020', '#f0c040', '#8a5a10', '#fff0a0', '#ffffff', 'rgba(255,220,100,'],
+    }[f.sorte] ?? ['#8a5428', '#b07038', '#5a3418', '#e0a830', '#f0c040', 'rgba(255,230,140,'];
+    if (!auf && f.sorte === 'gold') {                                   // Goldtruhe: Lichtstrahl nach oben, von weitem zu sehen
+      ctx.fillStyle = `${licht}${0.12 + 0.08 * Math.sin(time * 4)})`;
+      ctx.fillRect(Math.round(ox + 4 * u), Math.round(oy - 40 * u), Math.ceil(8 * u), Math.ceil(46 * u));
+    }
+    if (!auf && f.sorte) { ctx.fillStyle = `${licht}${0.22 + 0.12 * Math.sin(time * 3 + f.x)})`; ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 9 * u, 11 * u, 0, Math.PI * 2); ctx.fill(); }
+    p(1, 7, 14, 8, '#1d1a2e'); p(2, 8, 12, 6, holz); p(2, 8, 12, 1, holzHell); p(2, 11, 12, 1, holzDunkel);
+    p(2, 8, 2, 6, band); p(12, 8, 2, 6, band);
+    if (auf) {
+      p(1, 2, 14, 6, '#1d1a2e'); p(2, 3, 12, 4, '#6a3a18'); p(3, 6, 10, 2, '#ffe070');   // Deckel offen, Gold leuchtet
+      p(5, 6, 2, 1, '#fff8c0'); p(9, 5, 2, 1, '#fff8c0');
+    } else {
+      p(1, 4, 14, 4, '#1d1a2e'); p(2, 5, 12, 3, holzHell); p(2, 5, 12, 1, bandHell);
+      p(2, 5, 2, 3, bandHell); p(12, 5, 2, 3, bandHell);
+      p(7, 7, 2, 3, '#1d1a2e'); p(7, 7, 2, 2, '#f8d860');                // Schloss
+      if (Math.floor(time * 2 + f.x) % 3 === 0) { p(13, 2, 1, 3, '#ffffff'); p(12, 3, 3, 1, '#ffffff'); }
+    }
+    return;
+  }
   if (f.art === 'container') {                                          // Herzcontainer: großes, leuchtendes Herz
     ctx.fillStyle = `rgba(255,220,120,${0.25 + 0.15 * Math.sin(time * 4)})`;
     ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 7 * u + hop, 9 * u, 0, Math.PI * 2); ctx.fill();
@@ -644,79 +1264,17 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
   }
 }
 
-function zeichneKugel(ctx, ox, oy, T, time) {
+function zeichneKugel(ctx, ox, oy, T, time, gold = false) {
   const u = T / 16;
   const r = (3 + Math.sin(time * 20) * 0.5) * u;
   ctx.fillStyle = 'rgba(10,10,20,0.3)';
   ctx.fillRect(Math.round(ox + 5 * u), Math.round(oy + 13 * u), Math.round(6 * u), Math.round(1.5 * u));
   ctx.fillStyle = '#1d1a2e';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + u, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,106,213,0.35)';                            // Zauberkugel des Magiers: rosa-violett mit Leuchten
-  ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + 2.5 * u, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff6ad5';
+  ctx.fillStyle = gold ? 'rgba(255,224,112,0.45)' : 'rgba(255,106,213,0.35)';   // Zauberkugel der Gegner: rosa-violett; zurückgeschlagen: golden
+  ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r + (gold ? 3.5 : 2.5) * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = gold ? '#ffd040' : '#ff6ad5';
   ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 8 * u, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#ffd0f4';
   ctx.fillRect(Math.round(ox + 7 * u), Math.round(oy + 6.5 * u), Math.round(1.5 * u), Math.round(1.5 * u));
-}
-
-/** Klinge in einem Winkel a um den Punkt (cx, cy). */
-function klinge(ctx, cx, cy, T, a, len = T * 0.95) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(a);
-  const d = Math.max(2, Math.round(T * 0.13));
-  ctx.fillStyle = '#1d1a2e';
-  ctx.fillRect(T * 0.15, -d / 2 - 1, len - T * 0.15 + 1, d + 2);            // Umriss
-  ctx.fillStyle = '#dfe6f2';
-  ctx.fillRect(T * 0.28, -d / 2, len - T * 0.28, d);                         // Klinge
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(T * 0.28, -d / 2, len - T * 0.28, Math.max(1, d / 3));
-  ctx.fillStyle = '#8a5a2a';
-  ctx.fillRect(T * 0.12, -d / 2, T * 0.16, d);                               // Griff
-  ctx.fillStyle = '#e8c040';
-  ctx.fillRect(T * 0.27, -d * 1.2, T * 0.06, d * 2.4);                        // Parierstange
-  ctx.restore();
-}
-
-/** Schwertschlag: schwingt in einem Bogen vor der Figur. k = 0..1 Fortschritt. */
-function zeichneHieb(ctx, cx, cy, T, dir, k) {
-  const b = WINKEL[dir];
-  const e = Math.min(1, k * 1.35);
-  const a = b - SCHWERT_WINKEL + 2 * SCHWERT_WINKEL * (1 - (1 - e) * (1 - e));   // schnell los, weich aus
-  ctx.globalAlpha = 0.4 * (1 - k);                                         // Wisch-Spur
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.arc(cx, cy, T * SCHWERT_REICHWEITE * 0.85, b - SCHWERT_WINKEL, a);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  klinge(ctx, cx, cy, T, a);
-}
-
-/** Wirbelattacke: eine ganze Drehung mit Leuchtring. */
-function zeichneWirbel(ctx, cx, cy, T, dir, k) {
-  const a = WINKEL[dir] + k * Math.PI * 2.1;
-  ctx.globalAlpha = 0.45 * (1 - k * 0.6);
-  ctx.strokeStyle = '#bfe8ff';
-  ctx.lineWidth = Math.max(2, T * 0.18);
-  ctx.beginPath();
-  ctx.arc(cx, cy, T * WIRBEL_REICHWEITE * 0.8, WINKEL[dir], a);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  klinge(ctx, cx, cy, T, a, T * 1.05);
-}
-
-/** A gehalten: Klinge zeigt nach vorn, glitzert, wenn die Wirbelattacke bereit ist. */
-function zeichneLaden(ctx, cx, cy, T, dir, bereit, time) {
-  const a = WINKEL[dir];
-  klinge(ctx, cx, cy, T, a, T * 0.85);
-  if (!bereit) return;
-  const sx = cx + Math.cos(a) * T * 0.85, sy = cy + Math.sin(a) * T * 0.85;
-  const r = T * (0.18 + 0.08 * Math.sin(time * 30));
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(Math.round(sx - r), Math.round(sy - 1), Math.round(r * 2), 2);
-  ctx.fillRect(Math.round(sx - 1), Math.round(sy - r), 2, Math.round(r * 2));
-  ctx.fillStyle = '#bfe8ff';
-  ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4);
 }

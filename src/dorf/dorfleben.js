@@ -5,14 +5,15 @@
 //
 // Die Regeln (Ernten, Säen, Truhe, Wege) stehen in dorf.js; hier wird nur entschieden, wer wann wohin geht, und gezeichnet.
 
-import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo } from './dorf.js';
+import { OUTFITS } from '../../data/abenteuer/outfits.js';
+import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo, erzFelsen, erzDa, bauAb, lagerStopps, lagerAbholen, insLager } from './dorf.js';
 import { SAATEN, KORB_VOLL, SPRUECHE, TIER_LAUTE, ARBEITER, BAUPLAENE, DORF_ITEMS, TIERE } from '../../data/dorf/bauplaene.js';
 import { drawPerson } from '../world/draw.js';
 import { GEBAEUDE_BILDER } from './gebaeudebild.js';
 import { zeichneTier, zeichneHaustier } from './tierbild.js';
 import { HAUSTIERE, SAISONS } from '../../data/dorf/natur.js';
 import {
-  zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
+  zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneKorb, zeichneKarren, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
 } from './dorfbilder.js';
 import { beep, muh, gack, maeh, grunz, wuff, miau } from '../core/audio.js';
 
@@ -49,6 +50,8 @@ export class DorfLeben {
     this.blasen = [];               // Sprechblasen: { n, text, t }
     this.bauer = { phase: 'suchen', t: 1, feld: null, sperre: {} };
     this.zwerg = { phase: 'hin', t: 0.5, schlagT: 0 };
+    this.knecht = { phase: 'suchen', t: 1.5, last: 0 };
+    this.lagerist = { phase: 'suchen', t: 2, sperre: {} };
     this.rauchT = 0;
     this.truheOffen = 0;            // Sekunden, die der Deckel der Farmtruhe noch offen steht
     this._karte = null;
@@ -106,7 +109,7 @@ export class DorfLeben {
     this.truheOffen = Math.max(0, this.truheOffen - dt);
     for (const b of this.blasen) b.t += dt;
     this.blasen = this.blasen.filter((b) => b.t < 1.6);
-    if (!w.map.besuch) { this._bauerTick(dt, d); this._zwergTick(dt, d); return; }
+    if (!w.map.besuch) { this._bauerTick(dt, d); this._zwergTick(dt, d); this._knechtTick(dt, d); this._lageristTick(dt, d); return; }
     // Im Dorf des Freundes: ist er selbst da, bewegt sich alles genau wie bei ihm (fernFiguren); sonst laufen sie hier allein
     if (this.fernAktiv()) { this._zwergFunken(dt, d); return; }
     if (w.npcs.some((n) => n.fern)) {                                  // der Besitzer ist gegangen
@@ -172,6 +175,17 @@ export class DorfLeben {
     if (vorher < 0.5 && n.schlag >= 0.5) this._schlag(anbauOrt(d, o) ?? tuerVon(o));
   }
 
+  /** Fähigkeit aufgewertet: Funken und Ringe um die Figur (violett beim Zauberer, golden beim Schmied). */
+  aufwertFunkeln(klasse) {
+    const p = this.w.p;
+    const farben = klasse === 'magier' ? ['#c89aff', '#ffffff', '#8a5ae8'] : ['#ffe070', '#ffffff', '#ff9a30'];
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      this.teile.push({ art: 'glitzer', x: p.x + 0.5 + Math.cos(a) * 0.3, y: p.y + 0.4 + Math.sin(a) * 0.3, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 1.6 - 0.8, t: -(i % 4) * 0.08, dauer: 0.9, farbe: farben[i % 3] });
+    }
+    this._text(p.x + 0.5, p.y - 0.4, 'Stufe hoch!', farben[0]);
+  }
+
   // ---------------- Wege ----------------
 
   _frei(x, y, n, streng = false) {
@@ -179,7 +193,7 @@ export class DorfLeben {
     if (!t || t.solid || t.requires || t.hazard) return false;
     if (this.w.map.warps?.[`${x},${y}`]) return false;
     if (streng) {                                                      // nach einem Stau: auch um stehende Figuren herum
-      if (this.w.npcs.some((o) => o !== n && !o.drin && o.x === x && o.y === y)) return false;
+      if (this.w.npcs.some((o) => o !== n && !o.drin && !n.durch && !(n.rolle && o.rolle) && o.x === x && o.y === y)) return false;   // Arbeiter weichen nur Tieren aus
       const p = this.w.p;
       if (Math.round(p.fx ?? p.x) === x && Math.round(p.fy ?? p.y) === y) return false;
     }
@@ -290,6 +304,132 @@ export class DorfLeben {
     const t = this._truhe(d);
     if (t) for (let i = 0; i < 6; i++) this.teile.push({ art: 'glitzer', x: t.x + zufall(0.1, 0.9), y: t.y + zufall(0, 0.5), vx: 0, vy: -zufall(0.4, 0.9), t: 0, dauer: zufall(0.5, 0.9) });
     this.s.meldung(`Bauer: ${korb.map(([id, n]) => `+${n} ${name(id)}`).join('  ')} in die Farmtruhe`);
+  }
+
+  // ---------------- Schmiedknecht: Erz von den Felsen holen ----------------
+
+  _knechtTick(dt, d) {
+    const n = this.npc('knecht');
+    const a = d.arbeiter?.knecht;
+    if (!n || !a || a.pause) return;
+    const st = this.knecht;
+    if (n.halt > 0) { n.arbeit = false; return; }
+    if (st.phase === 'hacken') {                                       // Spitzhacke schwingen: Funken am Felsen
+      st.t -= dt;
+      const vorher = st.hieb ?? 0;
+      st.hieb = (vorher + dt) % 0.5;
+      if (st.hieb < vorher) { for (let i = 0; i < 4; i++) this.teile.push({ art: 'funke', x: st.fels[0] + 0.5, y: st.fels[1] + 0.5, vx: zufall(-2, 2), vy: zufall(-3, -1), t: 0, dauer: 0.35 }); this._leise({ x: st.fels[0], y: st.fels[1] }, () => this.g.ton?.('treffer')); }
+      if (st.t > 0) return;
+      n.arbeit = false;
+      const e = bauAb(d, st.fels[0], st.fels[1]);
+      if (e) { st.last += e.menge; n.traegt = true; this._text(st.fels[0] + 0.5, st.fels[1], `+${e.menge} Erz`, '#8a8a98'); }
+      st.phase = 'suchen'; st.t = 0.3;
+      this.s.karteNeu();                                               // der Fels ist jetzt leer
+      return;
+    }
+    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; st.phase = 'suchen'; st.t = 0; }
+    if (n.moving || n.pfad?.length) return;
+    st.t -= dt;
+    if (st.t > 0) return;
+    if (st.phase === 'zumFels') {
+      if (nebenan(n, { x: st.fels[0], y: st.fels[1] }) && erzDa(d, st.fels[0], st.fels[1])) { schau(n, { x: st.fels[0], y: st.fels[1] }); n.arbeit = true; st.phase = 'hacken'; st.t = 1.6; return; }
+      st.phase = 'suchen';
+    }
+    if (st.phase === 'zurSchmiede') {
+      if (st.ziel && nebenan(n, st.ziel)) { schau(n, st.ziel); n.arbeit = true; st.phase = 'ablegen'; st.t = 0.7; return; }
+      st.phase = 'suchen';
+    }
+    if (st.phase === 'ablegen') {
+      n.arbeit = false; n.traegt = false;
+      inTruhe(d, 'erz', st.last);
+      this.truheOffen = 1.2;
+      this.s.meldung(`Schmiedknecht: +${st.last} Erz in die Farmtruhe`);
+      st.last = 0; st.phase = 'suchen'; st.t = 1.2;
+      return;
+    }
+    const felsen = erzFelsen(d).filter(([x, y]) => erzDa(d, x, y));
+    const schmiede = d.objekte.find((o) => o.art === 'schmiede');
+    const truhe = this._truhe(d) ?? (schmiede ? anbauOrt(d, schmiede) ?? tuerVon(schmiede) : null);
+    if (st.last > 0 && (st.last >= 4 || !felsen.length) && truhe) {     // Sack voll: zur Farmtruhe
+      st.ziel = truhe;
+      if (this._geh(n, rundum(truhe.x, truhe.y))) { st.phase = 'zurSchmiede'; return; }
+    }
+    if (felsen.length) {
+      const weg = this._geh(n, felsen.flatMap(([x, y]) => rundum(x, y)));
+      if (weg) {
+        const [ex, ey] = weg.length ? weg[weg.length - 1] : [n.x, n.y];
+        st.fels = felsen.find(([x, y]) => Math.abs(x - ex) + Math.abs(y - ey) === 1);
+        if (st.fels) { st.phase = 'zumFels'; return; }
+      }
+    }
+    st.t = zufall(3, 6);                                               // nichts da: bei der Schmiede warten
+    if (schmiede) { const t = tuerVon(schmiede); const z = [t.x + Math.round(zufall(-2, 2)), t.y + 1 + Math.round(zufall(0, 1))]; if (this._frei(z[0], z[1], n)) this._geh(n, [z]); }
+  }
+
+  // ---------------- Lagerist mit Karren ----------------
+
+  _lageristTick(dt, d) {
+    const n = this.npc('lagerist');
+    const a = d.arbeiter?.lagerist;
+    const haus = d.objekte.find((o) => o.art === 'lagerhaus');
+    if (!n || !a || !haus || a.pause) return;
+    n.durch = true;                                                    // mit dem Karren geht er durch die Leute durch
+    a.karren ??= {};
+    const st = this.lagerist;
+    if (n.halt > 0) { n.arbeit = false; return; }
+    if (n.pfad?.length && n.wartet > 1.2) { n.pfad = null; n.wartet = 0; st.phase = 'suchen'; st.t = 0; }
+    if (n.moving || n.pfad?.length) return;
+    st.t -= dt;
+    if (st.t > 0) return;
+    const now = Date.now();
+    const tuer = tuerVon(haus);
+    if (st.phase === 'hin') {
+      if (st.ziel && nebenan(n, st.ziel)) { schau(n, st.ziel); n.arbeit = true; st.phase = 'laden'; st.t = 0.9; return; }
+      st.phase = 'suchen';
+    }
+    if (st.phase === 'laden') {
+      n.arbeit = false;
+      const o = d.objekte.find((x) => x.id === st.stopp?.id);
+      const waren = o ? lagerAbholen(d, { art: st.stopp.art, o }, now) : {};
+      for (const [id, k] of Object.entries(waren)) a.karren[id] = (a.karren[id] ?? 0) + k;
+      const text = Object.entries(waren).map(([id, k]) => `+${k} ${name(id)}`).join(' ');
+      if (text) { this._text(n.x + 0.5, n.y - 0.3, text, '#2f7d32'); this._leise(n, () => this.g.ton?.('fund')); if (st.stopp.art === 'truhe') this.truheOffen = 1.2; }
+      st.sperre[st.stopp?.id + st.stopp?.art] = now + 15000;
+      st.phase = 'suchen'; st.t = 0.4;
+      return;
+    }
+    if (st.phase === 'heim') {
+      if (nebenan(n, tuer) || (n.x === tuer.x && n.y === tuer.y + 1)) { schau(n, tuer); n.arbeit = true; st.phase = 'abladen'; st.t = 1; return; }
+      st.phase = 'suchen';
+    }
+    if (st.phase === 'abladen') {
+      n.arbeit = false;
+      const geladen = Object.entries(a.karren).filter(([, k]) => k > 0);
+      insLager(d, a.karren);
+      a.karren = {};
+      if (geladen.length) {
+        this.s.meldung(`Lagerist: ${geladen.map(([id, k]) => `+${k} ${name(id)}`).join('  ')} ins Lagerhaus`);
+        for (let i = 0; i < 8; i++) this.teile.push({ art: 'glitzer', x: tuer.x + zufall(0, 1), y: tuer.y + zufall(0, 0.6), vx: 0, vy: -zufall(0.4, 0.9), t: 0, dauer: zufall(0.5, 0.9) });
+        this.g.save?.();
+      }
+      st.phase = 'suchen'; st.t = 1.5;
+      return;
+    }
+    // suchen: Karren voll oder nichts mehr zu holen -> Lagerhaus; sonst zum nächsten Gebäude mit Waren
+    const geladen = Object.values(a.karren).reduce((s, k) => s + k, 0);
+    const stopps = lagerStopps(d, now).filter((s) => !(st.sperre[s.o.id + s.art] > now));
+    if (geladen > 0 && (geladen >= 20 || !stopps.length)) {
+      if (this._geh(n, [[tuer.x, tuer.y + 1], ...rundum(tuer.x, tuer.y + 1)])) { st.phase = 'heim'; return; }
+    }
+    for (const s of stopps) {
+      const ziel = s.art === 'truhe' ? this._truhe(d) ?? tuerVon(s.o) : tuerVon(s.o);
+      if (!ziel) continue;
+      if (this._geh(n, rundum(ziel.x, ziel.y))) { st.ziel = ziel; st.stopp = { id: s.o.id, art: s.art }; st.phase = 'hin'; return; }
+      st.sperre[s.o.id + s.art] = now + 20000;                         // gerade nicht erreichbar
+    }
+    st.t = zufall(3, 6);                                               // alles abgeholt: vor dem Lagerhaus warten
+    const z = [tuer.x + Math.round(zufall(-2, 2)), tuer.y + 1 + Math.round(zufall(0, 2))];
+    if (this._frei(z[0], z[1], n)) this._geh(n, [z]);
   }
 
   // ---------------- Zwergenschmied ----------------
@@ -603,6 +743,37 @@ export class DorfLeben {
       };
     } else if (n.rolle === 'schmied') {
       n.bild = (ctx, bx, by, T, m, zeit) => zeichneZwerg(ctx, bx, by, T, m.dir, Math.floor(zeit * 7), !!m.moving, { arbeit: m.arbeit, schlag: m.schlag, barren: m.barren });
+    } else if (n.rolle === 'knecht') {                                 // Schmiedknecht: Spitzhacke, trägt Erzbrocken
+      n.bild = (ctx, bx, by, T, m, zeit) => {
+        const u = T / 16;
+        const hieb = m.arbeit ? Math.sin(zeit * 12.5) : 0;
+        drawPerson(ctx, bx, by + (m.arbeit ? Math.round(Math.max(0, hieb)) * u : 0), T, m.dir, 'knecht', Math.floor(zeit * 6), !!m.moving);
+        const q = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(bx + x * u), Math.round(by + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+        if (m.arbeit) {                                                // Spitzhacke
+          const rechts = m.dir !== 'left';
+          const hx = rechts ? 12 : 1, hy = 4 + Math.round(hieb * 3);
+          q(hx, hy, 1, 7, '#6a4a2a'); q(rechts ? hx - 1 : hx - 2, hy - 1, 4, 1, '#9aa4b4'); q(rechts ? hx + 2 : hx - 2, hy, 1, 1, '#9aa4b4');
+        } else if (m.traegt && m.dir !== 'up') {                       // Erzbrocken vor dem Bauch
+          q(5, 7, 6, 4, '#1d1a2e'); q(6, 8, 4, 2, '#8a7a6a'); q(7, 8, 1, 1, '#d8a040'); q(9, 9, 1, 1, '#d8a040');
+        }
+      };
+    } else if (n.rolle === 'lagerist') {                               // Lagerist zieht seinen Karren hinter sich her
+      n.bild = (ctx, bx, by, T, m, zeit) => {
+        const v = { down: [0, -1], up: [0, 1], left: [1, 0], right: [-1, 0] }[m.dir] ?? [0, -1];
+        const karren = this.hier()?.arbeiter?.lagerist?.karren ?? {};
+        const kx = bx + v[0] * T * 0.85, ky = by + v[1] * T * 0.7;
+        const malKarren = () => zeichneKarren(ctx, kx, ky, T, m.dir, karren, zeit, !!m.moving);
+        if (m.dir !== 'up') malKarren();                                // hinter ihm (oben) zuerst
+        drawPerson(ctx, bx, by + (m.arbeit ? Math.round(Math.abs(Math.sin(zeit * 8)) * T / 16) : 0), T, m.dir, 'lagerist', Math.floor(zeit * 6), !!m.moving);
+        if (m.dir === 'up') malKarren();
+      };
+    } else if (n.rolle === 'zauberer') {                               // der Zauberer im Sternenmantel, mit leuchtender Kugel
+      n.bild = (ctx, bx, by, T, m, zeit) => {
+        drawPerson(ctx, bx, by, T, m.dir, 'magister', Math.floor(zeit * 5), !!m.moving, OUTFITS.magier[1]);
+        const k = Math.sin(zeit * 3) * T * 0.06;
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#c89aff'; ctx.beginPath(); ctx.arc(bx + T * 0.95, by + T * 0.25 + k, T * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.fillStyle = '#e8d8ff'; ctx.beginPath(); ctx.arc(bx + T * 0.95, by + T * 0.25 + k, T * 0.09, 0, Math.PI * 2); ctx.fill();
+      };
     } else if (n.rolle === 'bauer') {
       n.bild = (ctx, bx, by, T, m, zeit) => {
         const buck = m.arbeit ? Math.round(Math.abs(Math.sin(zeit * 9)) * T / 16) * 2 : 0;   // bückt sich beim Ernten
@@ -662,7 +833,7 @@ export class DorfLeben {
           if (t.art === 'blatt' || t.art === 'bluete') { ctx.globalAlpha = Math.min(1, a * 3); ctx.fillStyle = t.farbe; const k = Math.sin(t.t * 4 + t.phase) > 0; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u * (k ? 2 : 1)), Math.ceil(u * (k ? 1 : 2))); ctx.globalAlpha = 1; }
           if (t.art === 'tropfen') { ctx.fillStyle = '#6ab8f0'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u * 2)); }
           if (t.art === 'krume') { ctx.fillStyle = '#7a5232'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u)); }
-          if (t.art === 'glitzer') { ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0'; ctx.fillRect(Math.round(x), Math.round(y - u), Math.ceil(u), Math.ceil(u * 3)); ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(u * 3), Math.ceil(u)); ctx.globalAlpha = 1; }
+          if (t.art === 'glitzer') { ctx.globalAlpha = a; ctx.fillStyle = t.farbe ?? '#fff6b0'; ctx.fillRect(Math.round(x), Math.round(y - u), Math.ceil(u), Math.ceil(u * 3)); ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(u * 3), Math.ceil(u)); ctx.globalAlpha = 1; }
           if (t.art === 'rauch') {
             const g = (2 + t.t * 2.2) * u;
             ctx.globalAlpha = a * 0.55;

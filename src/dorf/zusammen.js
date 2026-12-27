@@ -43,8 +43,10 @@ export function beitragen(dorf, items, id, item, n, fremd = {}) {
 /** Fertige Projekte: der Bauplan kommt ins eigene Dorf (bei beiden). Gibt die neu freigeschalteten Projekte zurück. */
 export function projekteFreischalten(dorf, fremd = {}) {
   dorf.plaene ??= [];
-  const neu = PROJEKTE.filter((p) => projektStand(p.id, dorf.projekt, fremd).fertig && !dorf.plaene.includes(p.id));
-  for (const p of neu) dorf.plaene.push(p.id);
+  dorf.projekteFertig ??= [];
+  const schon = (p) => dorf.projekteFertig.includes(p.id) || (p.plan !== false && dorf.plaene.includes(p.id));
+  const neu = PROJEKTE.filter((p) => projektStand(p.id, dorf.projekt, fremd).fertig && !schon(p));
+  for (const p of neu) { dorf.projekteFertig.push(p.id); if (p.plan !== false) dorf.plaene.push(p.id); }
   return neu;
 }
 

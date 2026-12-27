@@ -10,7 +10,9 @@ import { drawPerson, drawSitzend, LOOKS } from '../world/draw.js';
 import { zeichneHaustier } from '../dorf/tierbild.js';
 import { geschenkAnnehmen, zusammenSitzen } from '../dorf/zusammen.js';
 import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
-import { MONEY_NAME } from '../../data/items/items.js';
+import { MONEY_NAME, ITEMS } from '../../data/items/items.js';
+import { waffeFinden } from '../abenteuer/waffenwahl.js';
+import { outfitKey, outfitAusKey } from '../../data/abenteuer/outfits.js';
 import { lookAusProfil } from '../ui/profil.js';
 import { DORF_ANKUNFT } from '../dorf/dorf.js';
 import { saveGame } from '../core/save.js';
@@ -365,6 +367,29 @@ export class Online {
     this.seitHoch = Math.max(this.seitHoch, HOCHLADEN_ALLE - 2);
   }
 
+  /** Meine geteilte Beute an den anderen (Abenteuer zu zweit, 50/50). */
+  beuteSenden(b) {
+    if (!this.kanal || !this.partnerOnline) return;
+    this.kanal.send({ type: 'broadcast', event: 'beute', payload: { muenzen: b.muenzen ?? 0, items: b.items ?? {}, waffe: b.waffe ?? null } });
+  }
+
+  /** Gegner besiegt: der andere am selben Ort soll ihn auch verschwinden sehen. */
+  gegnerWeg(id) {
+    if (!this.zusammenHier()) return;
+    this.kanal.send({ type: 'broadcast', event: 'gegnerweg', payload: { id, m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id) } });
+  }
+
+  /** Beute vom anderen bekommen. */
+  _beuteBekommen(b) {
+    const g = this.g;
+    g.money += Math.max(0, Math.round(b.muenzen ?? 0));
+    for (const [id, n] of Object.entries(b.items ?? {})) if (n > 0 && n < 100) g.items[id] = (g.items[id] ?? 0) + n;
+    const teile = [b.muenzen ? `+${b.muenzen} ${MONEY_NAME}` : null, ...Object.entries(b.items ?? {}).map(([id, n]) => `+${n} ${DORF_ITEMS[id]?.name ?? ITEMS[id]?.name ?? id}`)].filter(Boolean);
+    if (b.waffe) { const z = waffeFinden(g.flags, b.waffe); if (z.length) g.dialog.open([`${this.freund()?.name ?? 'Dein Mitspieler'} teilt mit dir:`, ...z]); }
+    if (teile.length) g.dorf.meldung(`${this.freund()?.name ?? 'Mitspieler'} teilt: ${teile.join('  ')}`);
+    g.save();
+  }
+
   /** Ist der andere gerade am selben Ort wie ich (fürs Foto)? */
   zusammenHier() {
     const a = this.andere;
@@ -390,6 +415,10 @@ export class Online {
       const a = this.andere;
       const gleich = a && a.m === payload.m;
       this.andere = { ...payload, t: performance.now(), sx: gleich ? a.sx : payload.x, sy: gleich ? a.sy : payload.y, hx: gleich ? a.hx : undefined, hy: gleich ? a.hy : undefined };
+    });
+    k.on('broadcast', { event: 'beute' }, ({ payload }) => this._beuteBekommen(payload));
+    k.on('broadcast', { event: 'gegnerweg' }, ({ payload }) => {        // der andere hat am selben Ort einen Gegner besiegt
+      if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.abenteuer?.entfernen(this.g.world, payload.id);
     });
     k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen().catch(() => {}));
     k.on('broadcast', { event: 'projekt' }, ({ payload }) => { if (this.partner) this.partner.dorf = { ...(this.partner.dorf ?? {}), projekt: payload.projekt ?? {} }; });
@@ -421,8 +450,10 @@ export class Online {
     if (!this.kanal || !this.partnerOnline) return;
     this.seitPos += dt;
     const p = this.g.world.p;
-    const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir, w: !!p.moving };
-    if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];   // sitzt gerade (Bank, Lagerfeuer ...)
+    const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir8?.includes(p.dir) ? p.dir8 : p.dir, w: !!p.moving };
+    if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];
+    const ok = outfitKey(this.g.flags);
+    if (ok) pos.o = ok;                                                             // dein Outfit (Magier/Krieger)   // sitzt gerade (Bank, Lagerfeuer ...)
     const tier = this.g.world.map.dorf ? this.g.dorf.leben.haustierPos?.() : null;
     if (tier) pos.h = tier;                                                       // dein Haustier läuft mit
     const s = JSON.stringify(pos);
@@ -492,7 +523,7 @@ export class Online {
       y: sitz ? sitz[1] + 0.05 : a.sy,
       draw: () => {
         if (sitz) drawSitzend(ctx, x, y, T, sitz[2] ?? 'down', look);
-        else drawPerson(ctx, x, y, T, a.d ?? 'down', look, Math.floor(performance.now() / 160), a.w);
+        else drawPerson(ctx, x, y, T, a.d ?? 'down', look, Math.floor(performance.now() / 160), a.w, outfitAusKey(a.o));
         ctx.font = `bold ${Math.round(T * 0.3)}px "Trebuchet MS", Arial, sans-serif`;
         const b = ctx.measureText(name).width + T * 0.3;
         pill(ctx, x + T / 2 - b / 2, y - T * 0.5, name, { size: Math.round(T * 0.3), bg: '#c0407a' });

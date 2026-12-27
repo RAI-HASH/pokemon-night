@@ -3,6 +3,7 @@
 // Jedes Feld wird auf einem 16x16-Raster gedacht; "u" rechnet das auf die echte Feldgröße um.
 // Der Stil: dunkle Umrisse, drei Farbtöne pro Fläche (hell, mittel, dunkel), Licht kommt von oben links.
 
+import { zeichneOutfit } from './outfitbild.js';
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
 import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
@@ -1368,11 +1369,15 @@ export const LOOKS = {
   gelehrte: { hair: '#8a8aa0', skin: '#f2cfae', top: '#4a6a8a', bottom: '#3a3a5a', shoe: '#222233', glasses: true },
   mueller: { hair: '#c8c0b0', skin: '#f2c9a0', top: '#e8dcc0', bottom: '#6a5a4a', shoe: '#3a2a1a', hat: '#f4f0e8', apron: true },
   weberin: { hair: '#a04a2a', skin: '#f6d2b0', top: '#a45ac8', bottom: '#5a3a78', shoe: '#44334f', bun: true },
+  knecht: { hair: '#3a2a1a', skin: '#d8a880', top: '#8a6a4a', bottom: '#4a3a2a', shoe: '#2a1a12', apron: '#5a4a3a' },
+  lagerist: { hair: '#6a3a1a', skin: '#f2c9a0', top: '#3a7a5a', bottom: '#4a4a5a', shoe: '#2a2a33', hat: '#a8743a' },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
 };
 
-export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) {
+export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, outfit = null) {
   const u = T / 16;
+  let quer = null;                                    // schräge Blickrichtung ('down-right' ...): Vorder- oder Rückansicht, leicht gedreht
+  if (dir?.includes('-')) [dir, quer] = dir.split('-');
   const L = LOOKS[look] ?? LOOKS.player;
   const rect = (x, y, w, h, color) => {
     ctx.fillStyle = color;
@@ -1401,7 +1406,8 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
   // Beine, Schuhe
   if (!side) {
     rect(5, 11, 2, legL, L.bottom); rect(9, 11, 2, legR, L.bottom);
-    rect(5, 10 + legL, 2, 1, L.shoe); rect(9, 10 + legR, 2, 1, L.shoe);
+    const fuss = quer === 'right' ? 1 : quer === 'left' ? -1 : 0;     // schräg: Schuhspitzen zeigen zur Seite
+    rect(5 + fuss, 10 + legL, 2, 1, L.shoe); rect(9 + fuss, 10 + legR, 2, 1, L.shoe);
   } else {
     rect(6, 11, 2, legL, L.bottom); rect(8, 11, 2, legR, L.bottom);
     rect(fx(5, 3), 10 + legL, 3, 1, L.shoe); rect(fx(8, 3), 10 + legR, 3, 1, L.shoe);
@@ -1438,6 +1444,22 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
     rect(fx(5, 1), 5, 1, 2, OUT);
     if (L.glasses) rect(fx(4, 3), 5, 3, 1, '#8a8aa0');
   }
+  if (quer && dir === 'down') {                                        // schräg nach vorn: Gesicht zur Seite gedreht
+    const r = quer === 'right';
+    const q = (x, w = 1) => (r ? x : 16 - x - w);
+    rect(4, 1, 8, 7, L.skin);
+    rect(4, 1, 8, 3, L.hair);
+    rect(q(4, 2), 3, 2, 4, L.hair);                                    // Hinterkopf-Seite
+    rect(q(11), 3, 1, 2, L.hair);
+    rect(q(8), 5, 1, 2, OUT); rect(q(10), 5, 1, 2, OUT);
+    if (L.glasses) { rect(q(7, 3), 5, 3, 1, '#8a8aa0'); rect(q(10, 2), 5, 2, 1, '#8a8aa0'); }
+    rect(q(9, 2), 7, 2, 1, '#d88c7c');
+    rect(q(12), 4, 1, 3, OUT);                                         // Wange ragt ein Pixel heraus
+  } else if (quer && dir === 'up') {                                   // schräg nach hinten: man sieht ein Ohr
+    const r = quer === 'right';
+    rect(r ? 11 : 4, 4, 1, 3, L.skin);
+    rect(r ? 10 : 5, 6, 1, 1, L.skin);
+  }
   if (L.lang) {                                                        // lange Haare (Spielerin)
     if (dir === 'down') { rect(3, 2, 1, 8, L.hair); rect(12, 2, 1, 8, L.hair); rect(4, 6, 1, 3, L.hair); rect(11, 6, 1, 3, L.hair); }
     else if (dir === 'up') { rect(3, 1, 10, 9, L.hair); rect(4, 9, 8, 1, 'rgba(0,0,0,0.18)'); }
@@ -1457,6 +1479,7 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
     if (dir === 'down') rect(4, 2, 8, 1, L.hat);
     if (side) rect(fx(3, 3), 2, 3, 1, L.hat);
   }
+  if (outfit) zeichneOutfit(ctx, ox, oy, T, dir, quer, outfit, legL, legR, performance.now() / 1000);   // Klassen-Outfit (Magier, Krieger)
 }
 
 /** Sitzende Figur (Bank, Strohballen, Picknickdecke, am Lagerfeuer): Oberkörper wie sonst, die Beine angewinkelt. */
@@ -1478,8 +1501,8 @@ export function drawSitzend(ctx, ox, oy, T, dir, look) {
   }
 }
 
-export function drawPlayer(ctx, ox, oy, T, dir, stepCount, moving) {
-  drawPerson(ctx, ox, oy, T, dir, 'player', stepCount, moving);
+export function drawPlayer(ctx, ox, oy, T, dir, stepCount, moving, outfit = null) {
+  drawPerson(ctx, ox, oy, T, dir, 'player', stepCount, moving, outfit);
 }
 
 /** Bodenschalter (Arena-Dreher): ein Knopf im Boden, nach dem Betreten eingedrückt und grün. */

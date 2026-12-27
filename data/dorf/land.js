@@ -64,10 +64,10 @@ export const BERG = [
  * tor: Felder der Grenze, die nach dem Kauf frei werden (drittes Feld: nur wenn dieses Nachbarland gekauft ist).
  */
 export const LAND = {
-  wald: { name: 'Waldstück', preis: 800, stufe: 2, text: 'Bäume geben Holz, auf der großen Lichtung ist viel Platz zum Bauen.', schild: [{ x: 29, y: 11 }], tor: [[29, 10], [29, 11], [29, 12]] },
-  strand: { name: 'Strand', preis: 1500, stufe: 3, text: 'Sand, Palmen, das Meer und Muscheln zum Sammeln.', schild: [{ x: 13, y: 23 }], tor: [[12, 23], [13, 23], [14, 23]] },
+  wald: { name: 'Waldstück', preis: 400, stufe: 2, text: 'Bäume geben Holz, auf der großen Lichtung ist viel Platz zum Bauen.', schild: [{ x: 29, y: 11 }], tor: [[29, 10], [29, 11], [29, 12]] },
+  strand: { name: 'Strand', preis: 650, stufe: 3, text: 'Sand, Palmen, das Meer und Muscheln zum Sammeln.', schild: [{ x: 13, y: 23 }], tor: [[12, 23], [13, 23], [14, 23]] },
   berg: {
-    name: 'Bergwiese', preis: 2500, stufe: 4, braucht: ['wald', 'strand'], text: 'Eine Wiese zwischen Felsen. Im Stein stecken Kristalle.',
+    name: 'Bergwiese', preis: 900, stufe: 4, braucht: ['wald', 'strand'], text: 'Eine Wiese zwischen Felsen. Im Stein stecken Kristalle.',
     schild: [{ x: 37, y: 23, ueber: 'wald' }, { x: 29, y: 28, ueber: 'strand' }],
     tor: [[36, 23, 'wald'], [37, 23, 'wald'], [38, 23, 'wald'], [29, 27, 'strand'], [29, 28, 'strand'], [29, 29, 'strand']],
   },

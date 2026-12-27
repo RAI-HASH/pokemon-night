@@ -186,6 +186,7 @@ export const TILE_INFO = {
   'ȯ': { name: 'eaveBlueWolle', solid: true },
   'ȱ': { name: 'eaveBrownTrueffel', solid: true },
   'ȳ': { name: 'tierkorb', solid: true },
+  'Ḭ': { name: 'runenstein', solid: true },                     // Klasse wählen: Krieger oder Magier
   // Haus von innen (Heimatdorf): Möbel aus data/dorf/moebel.js, Bilder in src/dorf/moebelbild.js
   'Ḁ': { name: 'doppelbett', solid: true },
   'ḁ': { name: 'sessel', solid: true },

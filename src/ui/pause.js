@@ -283,6 +283,12 @@ export class PauseMenu {
         else this.message = 'Deine Herzen sind schon voll.';
         return;
       }
+      if (this.onHerzen && ITEMS[id]?.herzen) {                     // Proviant aus dem Dorf: essen füllt Herzen auf
+        const n = ITEMS[id].herzen;
+        if (this.onHerzen(n >= 99 ? 99 : n * 2)) { this.getItems()[id]--; this.message = `Lecker, ${ITEMS[id].name}! ${n >= 99 ? 'Alle Herzen voll!' : `+${n} ${n === 1 ? 'Herz' : 'Herzen'}!`}`; }
+        else this.message = 'Du bist satt. Deine Herzen sind schon voll.';
+        return;
+      }
       if (isUsable(id)) { this.bagItem = id; this.targetIndex = 0; this.message = ''; this.view = 'target'; }
       else this.message = 'Das kann man hier nicht benutzen.';
     }

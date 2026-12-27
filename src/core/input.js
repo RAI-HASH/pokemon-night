@@ -1,4 +1,4 @@
-// Eingabe: Touch (Steuerkreuz, A, B, Start) und Tastatur (nur zum Testen am PC).
+// Eingabe: Touch (Joystick, A, B, Start) und Tastatur (nur zum Testen am PC).
 //
 // So fragt das Spiel die Eingabe ab:
 //   input.dir            -> gerade gehaltene Richtung ('up' | 'down' | 'left' | 'right' | null)
@@ -114,32 +114,55 @@ export class Input {
     });
   }
 
-  // ---------- Steuerkreuz ----------
-  // Wir schauen, wo der Finger relativ zur Mitte des Kreuzes liegt.
-  // So kann man den Daumen einfach rüberschieben, ohne abzusetzen.
+  // ---------- Joystick ----------
+  // Wo der Daumen in der linken Hälfte hintippt, erscheint der Kreis. Ziehen = laufen, in alle 360 Grad.
+  // input.vec ist analog (wenig ziehen = langsam), input.dir rastet für Menüs auf 4 Richtungen ein.
   _bindDpad(el) {
+    let mitte = null;                                       // Mittelpunkt des Kreises (Bildschirm-Pixel)
+    let finger = null;
+    const radius = () => (el.querySelector('.stick-ring')?.getBoundingClientRect().width ?? 140) / 2;
+    const zeige = (kx, ky) => { el.style.setProperty('--kx', `${kx}px`); el.style.setProperty('--ky', `${ky}px`); };
     const update = (e) => {
-      const r = el.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      let d = null;
-      this.touchVec = null;
-      if (Math.hypot(dx, dy) > r.width * 0.1) {            // kleine Totzone in der Mitte
-        d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-        const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);   // auf 8 Richtungen einrasten
-        this.touchVec = { x: Math.round(Math.cos(a) * 1000) / 1000, y: Math.round(Math.sin(a) * 1000) / 1000 };
+      if (!mitte) return;
+      const R = radius();
+      let dx = e.clientX - mitte.x, dy = e.clientY - mitte.y;
+      const d = Math.hypot(dx, dy);
+      if (d > R) {                                          // weiter gezogen: der Kreis wandert mit
+        mitte.x += (dx / d) * (d - R); mitte.y += (dy / d) * (d - R);
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--sx', `${mitte.x - r.left}px`); el.style.setProperty('--sy', `${mitte.y - r.top}px`);
+        dx = (dx / d) * R; dy = (dy / d) * R;
       }
-      this._setTouchDir(d);
+      zeige(dx, dy);
+      const tot = R * 0.18;                                 // kleine Totzone in der Mitte
+      const l = Math.hypot(dx, dy);
+      if (l < tot) { this.touchVec = null; this._setTouchDir(null); return; }
+      const staerke = Math.min(1, 0.35 + ((l - tot) / (R * 0.55 - tot)) * 0.65);   // wenig ziehen = gehen, weit = voll
+      this.touchVec = { x: (dx / l) * staerke, y: (dy / l) * staerke };
+      this._setTouchDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'));
     };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
+      if (finger !== null) return;
+      finger = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
+      const r = el.getBoundingClientRect();
+      mitte = { x: e.clientX, y: e.clientY };
+      el.style.setProperty('--sx', `${mitte.x - r.left}px`); el.style.setProperty('--sy', `${mitte.y - r.top}px`);
+      el.classList.add('aktiv');
       update(e);
     });
     el.addEventListener('pointermove', (e) => {
-      if (el.hasPointerCapture(e.pointerId)) update(e);
+      if (e.pointerId === finger) update(e);
     });
-    const end = () => this._setTouchDir(null);
+    const end = (e) => {
+      if (e.pointerId !== finger) return;
+      finger = null;
+      el.classList.remove('aktiv');
+      el.style.removeProperty('--sx'); el.style.removeProperty('--sy');   // Kreis zurück an seinen Platz
+      zeige(0, 0);
+      this._setTouchDir(null);
+    };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('lostpointercapture', end);

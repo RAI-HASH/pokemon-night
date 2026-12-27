@@ -11,7 +11,7 @@ export const DEKO_BILDER = new Set([
   'muehleBau', 'glashausBau', 'auftragstafel', 'landSchild', 'holzstamm', 'baumstumpf', 'muschel', 'muschelLeer', 'kristall', 'kristallLeer',
   'goldstatue', 'herzbrunnen', 'sternlaterne', 'regenbogen', 'kristallbaum', 'palme',
   'projektplatz', 'herzbank', 'maibaum', 'freundschaftsbaum', 'tierkorb',
-  'ritterstatue', 'edelbrunnen', 'rubinlaterne', 'zauberturm',
+  'ritterstatue', 'edelbrunnen', 'rubinlaterne', 'zauberturm', 'runenstein',
 ]);
 const REGENBOGEN = ['#e0394a', '#f08a30', '#f0c030', '#3fae4a', '#4a7ad8', '#a45ac8'];
 
@@ -520,6 +520,22 @@ export function zeichneDeko(name, k) {
         for (let i = 0; i < l; i++) r(8 + dx * i + w, 3 + dy * (i > 2 ? 1 : 0) + Math.floor(i * i / 12), 2, 2, i % 2 ? '#3fae4a' : '#2a8a38');
       }
       r(6 + w, 3, 4, 3, '#2a8a38'); r(7, 5, 2, 2, '#7a4a22');
+      break;
+    }
+    case 'runenstein': {                                          // Klassen-Stein: Runen leuchten in der Farbe der Klasse
+      k.ground();
+      schatten(2, 14, 12);
+      r(3, 2, 10, 13, OUT); r(4, 1, 8, 1, OUT);
+      r(4, 2, 8, 12, '#6a6f7e'); r(5, 1, 6, 1, '#6a6f7e');
+      r(4, 2, 2, 12, '#8a90a0'); r(10, 3, 2, 11, '#4e5260');            // Licht links, Schatten rechts
+      r(4, 13, 8, 1, '#4e5260');
+      r(2, 13, 12, 2, OUT); r(3, 13, 10, 1, '#5e8a4a');                 // Moos am Fuß
+      const magier = fx.klasse?.() === 'magier';
+      const glut = 0.55 + 0.45 * Math.sin(time * 2.4);
+      const rune = magier ? `rgba(200,140,255,${glut})` : `rgba(120,210,255,${glut})`;
+      r(7, 4, 2, 1, rune); r(6, 5, 1, 2, rune); r(9, 5, 1, 2, rune); r(7, 7, 2, 1, rune);   // Rune oben (Kreis)
+      r(7, 9, 2, 1, rune); r(7, 10, 1, 2, rune); r(6, 12, 4, 1, rune);                     // Rune unten (Schwert / Stab)
+      if (Math.sin(time * 2.4) > 0.6) { r(7, 0, 1, 1, '#ffffff'); r(12, 6, 1, 1, rune); }
       break;
     }
     case 'tierkorb': {                                            // Weidenkorb mit Kissen und Knochen

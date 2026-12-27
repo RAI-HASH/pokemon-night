@@ -27,13 +27,13 @@ export const ITEMS = {
   saftbeere: { name: 'Saftbeere', kind: 'heal', heal: 70, desc: 'Selten und kräftig. Gibt 70 KP zurück.' },
   klarbeere: { name: 'Klarbeere', kind: 'cure', cures: 'all', desc: 'Bitter. Heilt jeden Zustand.' },
   safaristein: { name: 'Safari-Stein', kind: 'ball', catchBonus: 1.8, desc: 'Nur für die Safari-Zone. Fängt gut.' },
-  blitzstein: { name: 'Blitzstein', kind: 'stone', price: 1500, desc: 'Ein Stein voller Strom. Lässt Zappel sich entwickeln.' },
-  flutstein: { name: 'Flutstein', kind: 'stone', price: 1500, desc: 'Ein Stein, der nach Meer riecht. Lässt Quallo sich entwickeln.' },
-  blattstein: { name: 'Blattstein', kind: 'stone', price: 1500, desc: 'Ein Stein mit Blattmuster. Lässt Moosling sich entwickeln.' },
-  erdstein: { name: 'Erdstein', kind: 'stone', price: 1500, desc: 'Ein schwerer Stein. Lässt Kiesel sich entwickeln.' },
-  mondstein: { name: 'Mondstein', kind: 'stone', price: 1500, desc: 'Ein Stein, der im Dunkeln glimmt. Lässt Schemi sich entwickeln.' },
-  windstein: { name: 'Windstein', kind: 'stone', price: 1500, desc: 'Ein Stein, der leise pfeift. Lässt Pieps sich entwickeln.' },
-  goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 1200, desc: 'Fängt sehr gut.' },
+  blitzstein: { name: 'Blitzstein', kind: 'stone', price: 900, desc: 'Ein Stein voller Strom. Lässt Zappel sich entwickeln.' },
+  flutstein: { name: 'Flutstein', kind: 'stone', price: 900, desc: 'Ein Stein, der nach Meer riecht. Lässt Quallo sich entwickeln.' },
+  blattstein: { name: 'Blattstein', kind: 'stone', price: 900, desc: 'Ein Stein mit Blattmuster. Lässt Moosling sich entwickeln.' },
+  erdstein: { name: 'Erdstein', kind: 'stone', price: 900, desc: 'Ein schwerer Stein. Lässt Kiesel sich entwickeln.' },
+  mondstein: { name: 'Mondstein', kind: 'stone', price: 900, desc: 'Ein Stein, der im Dunkeln glimmt. Lässt Schemi sich entwickeln.' },
+  windstein: { name: 'Windstein', kind: 'stone', price: 900, desc: 'Ein Stein, der leise pfeift. Lässt Pieps sich entwickeln.' },
+  goldstein: { name: 'Goldstein', kind: 'ball', catchBonus: 2.2, price: 800, desc: 'Fängt sehr gut.' },
 };
 
 Object.assign(ITEMS, DORF_ITEMS);   // Saat, Ernte, Erz ... aus dem Heimatdorf (data/dorf/bauplaene.js)

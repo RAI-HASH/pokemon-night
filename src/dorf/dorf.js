@@ -102,7 +102,22 @@ const EMBLEM = { ei: 'ǝ', milch: 'ǜ', weizen: 'ǚ', brot: 'ǘ', amboss: 'ǖ', 
 export function neuesDorf(now = Date.now()) {
   const objekte = [];
   for (let i = 0; i < 4; i++) objekte.push({ id: `start${i}`, art: 'feld', x: 7 + i, y: 7 });
-  return { objekte, erz: {}, arbeiter: {}, schwert: 1, angelegt: now, naechsteId: 1 };
+  const d = { objekte, erz: {}, arbeiter: {}, schwert: 1, angelegt: now, naechsteId: 1 };
+  runensteinSetzen(d);
+  return d;
+}
+
+/** Der Runenstein (Klasse wählen) steht von Anfang an neben dem Haus. Alte Spielstände bekommen ihn nachgeliefert. */
+export function runensteinSetzen(dorf) {
+  if (dorf.objekte.some((o) => o.art === 'runenstein')) return false;
+  const wunsch = [[2, 5], [1, 5], [7, 5], [8, 5], [1, 6], [2, 6], [9, 5], [3, 7], [12, 6], [13, 5]];
+  for (let r = 1; r < 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) wunsch.push([DORF_TUER.x + dx, DORF_TUER.y + 1 + dy]);
+  for (const [x, y] of wunsch) {
+    if (bauFehler(dorf, 'runenstein', x, y)) continue;
+    dorf.objekte.push({ id: 'runenstein', art: 'runenstein', x, y });
+    return true;
+  }
+  return false;
 }
 
 export { DORF_START };
@@ -554,33 +569,91 @@ export function schwertBonus(dorf) {
  * Bist du nicht da, wartet er mit der reifen Ernte auf dich (auch sein voller Korb wartet).
  * Gibt eine kleine Liste zurück, was passiert ist: [{ item, menge }].
  */
-export function arbeiterTick(dorf, items, now = Date.now()) {
+export function arbeiterTick(dorf, items, now = Date.now(), { laufen = false } = {}) {
   const a = dorf.arbeiter ?? {};
   if (a.bauer) a.bauer.seit = now;
   const werk = {};
+  const lager = !!a.lagerist && dorf.objekte.some((o) => o.art === 'lagerhaus');
   for (const [wer, def] of Object.entries(ARBEITER)) {            // Bäcker, Müller, Weberin, Schmied: jeder hat sein Rezept
     const rezept = def.rezept;
-    if (!rezept || !a[wer]) continue;
+    if (!rezept || !a[wer] || a[wer].pause) { if (a[wer]?.pause) a[wer].seit = now; continue; }   // Pause: arbeitet nicht, holt nichts nach
     const takt = ARBEITER[wer].alle * MIN;
     let n = Math.floor((now - a[wer].seit) / takt);
     a[wer].seit += n * takt;
     while (n-- > 0 && herstellenMitTruhe(dorf, items, rezept)) {
-      items[REZEPTE[rezept].macht] = (items[REZEPTE[rezept].macht] ?? 0) + 1;
-      werk[REZEPTE[rezept].macht] = (werk[REZEPTE[rezept].macht] ?? 0) + 1;
+      const ware = REZEPTE[rezept].macht;
+      if (lager) { dorf.vorrat ??= {}; const v = (dorf.vorrat[def.ort] ??= {}); v[ware] = (v[ware] ?? 0) + 1; continue; }   // mit Lagerist: wartet im Gebäude auf den Karren
+      items[ware] = (items[ware] ?? 0) + 1;
+      werk[ware] = (werk[ware] ?? 0) + 1;
     }
   }
+  if (a.knecht && !a.knecht.pause) {                                // Schmiedknecht im Hintergrund: alle 2 Minuten Erz holen
+    if (laufen) a.knecht.seit = now;                                // läuft gerade sichtbar (dorfleben.js)
+    let n = Math.floor((now - (a.knecht.seit ?? now)) / (2 * MIN));
+    a.knecht.seit = (a.knecht.seit ?? now) + n * 2 * MIN;
+    while (n-- > 0) {
+      const fels = erzFelsen(dorf).find(([x, y]) => erzDa(dorf, x, y, now));
+      if (!fels) break;
+      const e = bauAb(dorf, fels[0], fels[1], now);
+      if (e) inTruhe(dorf, e.item, e.menge);
+    }
+  }
+  if (lager && !laufen && !a.lagerist.pause) lagerHintergrund(dorf, now);   // Lagerist im Hintergrund: alles gleich ins Lager
   return Object.entries(werk).map(([item, menge]) => ({ item, menge }));
+}
+
+/** Erzfelsen im Dorf: [[x, y], ...]. */
+export function erzFelsen(dorf) {
+  const out = [];
+  const gr = grund(dorf);
+  for (let y = 0; y < gr.length; y++) for (let x = 0; x < (gr[y]?.length ?? 0); x++) if (ROHSTOFFE[gr[y][x]]?.item === 'erz') out.push([x, y]);
+  return out;
+}
+
+/** Alles, was der Lagerist abholen kann: [{ art, o, waren: { id: n } }] (Gebäude-Vorrat, volle Ställe, Farmtruhe). */
+export function lagerStopps(dorf, now = Date.now()) {
+  const out = [];
+  for (const o of dorf.objekte) {
+    const v = dorf.vorrat?.[o.art];
+    if (v && Object.values(v).some((n) => n > 0)) out.push({ art: 'vorrat', o });
+    else if (TIERE[o.art] && stallBereit(o, now, dorf) > 0) out.push({ art: 'stall', o });
+  }
+  if (truheAnzahl(dorf) > 0) { const sch = dorf.objekte.find((o) => o.art === 'scheune'); if (sch) out.push({ art: 'truhe', o: sch }); }
+  return out;
+}
+
+/** Ein Stopp des Lageristen: die Waren abholen. Gibt { id: n } zurück. */
+export function lagerAbholen(dorf, stopp, now = Date.now()) {
+  const waren = {};
+  if (stopp.art === 'vorrat') { const v = dorf.vorrat?.[stopp.o.art] ?? {}; for (const [id, n] of Object.entries(v)) if (n > 0) waren[id] = n; dorf.vorrat[stopp.o.art] = {}; }
+  if (stopp.art === 'stall') { const e = stallAbholen(stopp.o, now, dorf); if (e.menge) waren[e.item] = e.menge; }
+  if (stopp.art === 'truhe') { const leer = {}; for (const e of truheLeeren(dorf, leer)) waren[e.item] = e.menge; }
+  return waren;
+}
+
+/** Waren ins Lagerhaus legen. */
+export function insLager(dorf, waren) {
+  dorf.lager ??= {};
+  for (const [id, n] of Object.entries(waren)) if (n > 0) dorf.lager[id] = (dorf.lager[id] ?? 0) + n;
+}
+
+/** Ohne sichtbaren Lageristen: alles direkt ins Lager (die Farmtruhe bleibt für Bäcker und Schmied). */
+function lagerHintergrund(dorf, now) {
+  for (const s of lagerStopps(dorf, now)) if (s.art !== 'truhe') insLager(dorf, lagerAbholen(dorf, s, now));
 }
 
 /** Verbraucht die Zutaten eines Rezepts, zuerst aus der Farmtruhe, dann aus dem Beutel. false = nicht genug da. */
 function herstellenMitTruhe(dorf, items, rezeptId) {
   const aus = REZEPTE[rezeptId].aus;
   const truhe = dorf.truhe ?? {};
-  if (!Object.entries(aus).every(([id, n]) => (truhe[id] ?? 0) + (items[id] ?? 0) >= n)) return false;
+  const lager = dorf.lager ?? {};                                  // auch aus dem Lagerhaus
+  if (!Object.entries(aus).every(([id, n]) => (truhe[id] ?? 0) + (lager[id] ?? 0) + (items[id] ?? 0) >= n)) return false;
   for (const [id, n] of Object.entries(aus)) {
     const ausTruhe = Math.min(n, truhe[id] ?? 0);
     if (ausTruhe) truhe[id] -= ausTruhe;
-    if (n - ausTruhe) items[id] -= n - ausTruhe;
+    const ausLager = Math.min(n - ausTruhe, lager[id] ?? 0);
+    if (ausLager) lager[id] -= ausLager;
+    if (n - ausTruhe - ausLager) items[id] -= n - ausTruhe - ausLager;
   }
   return true;
 }
@@ -652,6 +725,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
       if (o.art === 'feld') interact[k(o.x, o.y)] = { dorf: 'feld', id: o.id, besuch };
       if (SITZE[o.art]) interact[k(o.x, o.y)] = { dorf: 'sitz', id: o.id, besuch };   // hinsetzen (auch zu zweit)
       if (o.art === 'tierkorb') interact[k(o.x, o.y)] = { dorf: 'tierkorb', id: o.id, besuch };
+      if (o.art === 'runenstein') interact[k(o.x, o.y)] = { dorf: 'runenstein', id: o.id, besuch };
     }
   }
 
@@ -676,6 +750,13 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     }
   }
 
+  const turm = dorf.objekte.find((o) => o.art === 'magierturm');   // der Zauberer spaziert vor seinem Turm
+  if (turm) {
+    const t = tuerVon(turm);
+    const frei = [[t.x - 1, t.y + 1], [t.x + 1, t.y + 1], [t.x - 2, t.y + 1], [t.x, t.y + 2]].find(([x, y]) => ['.', ',', 'f'].includes(rows[y]?.[x]) && !npcs.some((n) => n.x === x && n.y === y));
+    if (frei) npcs.push({ key: 'zauberer', rolle: 'zauberer', x: frei[0], y: frei[1], dir: 'down', look: 'magister', aktion: 'person', wander: 2, text: ['Ich bin der Zauberer.', 'Komm in meinen Turm, dann verstärke ich deine Zauber!'] });
+  }
+
   for (const [wer, a] of Object.entries(ARBEITER)) {            // eingestellte Leute stehen neben ihrer Tür
     if (!dorf.arbeiter?.[wer]) continue;
     const platz = dorf.objekte.find((o) => o.art === a.ort);
@@ -683,7 +764,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
     const t = tuerVon(platz);
     const frei = [[t.x - 1, t.y + 1], [t.x + 1, t.y + 1], [t.x - 2, t.y + 1], [t.x + 2, t.y + 1], [t.x, t.y + 2]].find(([x, y]) => ['.', ',', 'f'].includes(rows[y]?.[x]) && !npcs.some((n) => n.x === x && n.y === y));
     if (!frei) continue;
-    const selbst = wer === 'schmied' || (wer === 'bauer' && !besuch);   // Bauer und Zwerg laufen selbst (dorfleben.js), der Bäcker spaziert vor seiner Tür
+    const selbst = wer === 'schmied' || ((wer === 'bauer' || a.laeuft) && !besuch);   // Bauer und Zwerg laufen selbst (dorfleben.js), der Bäcker spaziert vor seiner Tür
     npcs.push({ key: wer, rolle: wer, x: frei[0], y: frei[1], dir: 'down', look: a.look, aktion: 'person', wander: selbst ? 0 : 2, text: [`Ich bin dein ${a.name}.`, a.text] });
   }
 

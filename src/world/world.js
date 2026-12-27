@@ -157,7 +157,9 @@ export class World {
     const p = this.p;
     n.dir = nx > n.x ? 'right' : nx < n.x ? 'left' : ny > n.y ? 'down' : 'up';
     const spieler = this.abenteuer ? Math.abs(p.fx - nx) < 0.95 && Math.abs(p.fy - ny) < 0.95 : (p.x === nx && p.y === ny) || (p.moving && p.fromX === nx && p.fromY === ny);
-    const andere = this.npcs.some((o) => o !== n && !o.drin && ((o.x === nx && o.y === ny) || (o.moving && o.fromX === nx && o.fromY === ny)));
+    // Dorfarbeiter stören sich nicht gegenseitig (sie laufen aneinander vorbei); n.durch (Lagerist mit Karren) läuft durch alle Bewohner
+    const vorbei = (o) => n.durch || (n.rolle && o.rolle);
+    const andere = this.npcs.some((o) => o !== n && !o.drin && !vorbei(o) && ((o.x === nx && o.y === ny) || (o.moving && o.fromX === nx && o.fromY === ny)));
     if (spieler || andere || Math.abs(nx - n.x) + Math.abs(ny - n.y) !== 1) { n.wartet = (n.wartet ?? 0) + dt; return; }
     n.wartet = 0;
     n.pfad.shift();
@@ -432,7 +434,7 @@ export class World {
     if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
     if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
     if (p.sitz) people.push({ y: p.sitz.y + 0.05, draw: () => drawSitzend(ctx, Math.round(p.sitz.x * T - camX), Math.round((p.sitz.y - (p.sitz.auf ? 0.3 : 0)) * T - camY), T, p.sitz.dir, 'player') });   // sitzt (Heimatdorf)
-    else if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
+    else if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, this.abenteuer && p.dir8?.includes(p.dir) ? p.dir8 : p.dir, p.stepCount, p.moving, this.fx.outfit?.()) });   // Abenteuer: 8 Blickrichtungen
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     if (this.env && isOutdoor(this.map)) {

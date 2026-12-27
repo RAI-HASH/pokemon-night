@@ -352,3 +352,44 @@ export function zeichneBienen(ctx, cx, cy, T, zeit, anzahl = 4) {
     ctx.fillRect(Math.round(x + u), Math.round(y), Math.ceil(u), Math.ceil(2 * u));
   }
 }
+
+/**
+ * Karren des Lageristen mit allem, was er geladen hat: Eier, Eisenbarren, Gemüsekorb, Brot, Milch, Wolle, Honig ...
+ * ox, oy: Feld, auf dem der Karren steht. dir: wohin der Lagerist läuft (die Deichsel zeigt zu ihm).
+ */
+export function zeichneKarren(ctx, ox, oy, T, dir, waren = {}, zeit = 0, faehrt = false) {
+  const u = T / 16;
+  const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+  const OUT = '#1d1a2e';
+  const seit = dir === 'left' || dir === 'right';
+  r(2, 14, 12, 2, 'rgba(0,0,0,0.25)');
+  // Deichsel zum Lageristen
+  if (dir === 'right') { r(13, 9, 4, 2, OUT); r(13, 9, 3, 1, '#8a5a2e'); }
+  if (dir === 'left') { r(-1, 9, 4, 2, OUT); r(0, 9, 3, 1, '#8a5a2e'); }
+  if (dir === 'down') { r(6, 13, 1, 4, '#8a5a2e'); r(9, 13, 1, 4, '#8a5a2e'); }
+  if (dir === 'up') { r(6, 1, 1, 4, '#8a5a2e'); r(9, 1, 1, 4, '#8a5a2e'); }
+  // Kasten
+  r(1, 6, 14, 7, OUT); r(2, 7, 12, 5, '#b07a40'); r(2, 7, 12, 1, '#d8a868'); r(2, 10, 12, 1, '#8a5a2e');
+  for (const x of [5, 10]) r(x, 7, 1, 5, '#8a5a2e');
+  // Räder (drehen sich beim Fahren)
+  const dreh = faehrt ? Math.floor(zeit * 8) % 2 : 0;
+  for (const x of seit ? [3, 9] : [0, 12]) {
+    r(x, 10, 4, 4, OUT); r(x + 1, 11, 2, 2, '#6a4a2a');
+    r(x + 1 + dreh, 11 + dreh, 1, 1, '#d8a868');
+  }
+  // Ladung: bis zu vier Sorten nebeneinander
+  const sorten = Object.entries(waren).filter(([, n]) => n > 0).slice(0, 4);
+  sorten.forEach(([id, n], i) => {
+    const x = 2 + i * 3, y = 6;
+    const viel = Math.min(3, Math.ceil(n / 3));
+    if (id === 'ei') for (let k = 0; k < viel; k++) { r(x + (k % 2), y - 1 - Math.floor(k / 2), 2, 2, OUT); r(x + (k % 2), y - 1 - Math.floor(k / 2), 2, 1, '#fff8e8'); }
+    else if (id === 'eisen') for (let k = 0; k < viel; k++) { r(x - 1, y - 1 - k, 4, 1, OUT); r(x - 1, y - 1 - k, 3, 1, k % 2 ? '#c8d0dc' : '#9aa4b4'); }
+    else if (id === 'erz') { r(x, y - 2, 3, 2, OUT); r(x, y - 2, 2, 1, '#8a7a6a'); r(x + 2, y - 1, 1, 1, '#d8a040'); }
+    else if (id === 'milch') { r(x, y - 3, 2, 3, OUT); r(x, y - 2, 2, 2, '#f4f4f4'); r(x, y - 3, 2, 1, '#4a7ad8'); }
+    else if (id === 'wolle') { r(x - 1, y - 2, 4, 2, OUT); r(x - 1, y - 2, 3, 2, '#f4f0e8'); r(x, y - 3, 2, 1, '#f4f0e8'); }
+    else if (id === 'honig') { r(x, y - 3, 3, 3, OUT); r(x, y - 2, 2, 2, '#f0b020'); r(x, y - 3, 3, 1, '#c8a060'); }
+    else if (['brot', 'kuchen', 'pfannkuchen', 'honigkuchen', 'trueffelbrot', 'mehl'].includes(id)) { r(x - 1, y - 2, 4, 2, OUT); r(x - 1, y - 2, 3, 2, id === 'mehl' ? '#f4f0e8' : '#c8843a'); r(x, y - 2, 1, 1, '#e8b070'); }
+    else if (WARENFARBE[id]) { r(x - 1, y - 2, 4, 2, OUT); r(x - 1, y - 1, 3, 1, '#8a5a2e'); r(x - 1, y - 2, 1, 1, WARENFARBE[id]); r(x + 1, y - 2, 1, 1, WARENFARBE[id]); r(x, y - 3, 1, 1, WARENFARBE[id]); }   // Gemüsekorb
+    else { r(x - 1, y - 3, 4, 3, OUT); r(x - 1, y - 3, 3, 3, '#a87040'); r(x - 1, y - 2, 3, 1, '#8a5a2e'); }   // Kiste
+  });
+}

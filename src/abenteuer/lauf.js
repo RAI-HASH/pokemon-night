@@ -81,6 +81,21 @@ export function bewege(world, k, dx, dy, { gegner = false, ecken = false } = {})
   return stoss;
 }
 
+const ACHT = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'];
+
+/** Eine der 8 Blickrichtungen. Mit etwas Spielraum, damit die Figur beim Wackeln am Steuerkreuz nicht flackert. */
+export function richtung8Von(x, y, bisher) {
+  const w = Math.atan2(y, x) / (Math.PI / 4);
+  const i = ((Math.round(w) % 8) + 8) % 8;
+  const alt = ACHT.indexOf(bisher);
+  if (alt >= 0 && alt !== i) {
+    let d = Math.abs(w - alt) % 8;
+    d = Math.min(d, 8 - d);
+    if (d < 0.62) return bisher;
+  }
+  return ACHT[i];
+}
+
 /** Hauptrichtung eines Vektors (für Blickrichtung und Eis). */
 export function richtungVon(x, y, bisher) {
   if (!x && !y) return bisher;
@@ -101,6 +116,7 @@ export function laufe(world, dt, { v, tempo, dreh = true, schub = { x: 0, y: 0 }
   if (p.rutsch) return rutsche(world, dt);
 
   if (dreh) p.dir = richtungVon(v.x, v.y, p.dir);
+  if (dreh && (v.x || v.y)) p.dir8 = richtung8Von(v.x, v.y, p.dir8);      // 8 Blickrichtungen fürs Bild (schräg laufen)
   const [ux, uy] = fussFeld(p.fx, p.fy);
   if (world.tileAt(ux, uy)?.slow) tempo *= SCHNEE;                   // Tiefschnee bremst
   const dx = (v.x * tempo + schub.x) * dt, dy = (v.y * tempo + schub.y) * dt;

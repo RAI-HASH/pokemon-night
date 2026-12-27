@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PROJEKTE } from '../data/dorf/zusammen.js';
+import { PROJEKTE, GIESSEN_ANTEIL } from '../data/dorf/zusammen.js';
 import { BAUPLAENE } from '../data/dorf/bauplaene.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { drawTile, drawSitzend } from '../src/world/draw.js';
@@ -37,7 +37,7 @@ test('Gemeinsames Projekt: beide legen dazu, nie mehr als nötig; fertig bekomme
 
 test('Projekt-Baupläne gibt es nicht an der Auftragstafel, und jeder hat ein Feld und ein Bild', () => {
   const d = neuesDorf(0);
-  for (const p of PROJEKTE) {
+  for (const p of PROJEKTE.filter((q) => q.plan !== false)) {   // Projekte ohne Bauplan geben nur Lohn
     assert.ok(BAUPLAENE[p.id]?.projekt && BAUPLAENE[p.id].plan, p.id);
     assert.ok(!offenePlaene(d).includes(p.id));
     assert.equal(TILE_INFO[BAUPLAENE[p.id].feld].name, p.id);
@@ -53,9 +53,9 @@ test('Gießen beim Freund: einmal pro Aussaat, ein Teil der Wachszeit fällt weg
   const h = hilfeGiessen(kopie);
   assert.ok(giessen(kopie, 0));
   assert.equal(kannGiessen(kopie, 0), false);                         // schon gegossen
-  assert.equal(restMinuten(kopie, 0), Math.ceil(8 * 0.7));
+  assert.equal(restMinuten(kopie, 0), Math.ceil(8 * (1 - GIESSEN_ANTEIL)));
   assert.deepEqual(hilfeAnwenden(besitzer, [h, h], 0), { gegossen: 1, gestreichelt: 0 });   // doppelt zählt nicht
-  assert.equal(restMinuten(feld, 0), Math.ceil(8 * 0.7));
+  assert.equal(restMinuten(feld, 0), Math.ceil(8 * (1 - GIESSEN_ANTEIL)));
   pflanze(feld, 'saat_weizen', 10 * MIN);                              // neu gesät: alte Hilfe passt nicht mehr
   assert.equal(feld.gegossen, undefined);
   assert.deepEqual(hilfeAnwenden(besitzer, [h], 10 * MIN), { gegossen: 0, gestreichelt: 0 });

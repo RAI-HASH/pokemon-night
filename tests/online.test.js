@@ -112,7 +112,7 @@ test('Live-Position: wird gesendet, beim Stillstehen nur selten', () => {
   o.kanal = { send: (m) => gesendet.push(m) };
   o.update(0.2);
   assert.equal(gesendet.length, 1);
-  assert.deepEqual(gesendet[0].payload, { m: 'dorf:u1', x: 3, y: 4, d: 'down', w: false });
+  assert.deepEqual(gesendet[0].payload, { m: 'dorf:u1', x: 3, y: 4, d: 'down', w: false, o: 'krieger:0' });
   for (let i = 0; i < 10; i++) o.update(0.15);                 // 1,5 s still: nichts Neues
   assert.equal(gesendet.length, 1);
   o.g.world.p.fx = 3.5;                                        // bewegt: gleich wieder senden

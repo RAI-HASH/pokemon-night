@@ -96,3 +96,11 @@ export function liefere(dorf, items, i, now = Date.now()) {
   dorf.auftraege.erledigt = (dorf.auftraege.erledigt ?? 0) + 1;
   return auftrag;
 }
+
+/** Einen Auftrag ablehnen: das Blatt kommt ab, bald hängt dort ein neuer (kein Lohn, keine Strafe). */
+export function ablehnen(dorf, i, now = Date.now()) {
+  const a = dorf.auftraege?.liste[i];
+  if (!a || a.leer) return false;
+  dorf.auftraege.liste[i] = { leer: true, ab: now + NACHSCHUB_MIN * MIN };
+  return true;
+}

@@ -1,14 +1,20 @@
 // Heimatdorf im laufenden Spiel: Menüs (Bautafel, Marktkiste, Haus, Gebäude, Portal), Bauen mit Vorschau,
 // kleine Meldungen ("+2 Weizen") und die Arbeit der eingestellten Leute. Die Regeln stehen in dorf.js.
 
+import { OUTFITS, outfitVon } from '../../data/abenteuer/outfits.js';
+import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN } from '../../data/abenteuer/waffen.js';
+import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
+import { FAEHIGKEITEN, aufwertKosten } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
 import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN, DORFSTUFEN } from '../../data/dorf/bauplaene.js';
+import { STUFEN_GESCHENK } from '../../data/dorf/schritte.js';
+import { naechsterSchritt, schrittPruefen } from './schritte.js';
 import { LAND, ROHSTOFFE } from '../../data/dorf/land.js';
-import { auftraegeAuffrischen, fehltFuer, liefere } from './auftraege.js';
+import { auftraegeAuffrischen, fehltFuer, liefere, ablehnen } from './auftraege.js';
 import {
   neuesDorf, dorfKarte, bauOrt, bauFehler, baue, reisseAb, flaeche, objektAuf, stufe, restMinuten, pflanze, ernte,
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
-  anbauNachruesten, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
+  anbauNachruesten, runensteinSetzen, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
@@ -18,7 +24,7 @@ import { projektStand, aktuellesProjekt, beitragen, projekteFreischalten, kannGi
 import { saisonVon, saatJetzt, wasserOrt, fischFangen, fischGroesse, insSammelbuch, fischHinweis } from './natur.js';
 import { SAISONS, FISCHE, HAUSTIERE, FELL_NAMEN, ANGEL_WARTEN, ANGEL_BISS, ANGEL_PREIS } from '../../data/dorf/natur.js';
 import { formular } from '../ui/formular.js';
-import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN } from '../../data/dorf/zusammen.js';
+import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN, GIESSEN_ANSEHEN, GIESSEN_ANSEHEN_TAG } from '../../data/dorf/zusammen.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
 import { HERZAMULETT } from '../../data/dorf/schaetze.js';
@@ -46,6 +52,7 @@ export class DorfSpiel {
   vorbereiten() {
     this.g.flags.dorf ??= neuesDorf();
     anbauNachruesten(this.g.flags.dorf);          // alte Spielstände: Farmtruhe und Amboss bekommen ihren Platz
+    runensteinSetzen(this.g.flags.dorf);          // Runenstein (Klasse wählen) steht bei jedem neben dem Haus
     for (let i = 0; i < 3; i++) {                  // alte Spielstände: Platz für Auftragstafel, Briefkasten und Projektplatz
       const weg = tafelFreiraeumen(this.g.flags.dorf);
       if (!weg) break;
@@ -82,7 +89,7 @@ export class DorfSpiel {
       for (const n of w.npcs) {                                       // Tiere und Leute bleiben, wo sie gerade waren
         const a = alt.get(n.key);
         if (frisch && (n.stall === frisch.id || ARBEITER[n.rolle]?.ort === frisch.art)) continue;   // verschoben: Tiere und Leute kommen mit
-        if (a) for (const k of ['x', 'y', 'dir', 'fromX', 'fromY', 'moving', 'wp', 'drin', 'barren']) n[k] = a[k];
+        if (a) for (const k of ['x', 'y', 'dir', 'fromX', 'fromY', 'moving', 'wp', 'drin', 'barren', 'pfad', 'wartet', 'arbeit', 'traegt']) n[k] = a[k];
       }
     }
     this._felderIndex();
@@ -126,7 +133,7 @@ export class DorfSpiel {
     this.takt += dt;
     if (this.takt < 1) return;
     this.takt = 0;
-    const neu = arbeiterTick(this.dorf, this.g.items);
+    const neu = arbeiterTick(this.dorf, this.g.items, Date.now(), { laufen: this.g.world.map.id === 'heimatdorf' });
     if (neu.length && this.g.world.map.id === 'heimatdorf') this.meldung(neu.map((e) => `+${e.menge} ${name(e.item)}`).join('  '));
     const w = this.g.world;
     const leer = new Set(Object.values(ROHSTOFFE).map((r) => r.leer));
@@ -137,10 +144,17 @@ export class DorfSpiel {
     }
     if (auftraegeAuffrischen(this.dorf, dorfStufe(this.dorf)) && w.map.id === 'heimatdorf') this.meldung('Neuer Auftrag an der Tafel!');
     const projektNeu = projekteFreischalten(this.dorf, this.g.online?.partner?.dorf?.projekt);   // der andere hat das Projekt fertig gemacht
-    if (projektNeu.length) { this.meldung(`Projekt geschafft: ${projektNeu.map((p) => p.name).join(', ')}!`); if (w.map.dorf) this.leben.konfetti?.(); this.g.save(); }
+    if (projektNeu.length) {
+      this._projektLohn(projektNeu);
+      this.meldung(`Projekt geschafft: ${projektNeu.map((p) => `${p.name}${p.lohn ? ` (+${p.lohn.muenzen} ${M})` : ''}`).join(', ')}!`);
+      if (w.map.dorf) this.leben.konfetti?.();
+      this.g.save();
+    }
     if (w.map.id === 'heimatdorf' && !this.g.dialog.active && !this.g.auswahl.active) {
       const st = stufePruefen(this.dorf);
       if (st) this._aufstieg(st);
+      const schritte = st ? [] : schrittPruefen(this.dorf);
+      if (schritte.length) this._schrittGeschafft(schritte);
       if (this.hinweis) { this.g.dialog.open(this.hinweis); this.hinweis = null; }
     }
   }
@@ -170,6 +184,7 @@ export class DorfSpiel {
       case 'post': return this._post();
       case 'angeln': return this._angeln(entry);
       case 'tierkorb': return this._tierkorb();
+      case 'runenstein': return this._runenstein();
       case 'projekt': return this._projekt();
       case 'sitz': return this._sitzen(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
@@ -232,6 +247,7 @@ export class DorfSpiel {
     if (entry.dorf === 'post') return this._post(wer);
     if (entry.dorf === 'angeln') return this._angeln(entry);                 // angeln darf man auch beim Freund
     if (entry.dorf === 'tierkorb') { g.dialog.open(`Der Tierkorb von ${wer}.`); return; }
+    if (entry.dorf === 'runenstein') { g.dialog.open(['Der Runenstein summt leise.', 'Deine Klasse wählst du an deinem eigenen Stein.']); return; }
     if (entry.dorf === 'projekt') return this._projekt();
     if (entry.dorf === 'sitz' && d) return this._sitzen(d.objekte.find((o) => o.id === entry.id));
     if (entry.dorf === 'feld' && d) {
@@ -243,7 +259,11 @@ export class DorfSpiel {
         this.leben.giessenFx?.(o);
         g.ton?.('gras');
         this._felderIndex();
-        g.dialog.open([`Du gießt den Acker von ${wer}. ${name(SAATEN[o.saat].wird)} wächst jetzt schneller!`, `Noch ${restMinuten(o)} Min.`]);
+        const tag = new Date().toDateString();                        // Lohn fürs Helfen: Ansehen im eigenen Dorf
+        const hf = this.dorf.hilfeAnsehen?.tag === tag ? this.dorf.hilfeAnsehen : (this.dorf.hilfeAnsehen = { tag, n: 0 });
+        const plus = Math.min(GIESSEN_ANSEHEN, GIESSEN_ANSEHEN_TAG - hf.n);
+        if (plus > 0) { hf.n += plus; this.dorf.ruhm = (this.dorf.ruhm ?? 0) + plus; g.save(); }
+        g.dialog.open([`Du gießt den Acker von ${wer}. ${name(SAATEN[o.saat].wird)} wächst jetzt schneller!`, `Noch ${restMinuten(o)} Min.${plus > 0 ? ` Fürs Helfen: +${plus} Ansehen für dein Dorf.` : ''}`]);
         return;
       }
       const s = stufe(o);
@@ -281,7 +301,7 @@ export class DorfSpiel {
     this.angel = { x, y, ort: wasserOrt(entry.x, entry.y), phase: 'warten', t: 0, biss: lo + Math.random() * (hi - lo) };
     g.world.p.halt = { art: 'angeln' };
     g.ton?.('gras');
-    this.meldung('Zuckt der Schwimmer: schnell A!');
+    this.meldung('Zuckt der Schwimmer: schnell A!  Richtung: aufhören');
   }
 
   _angelTick(dt) {
@@ -332,6 +352,142 @@ export class DorfSpiel {
   }
 
   /** Tierkorb angetippt: streicheln, mitnehmen oder hierlassen, Namen und Fell ändern. */
+  /** Runenstein: Klasse (Krieger oder Magier) und Waffe wählen. */
+  _runenstein() {
+    const g = this.g;
+    const jetzt = g.flags.klasse === 'magier' ? 'magier' : 'krieger';
+    const waffe = g.abenteuer?.waffe();
+    this._menue('Runenstein', [
+      ...Object.entries(KLASSEN).map(([id, k]) => ({ label: `${id === jetzt ? '▶ ' : ''}${k.name}`, klasse: id, right: id === jetzt ? 'gewählt' : '', hinweis: k.text })),
+      { label: 'Waffe wählen', waffen: true, right: waffe?.name ?? '', hinweis: 'Gefundene Waffen deiner Klasse ausrüsten.' },
+      { label: 'Outfit wählen', outfit: true, right: outfitVon(g.flags)?.name ?? 'keins', hinweis: jetzt === 'magier' ? 'Fünf düstere Kapuzen-Roben.' : 'Fünf Rüstungen mit Helm und Umhang.' },
+    ], (row) => {
+      if (row.outfit) { this._outfitWahl(); return; }
+      if (row.klasse) {
+        g.flags.klasse = row.klasse;
+        g.ton?.('fund');
+        this.leben.funkeln?.();
+        this.meldung(`Du bist jetzt ${KLASSEN[row.klasse].name}!`);
+        g.save();
+        this._runenstein();
+        return;
+      }
+      const meine = Object.keys(WAFFEN).filter((id) => WAFFEN[id].klasse === jetzt && (WAFFEN[id].selten === 0 || g.flags.waffen?.[id]));
+      this._menue(`Waffen (${KLASSEN[jetzt].name})`, meine.map((id) => ({
+        label: `${g.flags.waffe?.[jetzt] === id || (!g.flags.waffe?.[jetzt] && START_WAFFE[jetzt] === id) ? '▶ ' : ''}${WAFFEN[id].name}`,
+        id, right: `+${WAFFEN[id].bonus}`, hinweis: waffenText(WAFFEN[id]),
+      })), (r) => {
+        g.flags.waffe ??= {};
+        g.flags.waffe[jetzt] = r.id;
+        this.meldung(`${WAFFEN[r.id].name} ausgerüstet`);
+        g.save();
+      }, `${meine.length} von ${Object.values(WAFFEN).filter((w) => w.klasse === jetzt).length} gefunden`, () => this._runenstein());
+    });
+  }
+
+  /** Lagerhaus: Bestand ansehen und mitnehmen. */
+  _lager(o) {
+    const g = this.g;
+    const lager = this.dorf.lager ?? {};
+    const da = Object.entries(lager).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const zeilen = da.map(([id, n]) => ({ label: name(id), id, right: `${n}`, hinweis: 'Antippen: alles davon in den Beutel.' }));
+    if (da.length) zeilen.unshift({ label: 'Alles mitnehmen', alles: true, right: `${da.reduce((s, [, n]) => s + n, 0)}` });
+    if (!da.length) zeilen.push({ label: 'Das Lager ist leer.', info: true, hinweis: this.dorf.arbeiter.lagerist ? 'Der Lagerist ist unterwegs und sammelt.' : 'Stell einen Lageristen ein, dann holt er alles aus dem Dorf.' });
+    this._menue('Lagerbestand', zeilen, (row) => {
+      if (row.info) return;
+      const nimm = row.alles ? da : da.filter(([id]) => id === row.id);
+      for (const [id, n] of nimm) { g.items[id] = (g.items[id] ?? 0) + n; lager[id] = 0; }
+      g.ton?.('fund');
+      this.meldung(nimm.map(([id, n]) => `+${n} ${name(id)}`).join('  '));
+      g.save();
+      this._lager(o);
+    }, 'Bäcker, Schmied und Weberin nehmen Zutaten auch aus dem Lager.', () => this._gebaeude(o));
+  }
+
+  /** Waffenhaus: Waffen beider Klassen anlegen und ablegen, Fähigkeiten ansehen, Outfit und Klasse. */
+  _waffenhaus() {
+    const g = this.g;
+    const kl = g.flags.klasse === 'magier' ? 'magier' : 'krieger';
+    const st = (id) => g.flags.kraft?.[id] ?? 1;
+    this._menue('Waffenhaus', [
+      { label: 'Waffen', was: 'waffen', right: `${Object.keys(g.flags.waffen ?? {}).length}/${FUNDWAFFEN.length}`, hinweis: 'Alle gefundenen Waffen: anlegen oder ablegen.' },
+      { label: 'Fähigkeiten', was: 'kraft', right: KLASSEN[kl].name, hinweis: 'Was du kannst und auf welcher Stufe.' },
+      { label: 'Outfit', was: 'outfit', right: outfitVon(g.flags)?.name ?? 'keins', hinweis: 'Fünf Looks pro Klasse.' },
+      { label: 'Klasse wechseln', was: 'klasse', right: KLASSEN[kl].name, hinweis: 'Krieger oder Magier (wie am Runenstein).' },
+    ], (row) => {
+      if (row.was === 'outfit') { this._outfitWahl(() => this._waffenhaus()); return; }
+      if (row.was === 'klasse') { this._runenstein(); return; }
+      if (row.was === 'kraft') {
+        const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === kl).map(([id, f]) => ({ label: `${f.name}  ${'★'.repeat(st(id))}${'☆'.repeat(3 - st(id))}`, right: f.taste, hinweis: f.stufen[st(id) - 1], info: true }));
+        if (kl === 'krieger') zeilen.push({ label: 'Schild', right: 'stehen + B halten', hinweis: 'Schützt rundum, bis zu 5 Sekunden (kleine Uhr über dem Kopf).', info: true });
+        this._menue(`Fähigkeiten (${KLASSEN[kl].name})`, zeilen, () => {}, kl === 'krieger' ? 'Aufwerten beim Schmied.' : 'Aufwerten beim Zauberer im Magierturm.', () => this._waffenhaus());
+        return;
+      }
+      this._waffenListe();
+    });
+  }
+
+  /** Alle Waffen: angelegte mit ▶, Antippen = anlegen, nochmal = ablegen (zurück zur Startwaffe). */
+  _waffenListe() {
+    const g = this.g;
+    const zeilen = Object.keys(WAFFEN).filter((id) => WAFFEN[id].selten === 0 || g.flags.waffen?.[id]).map((id) => {
+      const w = WAFFEN[id];
+      const an = ausgeruestet(g.flags, w.klasse) === id;
+      return { label: `${an ? '▶ ' : ''}${w.name}`, id, right: `${w.klasse === 'magier' ? 'Magier' : 'Krieger'} +${w.bonus}`, hinweis: `${waffenText(w)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
+    });
+    this._menue('Waffen', zeilen, (row) => {
+      const w = WAFFEN[row.id];
+      g.flags.waffe ??= {};
+      if (ausgeruestet(g.flags, w.klasse) === row.id && w.selten) { g.flags.waffe[w.klasse] = START_WAFFE[w.klasse]; this.meldung(`${w.name} abgelegt`); }
+      else { g.flags.waffe[w.klasse] = row.id; g.ton?.('fund'); this.meldung(`${w.name} angelegt`); }
+      g.save();
+      this._waffenListe();
+    }, `${Object.keys(g.flags.waffen ?? {}).length} von ${FUNDWAFFEN.length} gefunden. Waffen liegen in Truhen und bei Bossen.`, () => this._waffenhaus());
+  }
+
+  /** Fähigkeiten aufwerten: Krieger beim Schmied, Magier beim Zauberer. Je 3 Stufen. */
+  _aufwerten(klasse, wer, zurueck) {
+    const g = this.g;
+    const st = (id) => Math.min(3, g.flags.kraft?.[id] ?? 1);
+    const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === klasse).map(([id, f]) => {
+      const s = st(id);
+      if (s >= 3) return { label: `${f.name}  ★★★`, right: 'max', info: true, hinweis: f.stufen[2] };
+      const k = aufwertKosten(id, s + 1);
+      const fehlt = this._fehlt({ preis: k.muenzen, kosten: k.items });
+      return { label: `${f.name}  ${'★'.repeat(s)}${'☆'.repeat(3 - s)}`, id, k, right: `${k.muenzen} ${M}`, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Stufe ${s + 1}: ${f.stufen[s]} Kostet ${k.muenzen} ${MONEY_NAME} und ${kostenText(k.items)}.` };
+    });
+    this._menue(wer === 'Zauberer' ? 'Zauberer: Zauber verstärken' : 'Schmied: Kampftechnik', zeilen, (row) => {
+      if (!row.id) return;
+      g.money -= row.k.muenzen;
+      for (const [id, n] of Object.entries(row.k.items)) g.items[id] -= n;
+      g.flags.kraft ??= {};
+      g.flags.kraft[row.id] = st(row.id) + 1;
+      const f = FAEHIGKEITEN[row.id];
+      g.jingle?.();
+      this.leben.aufwertFunkeln?.(klasse);
+      g.dialog.open([`${f.name} ist jetzt auf Stufe ${g.flags.kraft[row.id]}!`, f.stufen[g.flags.kraft[row.id] - 1], `So geht's: ${f.taste}.`]);
+      g.save();
+    }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Stufe 3 kostet auch einen Sternsplitter.', zurueck);
+  }
+
+  /** Outfit der Klasse wählen: 5 Looks oder keins (dann siehst du aus wie im Profil). Gilt sofort, du siehst es an dir. */
+  _outfitWahl(zurueck = () => this._runenstein()) {
+    const g = this.g;
+    const kl = g.flags.klasse === 'magier' ? 'magier' : 'krieger';
+    const jetzt = g.flags.outfit?.[kl] ?? 0;
+    this._menue(`Outfit (${KLASSEN[kl].name})`, [
+      ...OUTFITS[kl].map((o, i) => ({ label: `${i === jetzt ? '▶ ' : ''}${o.name}`, i, hinweis: o.text })),
+      { label: `${jetzt < 0 ? '▶ ' : ''}Ohne Outfit`, i: -1, hinweis: 'Du siehst aus wie in deinem Profil.' },
+    ], (row) => {
+      g.flags.outfit ??= {};
+      g.flags.outfit[kl] = row.i;
+      g.ton?.('fund');
+      this.meldung(row.i < 0 ? 'Outfit abgelegt' : `${OUTFITS[kl][row.i].name} angelegt!`);
+      g.save();
+      this._outfitWahl(zurueck);
+    }, 'Das Outfit sieht man überall, auch bei deinem Mitspieler.', zurueck);
+  }
+
   _tierkorb() {
     const h = this.dorf.haustier;
     if (!h) { this._haustierWaehlen(); return; }
@@ -357,7 +513,8 @@ export class DorfSpiel {
           felder: [{ name: 'name', label: 'Name', max: 12 }], knoepfe: [{ text: 'Fertig', wert: 'ja', haupt: true }],
           pruefen: async (_, w) => (w.name ? null : 'Gib einen Namen ein.'),
         });
-        const name = r?.werte.name || (row.id === 'katze' ? 'Mieze' : 'Bello');
+        if (!r) return;                                                 // Abbrechen: kein Haustier
+        const name = r.werte.name || (row.id === 'katze' ? 'Mieze' : 'Bello');
         this.dorf.haustier = { art: row.id, farbe: fell.f, name, bleibt: false };
         this.leben.haustier = null;
         g.save();
@@ -452,7 +609,7 @@ export class DorfSpiel {
     const fremd = partner?.dorf?.projekt ?? {};
     const mitName = g.online?.freund?.()?.name;
     const p = aktuellesProjekt(this.dorf.projekt, fremd);
-    if (!p) { g.dialog.open(['Alle gemeinsamen Projekte sind fertig!', 'Herzbank, Festbaum und Freundschaftsbaum findet ihr auf der Bautafel unter „Besonderes“.']); return; }
+    if (!p) { g.dialog.open(['Alle gemeinsamen Projekte sind fertig!', 'Herzbank, Festbaum und Freundschaftsbaum findet ihr auf der Bautafel unter „Besonderes“. Erntefest, Schmiedefeuer und Sternennacht haben euch Lohn gebracht.']); return; }
     const st = projektStand(p.id, this.dorf.projekt, fremd);
     const zaehle = (q) => Object.values(q?.[p.id] ?? {}).reduce((a, b) => a + b, 0);
     const rows = Object.entries(p.braucht).map(([id, n]) => ({
@@ -466,11 +623,13 @@ export class DorfSpiel {
       this.meldung(`-${n} ${name(row.id)} fürs Projekt`);
       g.online?.projektSenden?.();
       const neu = projekteFreischalten(this.dorf, fremd);
+      this._projektLohn(neu);
       g.save();
       if (neu.length) {
         this.leben.konfetti?.();
         g.jingle?.();
-        g.dialog.open([`Geschafft! Euer Projekt „${p.name}“ ist fertig!`, `Ihr bekommt beide den Bauplan ${p.name}. Ihr findet ihn auf der Bautafel unter „Besonderes“.`]);
+        const lohn = p.lohn ? `Lohn für jeden: ${p.lohn.muenzen} ${MONEY_NAME}${Object.entries(p.lohn.items ?? {}).map(([id, n]) => `, ${n}× ${name(id)}`).join('')}.` : '';
+        g.dialog.open([`Geschafft! Euer Projekt „${p.name}“ ist fertig!`, ...(p.plan === false ? [] : [`Ihr bekommt beide den Bauplan ${p.name}. Ihr findet ihn auf der Bautafel unter „Besonderes“.`]), ...(lohn ? [lohn] : [])]);
         return;
       }
       this._projekt();
@@ -512,6 +671,7 @@ export class DorfSpiel {
       let geld = 0;
       for (const w of liste) { geld += w.n * w.wert; g.items[w.id] = 0; }
       g.money += geld;
+      this.dorf.verkauft = (this.dorf.verkauft ?? 0) + geld;
       g.ton?.('fund');
       this.meldung(`+${geld} ${MONEY_NAME}`);
       if (!row.alles && this._waren().length) this._verkaufen();
@@ -559,7 +719,20 @@ export class DorfSpiel {
         hinweis: `Wünscht sich: ${this._wunschText(a.will)}. Lohn: +${a.ruhm} Ansehen${a.plan ? ` und Bauplan ${BAUPLAENE[a.plan].name}!` : ''}`,
       };
     });
+    const schritt = naechsterSchritt(d);
+    if (schritt) rows.unshift({ label: `Ziel: ${schritt.text}`, ziel: true, right: `+${schritt.muenzen}`, hinweis: 'Erste Schritte: kleine Ziele mit Belohnung.' });
+    if (d.auftraege.liste.some((a) => !a.leer)) rows.push({ label: 'Auftrag ablehnen …', ablehnen: true, hinweis: 'Passt dir ein Wunsch nicht? Nimm das Blatt ab, bald hängt ein neues da.' });
     this._menue('Auftragstafel', rows, (row) => {
+      if (row.ziel) { g.dialog.open([`Nächstes Ziel: ${schritt.text}.`, `Dafür gibt es ${schritt.muenzen} ${MONEY_NAME}.`]); return; }
+      if (row.ablehnen) {
+        const offen = d.auftraege.liste.map((a, i) => ({ a, i })).filter(({ a }) => !a.leer);
+        this._menue('Welchen ablehnen?', offen.map(({ a, i }) => ({ label: a.wer, right: `${a.muenzen} ${M}`, i, hinweis: `Wünscht sich: ${this._wunschText(a.will)}` })), (r) => {
+          const wer = offen.find((o) => o.i === r.i)?.a.wer;
+          if (ablehnen(d, r.i)) { this.meldung(`${wer}: Auftrag abgenommen`); g.save(); }
+          this._auftraege();
+        }, 'Kein Lohn, keine Strafe.', () => this._auftraege());
+        return;
+      }
       const a = liefere(d, g.items, row.i);
       if (!a) return;
       g.money += a.muenzen;
@@ -593,7 +766,30 @@ export class DorfSpiel {
     const g = this.g;
     g.jingle?.();
     this.leben.konfetti?.();
-    g.dialog.open([`Euer Dorf ist gewachsen! Es ist jetzt: ${st.name} (Stufe ${st.stufe}).`, `Neu: ${st.neu}`]);
+    const gs = STUFEN_GESCHENK[st.stufe];
+    if (gs) { g.money += gs.muenzen; for (const [id, n] of Object.entries(gs.items)) g.items[id] = (g.items[id] ?? 0) + n; }
+    g.dialog.open([`Euer Dorf ist gewachsen! Es ist jetzt: ${st.name} (Stufe ${st.stufe}).`, `Neu: ${st.neu}`,
+      ...(gs ? [`Geschenk der Dorfleute: ${gs.muenzen} ${MONEY_NAME}${Object.entries(gs.items).map(([id, n]) => `, ${n}× ${name(id)}`).join('')}!`] : [])]);
+    g.save();
+  }
+
+  /** Lohn für fertige gemeinsame Projekte: beide bekommen ihn, jeder in seinem eigenen Spiel. */
+  _projektLohn(liste) {
+    for (const p of liste) {
+      this.g.money += p.lohn?.muenzen ?? 0;
+      for (const [id, n] of Object.entries(p.lohn?.items ?? {})) this.g.items[id] = (this.g.items[id] ?? 0) + n;
+    }
+  }
+
+  /** Ein Ziel der ersten Schritte geschafft: kleine Belohnung und das nächste Ziel zeigen. */
+  _schrittGeschafft(liste) {
+    const g = this.g;
+    const summe = liste.reduce((n, s) => n + s.muenzen, 0);
+    g.money += summe;
+    g.jingle?.();
+    const weiter = naechsterSchritt(this.dorf);
+    const kopf = liste.length === 1 ? `Ziel geschafft: ${liste[0].text}! +${summe} ${MONEY_NAME}` : `${liste.length} Ziele geschafft: ${liste.map((s) => s.text).join(', ')}! Zusammen +${summe} ${MONEY_NAME}`;
+    g.dialog.open([kopf, weiter ? `Nächstes Ziel: ${weiter.text}.` : 'Alle ersten Schritte geschafft! Jetzt gehört das Dorf ganz dir.']);
     g.save();
   }
 
@@ -704,6 +900,8 @@ export class DorfSpiel {
     const g = this.g;
     if (!o) return;
     const b = BAUPLAENE[o.art];
+    if (o.art === 'waffenhaus') return this._waffenhaus();
+    if (o.art === 'magierturm') return this._aufwerten('magier', 'Zauberer', () => {});
     if (TIERE[o.art]) {
       const e = stallAbholen(o, Date.now(), this.dorf);
       const takt = Math.round(stallTakt(o, this.dorf) * 10) / 10;
@@ -729,10 +927,15 @@ export class DorfSpiel {
         rows.push({ label: HERZAMULETT.name, right: `${HERZAMULETT.preis} ${M}`, amulett: true, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Ein Herz mehr im Abenteuer. Braucht: ${HERZAMULETT.preis} ${MONEY_NAME} und ${kostenText(HERZAMULETT.kosten)}` });
       }
     }
+    if (o.art === 'schmiede') rows.push({ label: 'Kampftechnik (Krieger)', technik: true, right: '★', hinweis: 'Der Schmied verbessert Schwerthieb, Rundumschlag und Sprintschlag (je 3 Stufen).' });
+    if (o.art === 'lagerhaus') {
+      const zahl = Object.values(this.dorf.lager ?? {}).reduce((s, n) => s + n, 0);
+      rows.push({ label: 'Lagerbestand', lager: true, right: `${zahl}`, hinweis: 'Alles, was der Lagerist eingesammelt hat.' });
+    }
     if (o.art === 'scheune' && truheAnzahl(this.dorf)) rows.push({ label: 'Farmtruhe ausräumen', truhe: true, right: `${truheAnzahl(this.dorf)}` });
     for (const [wer, a] of Object.entries(ARBEITER)) {
       if (a.ort !== o.art) continue;
-      if (this.dorf.arbeiter[wer]) rows.push({ label: `${a.name} arbeitet`, info: a.text, hinweis: a.text });
+      if (this.dorf.arbeiter[wer]) rows.push({ label: `${a.name} ${this.dorf.arbeiter[wer].pause ? 'macht Pause' : 'arbeitet'}`, pause: wer, right: this.dorf.arbeiter[wer].pause ? 'weiter' : 'Pause', hinweis: `${a.text} Antippen: Pause an oder aus.` });
       else rows.push({ label: `${a.name} einstellen`, right: `${a.preis} ${M}`, einstellen: wer, disabled: g.money < a.preis, grund: 'Nicht genug Münzen.', hinweis: a.text });
     }
     this._menue(b.name, rows, (row) => {
@@ -741,6 +944,17 @@ export class DorfSpiel {
         g.ton?.('fund');
         this.meldung(`+1 ${name(REZEPTE[row.rezept].macht)}`);
         this._gebaeude(o);
+      }
+      if (row.technik) { this._aufwerten('krieger', 'Schmied', () => this._gebaeude(o)); return; }
+      if (row.lager) { this._lager(o); return; }
+      if (row.pause) {
+        const a = this.dorf.arbeiter[row.pause];
+        a.pause = !a.pause;
+        if (!a.pause) a.seit = Date.now();
+        this.meldung(`${ARBEITER[row.pause].name} ${a.pause ? 'macht Pause' : 'arbeitet wieder'}`);
+        g.save();
+        this._gebaeude(o);
+        return;
       }
       if (row.schwert) {
         g.money -= row.schwert.preis;
@@ -825,6 +1039,7 @@ export class DorfSpiel {
         this._farbMenue(z.o);
       } else if (this.platz.abriss) {                                   // erst nachfragen: Abreißen lässt sich nicht rückgängig machen
         const b = BAUPLAENE[z.o.art];
+        if (b.fest) { this.meldung(`Der ${b.name} bleibt. Verschieben geht aber!`); return; }
         const leute = Object.entries(ARBEITER).filter(([w, a]) => a.ort === z.o.art && this.dorf.arbeiter[w]).map(([, a]) => a.name);
         this._menue(`${b.name} abreißen?`, [{
           label: 'Ja, abreißen', right: `+${Math.floor((b.preis ?? 0) / 2)} ${M}`,
@@ -863,6 +1078,35 @@ export class DorfSpiel {
     ctx.fillRect(0, 0, W, H);
   }
 
+  /** Was A vor dir machen würde (kurzer Text für den Hinweis) oder null. */
+  _hinweisA() {
+    const w = this.g.world;
+    const [x, y] = w.vorne();
+    const npc = w.npcAt(x, y);
+    if (npc?.aktion) return npc.stall || npc.tier ? 'Streicheln' : 'Reden';
+    if (npc?.text) return 'Reden';
+    const e = w.map.interact?.[`${x},${y}`];
+    if (!e) return null;
+    const d = w.map.besuch ? this.besuchDorf?.dorf : this.dorf;
+    switch (e.dorf) {
+      case 'gebaeude': { const o = d?.objekte.find((q) => q.id === e.id); return o ? BAUPLAENE[o.art]?.name ?? 'Ansehen' : 'Ansehen'; }
+      case 'feld': return 'Acker';
+      case 'haus': return 'Haus betreten';
+      case 'rohstoff': case 'erz': return 'Abbauen';
+      case 'auftraege': return 'Auftragstafel';
+      case 'markt': return 'Marktkiste';
+      case 'post': return 'Briefkasten';
+      case 'projekt': return 'Gemeinsames Projekt';
+      case 'runenstein': return 'Runenstein';
+      case 'tierkorb': return 'Tierkorb';
+      case 'angeln': return 'Angeln';
+      case 'sitz': return 'Hinsetzen';
+      case 'land': return 'Land kaufen';
+      case 'bauen': return 'Bautafel';
+      default: return e.portal ? 'Reisen' : 'Ansehen';
+    }
+  }
+
   render(ctx, W, H, T) {
     const w = this.g.world;
     const ton = SAISONS[this.saison()]?.ton;                           // Jahreszeit: ganz leichte Färbung über dem Dorf
@@ -891,6 +1135,12 @@ export class DorfSpiel {
             : pl.farbe ? 'Umfärben · A: Farben · B: fertig'
               : `${BAUPLAENE[pl.art].name} (${BAUPLAENE[pl.art].preis} ${M}) · A: bauen · B: fertig`;
       pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W - T * 0.6 });
+    }
+    const hinweis = !this.platz && w.map.dorf && !this.g.dialog.active && !this.g.auswahl.active && !w.p.halt && !w.p.moving ? this._hinweisA() : null;
+    if (hinweis) {                                                      // "A: …" unten links, wenn man vor etwas steht
+      ctx.globalAlpha = 0.9;
+      pill(ctx, T * 0.3, H - T * 1.1, `A: ${hinweis}`, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W * 0.6 });
+      ctx.globalAlpha = 1;
     }
     let y = T * 1.25;                                                   // Meldungen oben in der Mitte
     for (const m of this.meldungen) {

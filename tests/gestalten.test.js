@@ -15,7 +15,7 @@ const MIN = 60000;
 test('Jeder Bauplan hat eine Gruppe der Bautafel, ein eigenes Feld und ein Bild', () => {
   const felder = new Set();
   for (const [art, b] of Object.entries(BAUPLAENE)) {
-    assert.ok(BAU_GRUPPEN.includes(b.gruppe), `${art}: Gruppe ${b.gruppe}`);
+    assert.ok(b.fest || BAU_GRUPPEN.includes(b.gruppe), `${art}: Gruppe ${b.gruppe}`);   // fest: steht von Anfang an (Runenstein)
     if (b.haus) continue;
     assert.ok(TILE_INFO[b.feld], `${art}: Feld ${b.feld} fehlt in tiles.js`);
     assert.ok(!felder.has(b.feld), `${art}: Feld doppelt`);

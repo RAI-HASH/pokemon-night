@@ -51,7 +51,7 @@ test('Land kaufen: erst ab der Stufe, die Bergwiese braucht Wald oder Strand, Ge
   assert.match(landFehler(d, 'wald', 5000), /Stufe 2/);
   d.stufe = 4;
   assert.match(landFehler(d, 'berg', 5000), /Waldstück oder Strand/);
-  assert.match(landFehler(d, 'wald', 100), /fehlen 700/);
+  assert.match(landFehler(d, 'wald', 100), new RegExp(`fehlen ${LAND.wald.preis - 100}`));
   assert.equal(landFehler(d, 'wald', LAND.wald.preis), null);
   kaufeLand(d, 'wald');
   assert.equal(landFehler(d, 'berg', 5000), null);

@@ -151,7 +151,7 @@ test('Alte Spielstände: Gebäude ohne Anbau bekommen einen freien Platz', () =>
   const d = neuesDorf(0);
   d.objekte.push({ id: 'alt', art: 'scheune', x: 12, y: 10 }, { id: 'f', art: 'feld', x: 15, y: 13 });
   assert.equal(anbauNachruesten(d), true);
-  assert.deepEqual(d.objekte[4].anbau, { x: 13, y: 13 });            // rechts belegt: links vor der Tür
+  assert.deepEqual(d.objekte.find((o) => o.id === 'alt').anbau, { x: 13, y: 13 });            // rechts belegt: links vor der Tür
 });
 
 test('Farmtruhe leeren, Tiere einmal am Tag streicheln gibt beim Abholen ein Stück extra', () => {

@@ -142,7 +142,7 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
   const raum = {
     id, name: `Haus in ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows),
     interact: {},
-    npcs: [person(3, 3, 0), ...(nr % 2 ? [person(6, 6, 1)] : [])],
+    npcs: [person(3, 3, 0), ...(nr % 2 ? [rows === WOHN[0] ? person(8, 4, 1) : person(6, 6, 1)] : [])],   // in Grundriss 1 nicht den Weg zu Fernseher und Herd versperren
   };
   rows.forEach((r, y) => [...r].forEach((c, x) => {                     // Möbel zum Anschauen
     if (c === 'F') raum.interact[`${x},${y}`] = ['Im Fernsehen läuft eine Sendung über seltene Monster.', '„... und nachts zeigen sich andere Arten als am Tag!“'];

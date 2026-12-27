@@ -5,6 +5,10 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
+import { ORTE } from '../../data/maps/orte.js';
+import { outfitVon } from '../../data/abenteuer/outfits.js';
+import { zyklus, truheBeute, teilen } from '../abenteuer/beute.js';
+import { waffeFinden, zufallsWaffe } from '../abenteuer/waffenwahl.js';
 import { loadGame, saveGame, requestPersistentStorage, umrechnen } from './save.js';
 import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
@@ -14,7 +18,7 @@ import { Shop } from '../ui/shop.js';
 import { FusionMenu } from '../ui/fusion-menu.js';
 import { BoxMenu } from '../ui/box-menu.js';
 import { MAX_PARTY } from '../systems/box/box.js';
-import { beep, jingle } from './audio.js';
+import { beep, jingle, klang, rumms } from './audio.js';
 import { sceneFor } from '../battle/battle-scene.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
@@ -59,10 +63,22 @@ const TILES_HIGH_LANDSCAPE = 9;     // und so viele hoch im Querformat
 const WELT_FELDER_HOCH = 15;        // Welt in feinerer Pixeloptik: so viele Felder sieht man im Hochformat nebeneinander
 const WELT_FELDER_QUER = 12;        // und so viele übereinander im Querformat
 const KUNSTPIXEL = 16;              // ein Feld ist 16 Kunstpixel breit
+/** Kurzer Text für geteilte Beute: „20 Münzen, 1 Rubin“. */
+function beuteText(b) {
+  return [b.muenzen ? `${b.muenzen} ${MONEY_NAME}` : null, ...Object.entries(b.items ?? {}).map(([id, n]) => `${n} ${ITEMS[id]?.name ?? id}`), b.waffe ? 'eine Kopie der Waffe' : null].filter(Boolean).join(', ') || 'nichts';
+}
+
 const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   schlag: () => beep(520, 0.05),
   gras: () => beep(300, 0.05),
-  treffer: () => { beep(220, 0.06); beep(180, 0.06, 0.05); },
+  treffer: () => { beep(220, 0.05); rumms(0.09, 1400, 0.16); },
+  rumms: () => { beep(160, 0.06); rumms(0.16, 1100, 0.26); },                // dicker Treffer (dritter Kombo-Schlag, Wirbel)
+  schlag3: () => { klang(900, 300, 0.12, { typ: 'square', volume: 0.06 }); },
+  zauber: () => { klang(1400, 500, 0.12, { typ: 'triangle', volume: 0.1 }); beep(1800, 0.03, 0, 0.05); },   // Arkankugel
+  wurf: () => klang(200, 600, 0.25, { typ: 'triangle', volume: 0.1 }),
+  block: () => { beep(1400, 0.04, 0, 0.12); beep(2100, 0.05, 0.03, 0.08); },   // etwas prallt am Schild ab
+  schild: () => { beep(520, 0.05); beep(780, 0.08, 0.04); },               // Schild hoch
+  krach: () => { rumms(0.38, 700, 0.34); beep(90, 0.18, 0.02, 0.1); },      // Felsbrocken schlägt ein
   weg: () => { beep(660, 0.06); beep(880, 0.08, 0.06); },
   aua: () => { beep(150, 0.12); beep(110, 0.12, 0.08); },
   fund: () => { beep(988, 0.06); beep(1319, 0.1, 0.06); },
@@ -84,7 +100,10 @@ export class Game {
     this.ctx = canvas.getContext('2d');
     this.input = input;
     this.mitMonstern = MIT_MONSTERN;   // Spielmodus (data/spielmodus.js): Monster-Kämpfe an oder aus
-    if (!this.mitMonstern) for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m)) m.npcs = [];   // Abenteuer: keine Leute in Höhlen und Dungeons
+    if (!this.mitMonstern) {                                     // Abenteuer: Leute nur in Städten und Dörfern, sonst nur Monster
+      const doerfer = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
+      for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m, doerfer)) m.npcs = [];
+    }
     this.playtime = 0;
     this.sinceSave = 0;
     this.T = 32;            // Maßstab für Menüs, Kampf und Texte (Bildschirm-Pixel)
@@ -132,7 +151,7 @@ export class Game {
     this.online = new Online(this);  // Zusammen spielen über Supabase (src/online/online.js)
     this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
       flags: this.flags,
-      onGeld: (n) => { this.money += n; },
+      onGeld: (n) => { this.money += n; this._teilen({ muenzen: n }, true); },   // zu zweit: Hälfte für den anderen
       onTod: () => this._zusammenbruch(),
       ton: (art) => ABENTEUER_TOENE[art]?.(),
     });
@@ -141,12 +160,21 @@ export class Game {
         const flag = this.world.map.boss?.flag;
         const beute = flag ? bossBeute(this.flags.dorf ??= neuesDorf(), flag) : null;
         if (beute) for (const [id, n] of Object.entries(beute.steine)) this.items[id] = (this.items[id] ?? 0) + n;   // gleich in den Beutel: Funde am Boden verfallen
-        this.dialog.open(['Der große Schatten zerfällt zu Staub!', 'Oben im Raum öffnet sich ein Ausgang.', ...(beute ? ['Er hinterlässt funkelnde Edelsteine!', ...beute.zeilen] : [])]);
+        const gold = beute ? 150 : 0;
+        this.money += gold;
+        const waffe = beute ? zufallsWaffe(this.flags, Math.random, flag === 'schlafkammer_boss' ? 3 : 2) : null;   // der Schlafende gibt die besten Waffen
+        const geteilt = beute ? this._teilen({ muenzen: gold, items: beute.steine, waffe }) : null;
+        this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : ['Die Kammer wird still. Der Schlafende ruht jetzt für immer.']),
+          ...(beute ? ['Er hinterlässt funkelnde Edelsteine!', ...beute.zeilen, `+${gold} ${MONEY_NAME}`] : []),
+          ...(waffe ? waffeFinden(this.flags, waffe) : []),
+          ...(geteilt ? [`Fair geteilt: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`] : [])]);
         this.save();
       };
       this.abenteuer.onEdelstein = (id) => {                    // Edelstein aufgehoben: fürs Heimatdorf
         this.items[id] = (this.items[id] ?? 0) + 1;
         this.dorf.meldung(`+1 ${ITEMS[id]?.name ?? id}`);
+        const t = this._teilen({ items: { [id]: 1 } });
+        if (t?.items[id]) this.dorf.meldung(`${ITEMS[id]?.name ?? id} geht an ${this.online.freund()?.name ?? 'deinen Mitspieler'} (fair geteilt)`);
         if (!this.flags.edelsteinInfo) {
           this.flags.edelsteinInfo = true;
           this.dialog.open([`Ein ${ITEMS[id]?.name ?? 'Edelstein'}!`, 'Edelsteine brauchst du im Heimatdorf: für bessere Schwerter und das Herzamulett in der Schmiede, für seltene Baupläne und besondere Möbel.']);
@@ -163,6 +191,19 @@ export class Game {
         const b = bossBeute(this.flags.dorf, flag);
         if (b) for (const [id, n] of Object.entries(b.steine)) this.items[id] = (this.items[id] ?? 0) + n;
       }
+      this.abenteuer.zyklus = () => zyklus();                     // gleiche Truhen und Gegner für beide Spieler (alle 20 Minuten neu)
+      this.abenteuer.onGegnerWeg = (id) => this.online?.gegnerWeg?.(id);
+      this.abenteuer.onTruhe = (stufe, sorte = 'holz') => {       // Welt-Truhe geöffnet: Beute (zu zweit 50/50)
+        const b = truheBeute(stufe, this.flags, Math.random, sorte);
+        this.money += b.muenzen;
+        for (const [id, n] of Object.entries(b.items)) this.items[id] = (this.items[id] ?? 0) + n;
+        const zeilen = [`${sorte === 'gold' ? 'Eine GOLDTRUHE!' : sorte === 'silber' ? 'Eine Silbertruhe!' : 'Eine Truhe!'} +${b.muenzen} ${MONEY_NAME}`, ...Object.entries(b.items).map(([id, n]) => `+${n} ${ITEMS[id]?.name ?? id}`)];
+        if (b.waffe) zeilen.push(...waffeFinden(this.flags, b.waffe));
+        const geteilt = this._teilen({ muenzen: b.muenzen, items: b.items, waffe: b.waffe });
+        if (geteilt) zeilen.push(`Die Hälfte geht an ${this.online.freund()?.name ?? 'deinen Mitspieler'}: ${beuteText(geteilt)}.`);
+        if (b.waffe || sorte !== 'holz') { jingle(); this.dialog.open(zeilen); } else this.dorf.meldung(zeilen.join('  '));
+        this.save();
+      };
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
     }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
@@ -255,6 +296,8 @@ export class Game {
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
     w.fx.stil = (x, y) => w.map.stil?.[`${x},${y}`];   // Heimatdorf: umgefärbte Wände, Zäune, Fahnen ...
+    w.fx.outfit = () => outfitVon(this.flags);   // Magier- oder Krieger-Outfit (Runenstein)
+    w.fx.klasse = () => (this.flags.klasse === 'magier' ? 'magier' : 'krieger');   // Runenstein leuchtet in der Farbe deiner Klasse
     w.fx.innen = () => w.map.innen;                       // Haus von innen: Tapete, Boden, Regal, Fische
     w.fx.truhe = () => (w.map.dorf ? truheAnzahl(w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf) : 0);   // Farmtruhe: schaut Ernte raus?
     w.onHaltA = () => this.dorf.angelA();                     // Angeln: A holt ein
@@ -549,10 +592,41 @@ export class Game {
 
   // ---------------- Trainer ----------------
 
+  /** Abenteuer: Arena gemeistert. Beim ersten Mal ein Herzteil (jede zweite Arena) oder zwei Edelsteine, fair geteilt. */
+  _arenaPreis(id, t) {
+    const merk = `arena_${id}_preis`;
+    this.flags.set ??= {};
+    if (this.flags.set[merk]) { this.dialog.open(['Du hast meine Arena gemeistert!', 'Komm gern wieder, wenn du trainieren willst.']); return; }
+    this.flags.set[merk] = true;
+    const nr = Object.keys(this.flags.set).filter((k) => /^arena_.*_preis$/.test(k)).length;
+    const zeilen = ['Du hast meine Arena gemeistert! Alle Rätsel gelöst!', 'Das hier hast du dir verdient:'];
+    if (nr % 2 === 1 && this.abenteuer) {
+      const cb = this.abenteuer.onHerzteil;
+      this.abenteuer.onHerzteil = (ganz, teile) => zeilen.push(ganz ? `Ein Herzteil! Vier Teile: du hast jetzt ${this.flags.herzen.max / 2} Herzen.` : `Ein Herzteil! (${teile} von 4)`);
+      this.abenteuer._herzteil(`arena_herz_${id}`);
+      this.abenteuer.onHerzteil = cb;
+    } else {
+      const steine = ['edel_topas', 'edel_rubin', 'edel_smaragd', 'edel_saphir', 'edel_amethyst'];
+      const stein = steine[nr % steine.length];
+      this.items[stein] = (this.items[stein] ?? 0) + 2;
+      zeilen.push(`2× ${ITEMS[stein]?.name ?? stein}!`);
+    }
+    this.money += 100;
+    zeilen.push(`+100 ${MONEY_NAME}`);
+    const geteilt = this._teilen({ muenzen: 100 });
+    if (geteilt) zeilen.push(`Fair geteilt: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`);
+    jingle();
+    this.dialog.open(zeilen);
+    this.save();
+  }
+
   /** Trainer spricht dich an (A gedrückt oder dich gesehen). */
   _talkTrainer(npc) {
     const t = TRAINERS[npc.trainer];
-    if (!this.mitMonstern) { this.dialog.open(t.after ?? t.intro); return; }   // ohne Monster: nur reden, kein Kampf
+    if (!this.mitMonstern) {                                         // ohne Monster: nur reden, kein Kampf
+      if (t.badge) return this._arenaPreis(npc.trainer, t);          // Arenaleiter: einmal eine Belohnung fürs gemeisterte Rätsel
+      this.dialog.open(t.after ?? t.intro); return;
+    }
     if (this.flags.defeated[npc.trainer]) {
       this.dialog.open(t.after);
       return;
@@ -659,6 +733,25 @@ export class Game {
   }
 
   // ---------------- PC / Box ----------------
+
+  /**
+   * Zu zweit am selben Ort: die Hälfte der Beute geht an den anderen (src/abenteuer/beute.js teilen).
+   * Ich habe schon alles bekommen, hier wird seine Hälfte wieder abgezogen und geschickt. Münzen sammeln sich kurz (puffer = true).
+   * Gibt seine Hälfte zurück (für den Text) oder null, wenn niemand da ist.
+   */
+  _teilen(beute, puffer = false) {
+    if (!this.online?.zusammenHier?.() || this.world.map.dorf) return null;
+    const { seins } = teilen(beute, this.flags);
+    this.money -= seins.muenzen;
+    for (const [id, n] of Object.entries(seins.items)) this.items[id] -= n;
+    if (puffer) {                                                    // einzelne Münzen: gesammelt alle 2 Sekunden schicken
+      this._teilPuffer ??= { muenzen: 0, items: {} };
+      this._teilPuffer.muenzen += seins.muenzen;
+      return seins;
+    }
+    this.online.beuteSenden(seins);
+    return seins;
+  }
 
   _usePc() {
     if (!this.mitMonstern) { this.dialog.open(['Der alte PC summt leise.', 'Hier ist nichts gespeichert.']); return; }   // Abenteuer: keine Monster-Box
@@ -1016,6 +1109,8 @@ export class Game {
     const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
     this.lastFrame = now;
     if (!document.hidden) { this.input.tick?.(dt); this._update(dt); }
+    this._teilT = (this._teilT ?? 0) + dt;
+    if (this._teilT > 2 && this._teilPuffer?.muenzen) { this.online?.beuteSenden(this._teilPuffer); this._teilPuffer = null; this._teilT = 0; }
     this._render();
     this.input.endFrame();
     requestAnimationFrame((t) => this._frame(t));

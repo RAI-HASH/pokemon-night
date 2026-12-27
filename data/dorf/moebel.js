@@ -105,7 +105,7 @@ export const SCHATZ_FARBE = {
   brot: '#c8884c', kuchen: '#f4c8d8', honigkuchen: '#e0a040', pfannkuchen: '#e8c070', trueffelbrot: '#8a6040',
   weizen: '#e8c860', karotte: '#f08a30', erdbeere: '#e8384a', kuerbis: '#e8862a', flachs: '#6a8ae8',
   radieschen: '#e0394a', tomate: '#e8402a', mais: '#f0c830', kohl: '#8ac0a0', mehl: '#f4f0e8',
-  gemuesesuppe: '#e89a40', tomatensuppe: '#d8402a', popcorn: '#fff4c0', fischbroetchen: '#d8a868',
+  gemuesesuppe: '#e89a40', tomatensuppe: '#d8402a', popcorn: '#fff4c0', fischbroetchen: '#d8a868', fruehlingssalat: '#7ad05a',
 };
 
 /** Neue Kochrezepte am Herd (gleiches Format wie REZEPTE in bauplaene.js). */
@@ -114,13 +114,15 @@ export const HERD_REZEPTE = {
   tomatensuppe: { ort: 'herd', aus: { tomate: 3 }, macht: 'tomatensuppe', name: 'Tomatensuppe kochen' },
   popcorn: { ort: 'herd', aus: { mais: 2 }, macht: 'popcorn', name: 'Popcorn machen' },
   fischbroetchen: { ort: 'herd', aus: { brot: 1, fisch_hering: 1 }, macht: 'fischbroetchen', name: 'Fischbrötchen machen' },
+  fruehlingssalat: { ort: 'herd', aus: { radieschen: 3, kohl: 1 }, macht: 'fruehlingssalat', name: 'Frühlingssalat machen' },
 };
 
 export const HERD_ITEMS = {
-  gemuesesuppe: { name: 'Gemüsesuppe', kind: 'dorf', wert: 160, desc: 'Warm und kräftig, aus deiner Küche.' },
-  tomatensuppe: { name: 'Tomatensuppe', kind: 'dorf', wert: 150, desc: 'Sommer im Teller.' },
-  popcorn: { name: 'Popcorn', kind: 'dorf', wert: 120, desc: 'Für einen Fernsehabend zu zweit.' },
-  fischbroetchen: { name: 'Fischbrötchen', kind: 'dorf', wert: 140, desc: 'Wie am Hafen.' },
+  gemuesesuppe: { name: 'Gemüsesuppe', kind: 'dorf', wert: 160, herzen: 4, desc: 'Warm und kräftig, aus deiner Küche. Proviant: +4 Herzen im Abenteuer.' },
+  tomatensuppe: { name: 'Tomatensuppe', kind: 'dorf', wert: 150, herzen: 4, desc: 'Sommer im Teller. Proviant: +4 Herzen im Abenteuer.' },
+  popcorn: { name: 'Popcorn', kind: 'dorf', wert: 120, herzen: 2, desc: 'Für einen Fernsehabend zu zweit. Proviant: +2 Herzen.' },
+  fischbroetchen: { name: 'Fischbrötchen', kind: 'dorf', wert: 140, herzen: 3, desc: 'Wie am Hafen. Proviant: +3 Herzen im Abenteuer.' },
+  fruehlingssalat: { name: 'Frühlingssalat', kind: 'dorf', wert: 70, herzen: 2, desc: 'Knackige Radieschen mit Kohl. Proviant: +2 Herzen.' },
 };
 
 /** Was im Fernseher läuft. */

@@ -19,6 +19,20 @@ let randCache = null;                                                  // Vignet
 
 const zufall = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
+/** Eine Nebelschwade als fertiges Bild (einmal gemalt, dann nur noch kopiert: schneller auf dem iPhone). */
+let _nebel = null;
+function nebelBild() {
+  if (_nebel) return _nebel;
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(128, 128) : Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(205,220,210,1)');
+  g.addColorStop(1, 'rgba(205,220,210,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  return (_nebel = c);
+}
+
 /**
  * Malt die Stimmung über die ganze Fläche (W x H). time in Sekunden, phase = Tageszeit ('tag', 'abend', 'nacht' ...).
  * kamera = { camX, camY } der Welt: Nebel und Glühwürmchen bleiben so in der Welt, statt am Bildschirm zu kleben.
@@ -38,11 +52,9 @@ export function zeichneStimmung(ctx, W, H, map, time = 0, phase = 'tag', kamera 
       const breite = W * (0.5 + zufall(i, 1) * 0.5);
       const x = mod(zufall(i, 2) * (W + breite) + time * (6 + zufall(i, 3) * 8) - cx * 0.3, W + breite) - breite;
       const y = mod(H * (0.1 + zufall(i, 4) * 0.8) - cy * 0.3, H) + Math.sin(time * 0.3 + i) * H * 0.02;
-      const g = ctx.createRadialGradient(x + breite / 2, y, 0, x + breite / 2, y, breite / 2);
-      g.addColorStop(0, `rgba(205,220,210,${s.nebel})`);
-      g.addColorStop(1, 'rgba(205,220,210,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y - breite / 2, breite, breite);
+      ctx.globalAlpha = s.nebel;
+      ctx.drawImage(nebelBild(), x, y - breite / 2, breite, breite);   // fertiges Bild statt jedes Mal einen Verlauf zu rechnen
+      ctx.globalAlpha = 1;
     }
   }
   if (s.lichter && (phase === 'abend' || phase === 'nacht')) {        // Glühwürmchen

@@ -24,6 +24,7 @@ export default {
     '6,9': { map: 'nachtgipfel', x: 5, y: 6, dir: 'right' },
   },
 
+  boss: { x: 6, y: 3, flag: 'schlafkammer_boss' },              // der Schlafende: im Abenteuer ein Knochenritter mit Beute
   interact: {},
   npcs: [],
   encounters: [],

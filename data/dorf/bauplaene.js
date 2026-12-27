@@ -40,6 +40,7 @@ export const BAUPLAENE = {
   sandboden: { name: 'Sandboden', preis: 3, b: 1, h: 1, feld: 'ǟ', gruppe: 'Wege & Böden' },
 
   // Möbel & Spaß
+  runenstein: { name: 'Runenstein', preis: 0, fest: true, b: 1, h: 1, feld: 'Ḭ', text: 'Uralter Stein mit leuchtenden Runen. Hier wählst du deine Klasse (Krieger oder Magier) und deine Waffe.' },
   tierkorb: { name: 'Tierkorb', preis: 150, b: 1, h: 1, feld: 'ȳ', gruppe: 'Möbel & Spaß', text: 'Hier wohnt dein Haustier. Danach suchst du dir einen Hund oder eine Katze aus.' },
   bank: { name: 'Bank', preis: 50, b: 1, h: 1, feld: 'ç', gruppe: 'Möbel & Spaß' },
   picknickdecke: { name: 'Picknickdecke', preis: 30, b: 1, h: 1, feld: 'ǳ', gruppe: 'Möbel & Spaß', stile: { rot: 'Rot kariert', blau: 'Blau kariert', gruen: 'Grün kariert' }, text: 'Man kann sich draufsetzen.' },
@@ -102,6 +103,9 @@ export const BAUPLAENE = {
   imkerei: { name: 'Imkerei', preis: 450, kosten: { holz: 6 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Yellow', emblem: 'honig' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Bienen machen Honig. Blumen in der Nähe (bis 4 Felder) machen sie fleißiger.' },
   schafweide: { name: 'Schafstall', preis: 700, stufe: 2, b: 4, h: 3, haus: { dach: 'Blue', emblem: 'wolle' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Schafe geben weiche Wolle.' },
   schweinestall: { name: 'Schweinestall', preis: 950, kosten: { holz: 8 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'trueffel' }, eigenbau: 'ḫ', faerbbar: true, wandStandard: 'holz', gruppe: 'Gebäude', text: 'Schweine wühlen im Boden und finden Trüffel.' },
+  lagerhaus: { name: 'Lagerhaus', preis: 350, kosten: { holz: 14 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Brown', emblem: 'weizen' }, eigenbau: 'ḫ', wandStandard: 'holz', gruppe: 'Gebäude', text: 'Ein großes Lager. Ein Lagerist holt mit dem Karren alles aus dem Dorf hierher.' },
+  waffenhaus: { name: 'Waffenhaus', preis: 300, kosten: { holz: 8, eisen: 4 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'ḫ', wandStandard: 'stein', gruppe: 'Gebäude', text: 'Hier legst du Waffen an und ab, siehst deine Fähigkeiten und wählst dein Outfit.' },
+  magierturm: { name: 'Magierturm', preis: 450, kosten: { holz: 8, edel_amethyst: 1 }, stufe: 2, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'amboss' }, eigenbau: 'ḫ', gruppe: 'Gebäude', text: 'Hier wohnt der Zauberer. Er verstärkt die Fähigkeiten des Magiers (je 3 Stufen).' },
   weberei: { name: 'Weberei', preis: 800, kosten: { holz: 12 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Purple', emblem: 'leinen' }, eigenbau: 'ḫ', faerbbar: true, gruppe: 'Gebäude', text: 'Webt aus Flachs feines Leinen.' },
   gewaechshaus: { name: 'Gewächshaus', preis: 900, kosten: { holz: 10, muschel: 6 }, stufe: 3, b: 4, h: 3, haus: { dach: 'Green', emblem: 'weizen' }, eigenbau: 'ȥ', gruppe: 'Gebäude', text: 'Äcker in der Nähe (bis 4 Felder) wachsen doppelt so schnell.' },
   schmiede: { name: 'Zwergenschmiede', preis: 500, kosten: { erz: 10 }, b: 4, h: 3, haus: { dach: 'Stone', emblem: 'amboss' }, eigenbau: 'Ȿ', anbau: { art: 'amboss', feld: 'Ȧ', felder: [[0, 3], [3, 3], [1, 3]] }, gruppe: 'Gebäude', text: 'Eine Schmiede wie im Zwergenberg. Schmilz Erz und verbessere dein Schwert.' },
@@ -128,7 +132,7 @@ export const DACH_ALLE = { Red: 'Rot', Blue: 'Blau', Green: 'Grün', Yellow: 'Ge
 export const WANDFARBEN = { creme: 'Creme', rosa: 'Rosa', mint: 'Mint', himmel: 'Himmelblau', holz: 'Holz', stein: 'Stein' };
 export const BEETE = ['beet_rot', 'beet_gelb', 'beet_blau', 'beet_rosa'];
 
-export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei', 'tierkorb']);
+export const EINMALIG = new Set(['scheune', 'baeckerei', 'schmiede', 'muehle', 'weberei', 'tierkorb', 'runenstein', 'waffenhaus', 'magierturm', 'lagerhaus']);
 
 export const SAATEN = {
   saat_weizen: { wird: 'weizen', dauer: 4, menge: 2 },
@@ -155,8 +159,8 @@ export const DORF_ITEMS = {
   kuerbis: { name: 'Kürbis', kind: 'dorf', wert: 90, desc: 'Riesig und schwer.' },
   ei: { name: 'Ei', kind: 'dorf', wert: 15, desc: 'Frisch aus dem Hühnerstall.' },
   milch: { name: 'Milch', kind: 'dorf', wert: 25, desc: 'Frisch aus dem Kuhstall.' },
-  brot: { name: 'Brot', kind: 'dorf', wert: 30, desc: 'Duftet herrlich.' },
-  kuchen: { name: 'Kuchen', kind: 'dorf', wert: 160, desc: 'Ein Meisterwerk.' },
+  brot: { name: 'Brot', kind: 'dorf', wert: 30, herzen: 1, desc: 'Duftet herrlich. Proviant: +1 Herz im Abenteuer.' },
+  kuchen: { name: 'Kuchen', kind: 'dorf', wert: 160, herzen: 4, desc: 'Ein Meisterwerk. Proviant: +4 Herzen im Abenteuer.' },
   saat_flachs: { name: 'Flachssaat', kind: 'dorf', price: 15, desc: 'Reif nach 10 Minuten. Blüht blau, für die Weberei.' },
   flachs: { name: 'Flachs', kind: 'dorf', wert: 12, desc: 'Daraus webt man Leinen.' },
   mehl: { name: 'Mehl', kind: 'dorf', wert: 20, desc: 'Fein gemahlen in der Windmühle.' },
@@ -164,22 +168,22 @@ export const DORF_ITEMS = {
   saat_tomate: { name: 'Tomatensaat', kind: 'dorf', price: 15, desc: 'Nur im Sommer. Reif nach 14 Minuten.' },
   saat_mais: { name: 'Maissaat', kind: 'dorf', price: 18, desc: 'Nur im Herbst. Reif nach 16 Minuten.' },
   saat_kohl: { name: 'Kohlsaat', kind: 'dorf', price: 16, desc: 'Nur im Winter. Reif nach 12 Minuten.' },
-  radieschen: { name: 'Radieschen', kind: 'dorf', wert: 25, desc: 'Knackig und scharf, aus dem Frühling.' },
+  radieschen: { name: 'Radieschen', kind: 'dorf', wert: 14, desc: 'Knackig und scharf, aus dem Frühling.' },
   tomate: { name: 'Tomate', kind: 'dorf', wert: 30, desc: 'Sonnenreif, aus dem Sommer.' },
   mais: { name: 'Mais', kind: 'dorf', wert: 45, desc: 'Goldene Kolben, aus dem Herbst.' },
   kohl: { name: 'Kohl', kind: 'dorf', wert: 50, desc: 'Wächst sogar im Schnee.' },
   wolle: { name: 'Wolle', kind: 'dorf', wert: 45, desc: 'Weich und warm, von deinen Schafen.' },
   trueffel: { name: 'Trüffel', kind: 'dorf', wert: 130, desc: 'Ein seltener Pilz. Die Schweine haben ihn erschnüffelt.' },
   pullover: { name: 'Wollpullover', kind: 'dorf', wert: 190, desc: 'Gestrickt in der Weberei.' },
-  trueffelbrot: { name: 'Trüffelbrot', kind: 'dorf', wert: 280, desc: 'Das feinste Brot im Land.' },
+  trueffelbrot: { name: 'Trüffelbrot', kind: 'dorf', wert: 280, herzen: 99, desc: 'Das feinste Brot im Land. Proviant: alle Herzen voll.' },
   angel: { name: 'Angel', kind: 'dorf', desc: 'Damit angelst du am Teich, am See und am Meer.' },
   ...HERD_ITEMS,
   ...SCHATZ_ITEMS,
   ...Object.fromEntries(Object.entries(FISCHE).map(([id, f]) => [id, { name: f.name, kind: 'dorf', wert: f.wert, desc: f.muell ? 'Hat beim Angeln angebissen ...' : 'Frisch geangelt.' }])),
   honig: { name: 'Honig', kind: 'dorf', wert: 40, desc: 'Süß und golden, von deinen Bienen.' },
   leinen: { name: 'Leinen', kind: 'dorf', wert: 55, desc: 'Feiner Stoff aus der Weberei.' },
-  pfannkuchen: { name: 'Pfannkuchen', kind: 'dorf', wert: 95, desc: 'Mit Mehl, Ei und Milch.' },
-  honigkuchen: { name: 'Honigkuchen', kind: 'dorf', wert: 210, desc: 'Der beste Kuchen im ganzen Land.' },
+  pfannkuchen: { name: 'Pfannkuchen', kind: 'dorf', wert: 95, herzen: 3, desc: 'Mit Mehl, Ei und Milch. Proviant: +3 Herzen.' },
+  honigkuchen: { name: 'Honigkuchen', kind: 'dorf', wert: 210, herzen: 6, desc: 'Der beste Kuchen im ganzen Land. Proviant: +6 Herzen.' },
   holz: { name: 'Holz', kind: 'dorf', wert: 10, desc: 'Aus dem Waldstück. Zum Bauen.' },
   muschel: { name: 'Muschel', kind: 'dorf', wert: 25, desc: 'Vom Strand. Schimmert rosa.' },
   kristall: { name: 'Kristall', kind: 'dorf', wert: 70, desc: 'Funkelt. Aus den Felsen der Bergwiese.' },
@@ -213,10 +217,10 @@ export const REZEPTE = {
 /** Schwert-Stufen aus der Schmiede: Schaden pro Schlag. */
 export const SCHWERTER = [
   { stufe: 1, name: 'Holzschwert', schaden: 1 },
-  { stufe: 2, name: 'Eisenschwert', schaden: 2, kosten: { eisen: 4 }, preis: 300 },
-  { stufe: 3, name: 'Meisterschwert', schaden: 3, kosten: { eisen: 10 }, preis: 1200 },
-  { stufe: 4, name: 'Kristallschwert', schaden: 4, kosten: { eisen: 6, edel_saphir: 2, edel_amethyst: 2 }, preis: 2500 },   // Edelsteine aus der Abenteuer-Welt
-  { stufe: 5, name: 'Sternenschwert', schaden: 5, kosten: { eisen: 10, edel_rubin: 3, edel_sternsplitter: 1 }, preis: 5000 },
+  { stufe: 2, name: 'Eisenschwert', schaden: 2, kosten: { eisen: 4 }, preis: 150 },
+  { stufe: 3, name: 'Meisterschwert', schaden: 3, kosten: { eisen: 10 }, preis: 400 },
+  { stufe: 4, name: 'Kristallschwert', schaden: 4, kosten: { eisen: 6, edel_saphir: 2, edel_amethyst: 2 }, preis: 700 },   // Edelsteine aus der Abenteuer-Welt
+  { stufe: 5, name: 'Sternenschwert', schaden: 5, kosten: { eisen: 10, edel_rubin: 3, edel_sternsplitter: 1 }, preis: 1000 },
 ];
 
 /** Leute, die man einstellen kann (einmal bezahlen, dann arbeiten sie von selbst, auch wenn du weg bist). */
@@ -225,6 +229,8 @@ export const ARBEITER = {
   baecker: { name: 'Bäcker', ort: 'baeckerei', preis: 400, look: 'baecker', alle: 3, rezept: 'brot', text: 'Alle 3 Minuten backe ich aus 3 Weizen ein Brot. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
   mueller: { name: 'Müller', ort: 'muehle', preis: 450, look: 'mueller', alle: 3, rezept: 'mehl', text: 'Alle 3 Minuten mahle ich 2 Weizen zu Mehl. Den Weizen hole ich mir zuerst aus der Farmtruhe.' },
   weber: { name: 'Weberin', ort: 'weberei', preis: 600, look: 'weberin', alle: 4, rezept: 'leinen', text: 'Alle 4 Minuten webe ich aus 3 Flachs ein Leinen.' },
+  knecht: { name: 'Schmiedknecht', ort: 'schmiede', preis: 300, look: 'knecht', laeuft: true, text: 'Ich hole Erz von den Felsen und lege es in die Farmtruhe. Der Zwerg schmilzt es zu Eisen.' },
+  lagerist: { name: 'Lagerist', ort: 'lagerhaus', preis: 400, look: 'lagerist', laeuft: true, text: 'Ich ziehe meinen Karren zu allen Gebäuden und bringe Eier, Brot, Eisen und Ernte ins Lagerhaus.' },
   schmied: { name: 'Zwergenschmied', ort: 'schmiede', preis: 500, look: 'schmied', alle: 3, rezept: 'eisen', text: 'Alle 3 Minuten schmelze ich 3 Erz zu Eisen.' },
 };
 

@@ -264,6 +264,97 @@ export function zeichneWeberei(ctx, ox, oy, T, zeit, { dach = 'Purple', wand = '
   for (const [x, c] of [[51, '#f0c030'], [56, '#e0394a']]) { r(x, 42, 5, 5, OUT); r(x + 1, 43, 3, 3, c); r(x + 2, 44, 1, 1, '#ffffff'); }   // Garnrollen
 }
 
+/** Waffenhaus: Steinhaus mit Waffenständer, Schild und Bannern. Hier verwaltet man Waffen, Fähigkeiten und Outfits. */
+export function zeichneWaffenhaus(ctx, ox, oy, T, zeit, { dach = 'Stone', wand = 'stein' } = {}) {
+  const r = pinsel(ctx, ox, oy, T);
+  const t = ROOFS[dach] ?? ROOFS.Stone, w = WAENDE[wand] ?? WAENDE.stein ?? WAENDE.creme;
+  schatten(r);
+  giebel(r, 0, 64, -6, 16, t);
+  r(28, -1, 8, 8, OUT); r(29, 0, 6, 6, '#d8a830'); r(31, 1, 2, 4, '#9aa4b4'); r(30, 2, 4, 1, '#9aa4b4');   // Schwert-Wappen im Giebel
+  r(0, 18, 64, 30, OUT); r(1, 19, 62, 28, w[0]);
+  for (let y = 22; y < 46; y += 5) for (let x = 1 + ((y / 5) % 2) * 4; x < 62; x += 8) r(x, y, 1, 3, w[1]);   // Steinfugen
+  for (let y = 21; y < 46; y += 5) r(1, y, 62, 1, w[1]);
+  // Banner links und rechts der Tür
+  const weh = Math.round(Math.sin(zeit * 2) * 0.6);
+  for (const [x, c] of [[25, '#b02a2a'], [48, '#2f55b0']]) { r(x, 20, 7, 18, OUT); r(x + 1, 21, 5, 15 + weh, c); r(x + 2, 24, 3, 3, '#e8c040'); r(x + 1, 36 + weh, 2, 1, c); r(x + 4, 36 + weh, 2, 1, c); }
+  // Waffenständer im Fenster: Schwert, Axt, Stab
+  r(3, 22, 20, 20, OUT); r(4, 23, 18, 18, '#2a2232');
+  r(5, 24, 16, 1, '#8ab0d8');
+  r(7, 26, 2, 12, '#d8e0ea'); r(6, 34, 4, 1, '#e8c040'); r(7, 35, 2, 4, '#5a3a1a');                      // Schwert
+  r(12, 26, 2, 14, '#8a5a2e'); r(10, 26, 4, 5, '#9aa4b4'); r(10, 26, 1, 5, '#d8e0ea');                   // Axt
+  r(17, 27, 1, 13, '#6a4a2a'); r(16, 25, 3, 3, '#9a7cff');                                                // Stab mit Kristall
+  if (Math.sin(zeit * 3) > 0.3) r(17, 25, 1, 1, '#ffffff');
+  r(4, 40, 18, 1, '#5a3a1a');
+  tuer(r, '#5a4a3a', '#3a2a1a', 34, 12, 30);
+  // Schild über der Tür
+  r(36, 22, 8, 7, OUT); r(37, 23, 6, 5, '#9aa4b4'); r(38, 24, 4, 3, '#b02a2a'); r(39, 28, 2, 1, OUT);
+  // Fass mit Speeren rechts
+  r(55, 32, 8, 14, OUT); r(56, 33, 6, 12, '#8a5a2e'); r(56, 36, 6, 1, '#5a3a1a'); r(56, 41, 6, 1, '#5a3a1a');
+  for (const x of [57, 60]) { r(x, 22, 1, 11, '#6a4a2a'); r(x - 1, 20, 3, 3, '#d8e0ea'); }
+}
+
+/** Magierturm: runder Steinturm mit spitzem Dach, leuchtenden Fenstern und schwebender Kugel. Hier wertet der Zauberer auf. */
+export function zeichneMagierturm(ctx, ox, oy, T, zeit) {
+  const r = pinsel(ctx, ox, oy, T);
+  const puls = 0.5 + 0.5 * Math.sin(zeit * 2.5);
+  schatten(r);
+  // Anbau links (kleines Studierzimmer)
+  r(0, 26, 22, 22, OUT); r(1, 27, 20, 20, '#5a5868'); for (let y = 31; y < 46; y += 5) r(1, y, 20, 1, '#46445a');
+  r(-1, 22, 24, 5, OUT); r(0, 23, 22, 3, '#3a2a6a'); r(0, 23, 22, 1, '#5a4a9a');
+  r(5, 31, 10, 9, OUT); r(6, 32, 8, 7, `rgba(200,140,255,${0.55 + puls * 0.4})`); r(10, 32, 1, 7, OUT); r(6, 35, 8, 1, OUT);
+  // Turm
+  r(22, 0, 36, 48, OUT); r(23, 1, 34, 46, '#6a6878');
+  r(23, 1, 6, 46, '#8a889a'); r(51, 1, 6, 46, '#4e4c5e');                 // rund: Licht links, Schatten rechts
+  for (let y = 5; y < 46; y += 6) for (let x = 24 + ((y / 6) % 2) * 5; x < 56; x += 10) r(x, y, 1, 3, '#4e4c5e');
+  for (let y = 4; y < 46; y += 6) r(23, y, 34, 1, '#5a5868');
+  // Spitzdach
+  for (let y = -34; y <= 0; y++) {
+    const halb = Math.round(3 + 18 * ((y + 34) / 34));
+    r(40 - halb - 1, y, halb * 2 + 2, 1, OUT);
+    if (y > -34) r(40 - halb, y, halb * 2, 1, (y + 34) % 6 === 0 ? '#2a1a50' : y % 2 ? '#3a2a6a' : '#4a3a8a');
+  }
+  r(17, 0, 46, 3, OUT); r(18, 1, 44, 1, '#e8c040');
+  // Sterne auf dem Dach
+  for (const [x, y] of [[36, -16], [44, -8], [33, -4], [41, -24]]) { r(x, y, 1, 1, Math.sin(zeit * 3 + x) > 0 ? '#ffe890' : '#8a7ad8'); }
+  // schwebende Kugel über der Spitze
+  const k = Math.round(Math.sin(zeit * 2) * 2);
+  r(37, -44 + k, 6, 6, OUT); r(38, -43 + k, 4, 4, '#c89aff'); r(38, -43 + k, 2, 2, '#ffffff');
+  ctx.globalAlpha = 0.25 + puls * 0.3; r(35, -46 + k, 10, 10, '#c89aff'); ctx.globalAlpha = 1;
+  // Fenster (leuchten violett)
+  for (const [x, y] of [[37, 8], [27, 16], [47, 16]]) { r(x - 1, y - 1, 8, 11, OUT); r(x, y, 6, 9, `rgba(180,120,255,${0.6 + puls * 0.4})`); r(x, y, 6, 1, '#e8d8ff'); r(x + 3, y, 1, 9, OUT); }
+  // Runen am Turm
+  ctx.globalAlpha = 0.4 + puls * 0.6;
+  for (const [x, y] of [[26, 30], [53, 30], [26, 38], [53, 38]]) { r(x, y, 2, 1, '#c89aff'); r(x, y + 1, 1, 2, '#c89aff'); }
+  ctx.globalAlpha = 1;
+  tuer(r, '#3a2a6a', '#2a1a50', 34, 12, 30);
+  r(34, 29, 12, 1, '#e8c040');
+}
+
+/** Lagerhaus: große Holzhalle mit Flügeltor, Kisten, Säcken und Fässern davor, Kran am Giebel. */
+export function zeichneLagerhaus(ctx, ox, oy, T, zeit, { dach = 'Brown', wand = 'holz' } = {}) {
+  const r = pinsel(ctx, ox, oy, T);
+  const t = ROOFS[dach] ?? ROOFS.Brown, w = WAENDE[wand] ?? WAENDE.holz;
+  schatten(r);
+  giebel(r, -2, 66, -10, 16, t);
+  r(28, -4, 8, 8, OUT); r(29, -3, 6, 6, '#3a2a1a'); r(29, -3, 6, 1, '#8a6a4a');   // Luke im Giebel
+  r(36, -6, 14, 2, OUT); r(37, -5, 12, 1, '#8a5a2e'); r(47, -4, 1, 8, '#4a3a2a');   // Kranbalken mit Seil
+  const sw = Math.round(Math.sin(zeit * 1.5));
+  r(45 + sw, 4, 5, 4, OUT); r(46 + sw, 5, 3, 2, '#c8a060');                       // hängender Sack
+  r(0, 18, 64, 30, OUT); r(1, 19, 62, 28, w[0]);
+  for (let x = 5; x < 62; x += 5) r(x, 19, 1, 28, w[1]);                           // Bretter
+  r(1, 19, 62, 2, w[2]); r(1, 44, 62, 3, w[1]);
+  // großes Flügeltor (die Tür liegt in Spalte 3)
+  r(30, 24, 20, 24, OUT); r(31, 25, 18, 22, '#6a4a2a'); r(40, 25, 1, 22, OUT);
+  for (const y of [28, 36, 44]) r(31, y, 18, 1, '#4a3a1a');
+  r(31, 25, 9, 1, '#8a6a4a'); r(41, 25, 8, 1, '#8a6a4a');
+  r(37, 34, 2, 2, '#e0b040'); r(42, 34, 2, 2, '#e0b040');
+  // Kisten und Säcke links, Fässer rechts
+  for (const [x, y, c] of [[3, 36, '#a87040'], [11, 36, '#b88050'], [7, 28, '#a87040']]) { r(x, y, 9, 9, OUT); r(x + 1, y + 1, 7, 7, c); r(x + 1, y + 4, 7, 1, '#6a4a2a'); r(x + 4, y + 1, 1, 7, '#6a4a2a'); }
+  r(20, 38, 8, 8, OUT); r(21, 39, 6, 7, '#e8dcc0'); r(22, 38, 4, 1, '#c8b898'); r(23, 41, 2, 2, '#c8a040');   // Mehlsack
+  for (const x of [52, 58]) { r(x - 1, 33, 8, 13, OUT); r(x, 34, 6, 11, '#8a5a2e'); r(x, 37, 6, 1, '#4a3a2a'); r(x, 42, 6, 1, '#4a3a2a'); }
+  r(53, 30, 4, 3, OUT); r(54, 31, 2, 1, '#f0b020');                                // Honigtopf obendrauf
+}
+
 /** Für dorfleben.js: welches Bild zu welchem Gebäude gehört. */
 export const GEBAEUDE_BILDER = {
   baeckerei: zeichneBaeckerei,
@@ -274,4 +365,7 @@ export const GEBAEUDE_BILDER = {
   schafweide: zeichneSchafstall,
   schweinestall: zeichneSchweinestall,
   weberei: zeichneWeberei,
+  waffenhaus: zeichneWaffenhaus,
+  magierturm: zeichneMagierturm,
+  lagerhaus: zeichneLagerhaus,
 };

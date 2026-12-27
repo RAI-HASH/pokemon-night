@@ -128,7 +128,7 @@ test('Magier lädt erst auf (Vorwarnung), schießt dann; das Schwert zerschlägt
   a.kugeln[0].fx = 2; a.kugeln[0].fy = 1; a.kugeln[0].vx = 0; a.kugeln[0].vy = 0;
   w.update(0.02, eingabe({ a: true }));
   lauf(w, SCHWERT_DAUER);
-  assert.equal(a.kugeln.length, 0, 'zerschlagen');
+  assert.ok(a.kugeln.length === 0 || a.kugeln.every((k) => k.zurueck), 'zurückgeschlagen (oder schon beim Magier eingeschlagen)');
   assert.equal(a.herzen.hp, START_HERZEN);
 });
 
@@ -239,4 +239,6 @@ test('Keine Leute in Höhlen und Dungeons, wohl aber in Städten und Arenen', ()
   assert.ok(!OHNE_LEUTE(MAPS.startdorf));
   assert.ok(!OHNE_LEUTE(MAPS.kristallstadt));
   assert.ok(!OHNE_LEUTE(MAPS.arena_geist));
+  assert.ok(OHNE_LEUTE(MAPS.route2), 'auf Routen nur Monster');
+  assert.ok(!OHNE_LEUTE(MAPS.wiesenrain, new Set(['wiesenrain'])), 'Dörfer haben Leute');
 });

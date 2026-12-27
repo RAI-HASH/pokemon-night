@@ -105,6 +105,12 @@ for (const d of DUNGEONS) {
   MAPS[d.id].warps = Object.fromEntries(d.ausgaenge.map((k) => [k, { map, x, y: y + 1, dir: 'down' }]));   // zurück: vor das Höhlentor
 }
 
+// Kleine Ankunftsfehler: man soll nicht direkt gegen einen Baum oder ein Dach schauen
+const feld = (id, x, y, c) => { const m = MAPS[id]; if (m?.rows[y]?.[x] === 't') m.rows = m.rows.map((r, i) => (i === y ? r.slice(0, x) + c + r.slice(x + 1) : r)); };
+feld('frostzinne', 2, 6, 'i');                                         // von Schneeglanz kommend
+feld('eisbach', 6, 12, 'i');                                           // vor der Haustür
+for (const w of Object.values(MAPS.boenhof?.warps ?? {})) if (w.map === 'windkamm' && w.x === 27 && w.y === 1) w.dir = 'left';   // nicht aufs Ladendach schauen
+
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
 
