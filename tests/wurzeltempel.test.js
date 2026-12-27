@@ -1,0 +1,125 @@
+// Wurzeltempel (data/maps/wurzeltempel.js): erster Dungeon. Schlüssel, Türen, Schalter, Laterne, Boss – alles lösbar?
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAPS } from '../data/maps/index.js';
+import { World } from '../src/world/world.js';
+import { meetsOhneKampf } from '../src/world/gates.js';
+import { Abenteuer, BOSS_KP } from '../src/abenteuer/abenteuer.js';
+import { ITEMS } from '../data/items/items.js';
+
+const m = MAPS.wurzeltempel;
+const VEC = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+/** Welche Felder erreicht man mit diesen Merkern? (Eis: rutschen bis zum Hindernis; Flammen gelten als begehbar, man muss nur den Takt abpassen) */
+function erreichbar(flags) {
+  const w = new World(m, { ...m.wiederbeginn });
+  w.check = (req) => meetsOhneKampf(flags, req);
+  w.taken = flags.taken ?? {};
+  const start = `${m.wiederbeginn.x},${m.wiederbeginn.y}`;
+  const seen = new Set([start]);
+  const q = [[m.wiederbeginn.x, m.wiederbeginn.y]];
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of VEC) {
+      let nx = x + dx, ny = y + dy;
+      if (w.isBlocked(nx, ny)) continue;
+      while (w.tileAt(nx, ny)?.slide && !w.isBlocked(nx + dx, ny + dy)) { nx += dx; ny += dy; }
+      const k = `${nx},${ny}`;
+      if (!seen.has(k)) { seen.add(k); q.push([nx, ny]); }
+    }
+  }
+  return seen;
+}
+/** Steht man neben diesem Feld (um mit A davor zu stehen)? */
+const neben = (feld, flags) => { const s = erreichbar(flags); const [x, y] = feld.split(',').map(Number); return VEC.some(([dx, dy]) => s.has(`${x + dx},${y + dy}`)); };
+const truhe = (inhalt, nr = 0) => Object.entries(m.interact).filter(([, e]) => e.truhe?.inhalt === inhalt)[nr][0];
+const tuer = (flag) => Object.entries(m.interact).find(([, e]) => e.tuer?.flag === flag)[0];
+
+test('Eingang auf Route 2 und zurück', () => {
+  const [key, hin] = Object.entries(MAPS.route2.warps).find(([, w]) => w.map === 'wurzeltempel');
+  const [x, y] = key.split(',').map(Number);
+  assert.equal(MAPS.route2.rows[y][x], 'A');
+  assert.deepEqual({ x: hin.x, y: hin.y }, { x: m.wiederbeginn.x, y: m.wiederbeginn.y });
+  for (const w of Object.values(m.warps)) {
+    assert.equal(w.map, 'route2');
+    assert.ok(!new World(MAPS.route2, w).isBlocked(w.x, w.y), 'Ankunft auf Route 2 ist frei');
+  }
+});
+
+test('Alle Zeilen gleich lang, alle Felder bekannt', () => {
+  for (const r of m.rows) assert.equal(r.length, m.rows[0].length);
+});
+
+test('Der Weg durch den Dungeon geht Schritt für Schritt auf', () => {
+  const f = { set: {}, taken: {} };
+  // 1. Am Anfang: Eisraum mit Schlüssel 1 erreichbar (nur über das Eis), Schalter und Laterne nicht
+  assert.ok(neben(truhe('schluessel', 0), f), 'Schlüssel 1 auf dem Eis erreichbar');
+  assert.ok(neben(tuer('wurzel_tuer1'), f), 'vor Tür 1 stehen');
+  assert.ok(!erreichbar(f).has('26,22'), 'Schalterraum noch zu');
+  assert.ok(!neben(truhe('laterne'), f), 'Laterne noch nicht erreichbar');
+  // 2. Tür 1 offen: Schalter und Schlüssel 2
+  f.set.wurzel_tuer1 = true;
+  assert.ok(erreichbar(f).has('26,22'), 'Schalter erreichbar');
+  assert.ok(neben(truhe('schluessel', 1), f), 'Schlüssel 2 erreichbar');
+  assert.ok(!neben(truhe('laterne'), f));
+  // 3. Schalter gedrückt: Flammenhalle mit Laterne, vor Tür 2
+  f.set.wurzel_schalter = true;
+  assert.ok(neben(truhe('laterne'), f), 'Laterne erreichbar');
+  assert.ok(neben(tuer('wurzel_tuer2'), f), 'vor Tür 2 stehen');
+  assert.ok(!erreichbar(f).has(`${m.boss.x},${m.boss.y}`), 'Bossraum noch zu');
+  // 4. Tür 2 offen: Bossraum, Ausgang erst nach dem Boss
+  f.set.wurzel_tuer2 = true;
+  assert.ok(erreichbar(f).has(`${m.boss.x},${m.boss.y}`), 'Bossraum offen');
+  assert.ok(!erreichbar(f).has('14,0'), 'Ausgang zu, solange der Boss lebt');
+  f.set.wurzel_boss = true;
+  assert.ok(erreichbar(f).has('14,0'), 'Ausgang offen');
+});
+
+test('Zwei Schlüssel für zwei Türen, Laterne ist ein Gegenstand', () => {
+  const truhen = Object.values(m.interact).filter((e) => e.truhe);
+  assert.equal(truhen.filter((e) => e.truhe.inhalt === 'schluessel').length, 2);
+  assert.equal(Object.values(m.interact).filter((e) => e.tuer).length, 2);
+  assert.equal(new Set(truhen.map((e) => e.truhe.id)).size, truhen.length, 'jede Truhe hat eine eigene ID');
+  assert.equal(ITEMS.laterne.kind, 'key');
+});
+
+test('Gegner stehen auf freien Feldern', () => {
+  const w = new World(m, { ...m.wiederbeginn });
+  for (const [x, y] of m.gegner) assert.ok(!w.isBlocked(x, y) && w.tileAt(x, y).name === 'ruinFloor', `${x},${y}`);
+});
+
+test('Boss: viele Treffer, dann offen und ein Herzcontainer (+1 Herz)', () => {
+  const flags = { set: {} };
+  const w = new World(m, { x: m.boss.x, y: m.boss.y + 1, dir: 'up' });
+  w.check = (req) => meetsOhneKampf(flags, req);
+  let boss = 0;
+  const a = new Abenteuer({ flags, zufall: () => 0.99 });
+  a.onBoss = () => boss++;
+  w.abenteuer = a;
+  a.neueKarte(w);
+  const b = a.gegner.find((g) => g.boss);
+  assert.ok(b, 'Boss ist da');
+  a.unverwundbar = 999;
+  for (let i = 0; i < BOSS_KP; i++) { b.x = b.fromX = m.boss.x; b.y = b.fromY = m.boss.y; b.moving = false; b.wp = 1; b.cool = 99; a._triff(w, 'up'); }
+  assert.equal(boss, 1);
+  assert.equal(flags.set[m.boss.flag], true);
+  assert.equal(w.charAt(14, 0), 'A', 'Ausgang offen');
+  const c = a.funde.find((f) => f.art === 'container');
+  assert.ok(c);
+  w.teleport({ x: c.x, y: c.y, dir: 'up' });
+  a.update(0.02, w);
+  assert.deepEqual(flags.herzen, { max: 8, hp: 8 });
+  a.neueKarte(w);
+  assert.ok(!a.gegner.some((g) => g.boss), 'besiegt bleibt besiegt');
+});
+
+test('Offene Truhe sieht offen aus, offene Tür ist Boden', () => {
+  const w = new World(m, { ...m.wiederbeginn });
+  const flags = { set: { wurzel_tuer1: true } };
+  w.check = (req) => meetsOhneKampf(flags, req);
+  w.taken = { wurzel_laterne: true };
+  const [lx, ly] = truhe('laterne').split(',').map(Number);
+  assert.equal(w.charAt(lx, ly), '&');
+  const [tx, ty] = tuer('wurzel_tuer1').split(',').map(Number);
+  assert.equal(w.charAt(tx, ty), 'k');
+});

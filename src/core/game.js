@@ -56,6 +56,8 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   weg: () => { beep(660, 0.06); beep(880, 0.08, 0.06); },
   aua: () => { beep(150, 0.12); beep(110, 0.12, 0.08); },
   fund: () => { beep(988, 0.06); beep(1319, 0.1, 0.06); },
+  ansturm: () => beep(120, 0.2),
+  boss: () => { beep(330, 0.15); beep(494, 0.15, 0.15); beep(659, 0.3, 0.3); },
 };
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
@@ -103,12 +105,17 @@ export class Game {
     this.flags.visited ??= {};      // besuchte Orte (Städte, Dörfer, Routen; Weltkarte und Schnellreise): { voltburg: true }
     this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
+    this.flags.schluessel ??= {};   // kleine Schlüssel je Dungeon: { wurzeltempel: 1 }
     this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
       flags: this.flags,
       onGeld: (n) => { this.money += n; },
       onTod: () => this._zusammenbruch(),
       ton: (art) => ABENTEUER_TOENE[art]?.(),
     });
+    if (this.abenteuer) {
+      this.abenteuer.onBoss = () => this.dialog.open(['Der große Schatten zerfällt zu Staub!', 'Oben im Raum öffnet sich ein Ausgang.']);
+      this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
+    }
     syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
     [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
@@ -179,6 +186,7 @@ export class Game {
     w.check = (req) => this._bedingung(req);
     w.taken = this.flags.taken;
     w.fx.abilities = this.flags.abilities;
+    w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     const setMap2 = w.setMap;
     w.setMap = (map, pos) => {
@@ -189,7 +197,7 @@ export class Game {
       if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
     };
     this._refreshEnv();
-    w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); };
+    w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); this.abenteuer?.schaden(1); };   // Flammen kosten im Abenteuer ein halbes Herz
     w.onBlocked = (tile) => this.dialog.open(ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
   }
 
@@ -260,6 +268,8 @@ export class Game {
       });
     }
     if (entry.lesen) this._lesen(entry.lesen);
+    if (entry.truhe) this._truhe(entry.truhe);
+    if (entry.tuer) this._tuer(entry.tuer);
     if (entry.fusion) this._useAltar();
     if (entry.box) this._usePc();
     if (entry.shop) {
@@ -743,8 +753,46 @@ export class Game {
     this.evolution.startOne(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => { this.save(); weiter(); } });
   }
 
+  /** Truhe im Dungeon öffnen. */
+  _truhe(t) {
+    if (this.flags.taken[t.id]) { this.dialog.open('Die Truhe ist leer.'); return; }
+    this.flags.taken[t.id] = true;
+    jingle();
+    if (t.inhalt === 'schluessel') {
+      this.flags.schluessel[t.dungeon] = (this.flags.schluessel[t.dungeon] ?? 0) + 1;
+      this.dialog.open(['Du findest einen kleinen Schlüssel!', 'Er öffnet eine verschlossene Tür in diesem Dungeon.']);
+    } else if (t.inhalt === 'laterne') {
+      this.items.laterne = 1;
+      this.world.fx.laterne = true;
+      this.dialog.open(['Du findest die LATERNE!', 'Ihr Licht erlischt nie. Dunkle Höhlen sind jetzt viel heller.']);
+    } else if (t.inhalt === 'muenzen') {
+      this.money += t.n ?? 20;
+      this.dialog.open(`In der Truhe liegen ${t.n ?? 20} Münzen!`);
+    }
+    this.save();
+  }
+
+  /** Verschlossene Tür: ein kleiner Schlüssel dieses Dungeons öffnet sie (die Tür ist ein Gitter mit Merker). */
+  _tuer(t) {
+    if (this.flags.set[t.flag]) return;
+    const n = this.flags.schluessel[t.dungeon] ?? 0;
+    if (n <= 0) { this.dialog.open(['Die Tür ist verschlossen.', 'Ein kleiner Schlüssel würde passen.']); return; }
+    this.flags.schluessel[t.dungeon] = n - 1;
+    this.flags.set[t.flag] = true;
+    beep(660, 0.06); beep(440, 0.1, 0.06);
+    this.dialog.open('Klack! Der Schlüssel passt, die Tür schwingt auf.');
+    this.save();
+  }
+
   /** Abenteuer: alle Herzen weg. Aufwachen im zuletzt besuchten Pflegehaus. */
   _zusammenbruch() {
+    const hier = this.world.map;
+    if (hier.wiederbeginn) {                                           // im Dungeon: zurück zum Eingang (Boss und Türen bleiben, wie sie sind)
+      this.world.setMap(hier, hier.wiederbeginn);
+      this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du kommst am Eingang wieder zu dir.']);
+      this.save();
+      return;
+    }
     const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };
     this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
     this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du wachst ausgeruht im Pflegehaus auf.']);
@@ -871,7 +919,7 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#2f7d32' });
     }
-    if (this.abenteuer) this.abenteuer.hud(ctx, canvas.width, canvas.height, T);   // Herzen oben links
+    if (this.abenteuer) this.abenteuer.hud(ctx, canvas.width, canvas.height, T, this.world.map.dungeon ? (this.flags.schluessel[this.world.map.id] ?? 0) : null);   // Herzen oben links
     this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);

@@ -75,6 +75,10 @@ export class World {
     const c = this.geschnitten?.get(`${x},${y}`) ?? this.rows[y]?.[x];
     const gate = this.map.gates?.[`${x},${y}`];                       // veränderbares Feld: sobald die Bedingung gilt, steht dort "open"
     if (gate && this.check(gate.requires)) return gate.open;
+    if (c === '!') {                                                   // geleerte Truhe bleibt offen stehen
+      const e = this.map.interact?.[`${x},${y}`];
+      if (e?.truhe && this.taken[e.truhe.id]) return '&';
+    }
     if (c === 'T') {
       const e = this.map.interact?.[`${x},${y}`];
       if (e?.item && this.taken[e.id]) return e.leave ?? '.';
@@ -181,7 +185,7 @@ export class World {
         return;
       }
       const entry = this.map.interact?.[`${p.x + dx},${p.y + dy}`];
-      if (entry) {
+      if (entry && !(entry.tuer && this.check({ flag: entry.tuer.flag }))) {   // eine schon offene Tür ist nur noch Boden
         this.onInteract(entry);
         return;
       }
@@ -387,7 +391,8 @@ export class World {
     if (this.map.cave) {
       const cx = (rx + 0.5) * T - camX;
       const cy = (ry + 0.5) * T - camY;
-      const g = ctx.createRadialGradient(cx, cy, T * 1.5, cx, cy, T * 6);
+      const licht = this.fx.laterne ? 2.2 : 1;                       // mit der Laterne reicht das Licht weiter
+      const g = ctx.createRadialGradient(cx, cy, T * 1.5 * licht, cx, cy, T * 6 * licht);
       g.addColorStop(0, 'rgba(6,4,16,0)');
       g.addColorStop(1, 'rgba(6,4,16,0.82)');
       ctx.fillStyle = g;

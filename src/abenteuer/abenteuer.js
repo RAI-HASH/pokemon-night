@@ -11,6 +11,7 @@ export const SCHWERT_DAUER = 0.24;      // Sekunden pro Schlag
 export const UNVERWUNDBAR = 1.2;        // nach einem Treffer kurz unverwundbar (Figur blinkt)
 export const GEGNER_KP = 2;             // zwei Schwerttreffer
 export const FUND_DAUER = 10;           // so lange liegt ein Fund, bevor er verschwindet
+export const BOSS_KP = 8;               // Treffer, bis der Boss fällt
 const GEGNER_TEMPO = 2;                 // Felder pro Sekunde
 const SICHT = 5;                        // so nah muss man kommen, damit ein Gegner einen verfolgt
 const SCHNEIDBAR = { G: '.', u: '.' };  // hohes Gras und Büsche werden zu kurzem Gras (bis man die Karte wieder betritt)
@@ -50,6 +51,15 @@ export class Abenteuer {
     this.funde = [];
     this.teilchen = [];
     this.schlag = null;
+    const m = world.map;
+    if (m.boss && !this.flags.set?.[m.boss.flag]) {                      // Boss (PLATZHALTER: großer Schatten)
+      const { x, y } = m.boss;
+      this.gegner.push({ x, y, fromX: x, fromY: y, wp: 1, moving: false, kp: BOSS_KP, cool: 1.5, aua: 0, dir: 'down', boss: true });
+    }
+    if (m.gegner) {                                                       // Dungeons: Gegner stehen an festen Plätzen
+      for (const [x, y] of m.gegner) if (this._frei(world, x, y)) this.gegner.push({ x, y, fromX: x, fromY: y, wp: 1, moving: false, kp: GEGNER_KP, cool: 0.5 + this.zufall() * 1.5, aua: 0, dir: 'down' });
+      return;
+    }
     const felder = [];
     for (let y = 0; y < world.h; y++) {
       for (let x = 0; x < world.w; x++) {
@@ -107,13 +117,25 @@ export class Abenteuer {
     for (const g of this.gegner) {
       g.aua = Math.max(0, g.aua - dt);
       if (g.moving) {
-        g.wp += dt * (g.stoss ? GEGNER_TEMPO * 3 : GEGNER_TEMPO);
-        if (g.wp >= 1) { g.wp = 1; g.moving = false; g.stoss = false; g.fromX = g.x; g.fromY = g.y; }
+        g.wp += dt * (g.stoss ? GEGNER_TEMPO * 3 : g.ansturm ? GEGNER_TEMPO * 3.5 : GEGNER_TEMPO);
+        if (g.wp >= 1) {
+          g.wp = 1; g.moving = false; g.stoss = false; g.fromX = g.x; g.fromY = g.y;
+          if (g.ansturm) {                                                // Boss stürmt geradeaus, bis etwas im Weg ist
+            const [vx, vy] = VEC[g.dir];
+            if (--g.ansturm > 0 && this._frei(world, g.x + vx, g.y + vy)) this._gehe(g, vx, vy);
+            else { g.ansturm = 0; g.cool = 1.1; }
+          }
+        }
         continue;
       }
       g.cool -= dt;
       if (g.cool > 0) continue;
       const dx = p.x - g.x, dy = p.y - g.y;
+      if (g.boss && (dx === 0 || dy === 0) && this._sicht(world, g, p) && this.zufall() < 0.8) {     // Boss: steht er in einer Linie mit dir, stürmt er los
+        g.dir = dx === 0 ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+        const [vx, vy] = VEC[g.dir];
+        if (this._frei(world, g.x + vx, g.y + vy)) { g.ansturm = 6; this._gehe(g, vx, vy); this.ton('ansturm'); continue; }
+      }
       let dir;
       if (Math.abs(dx) + Math.abs(dy) <= SICHT && this.zufall() < 0.7) {                      // verfolgen
         dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -131,16 +153,18 @@ export class Abenteuer {
     if (this.unverwundbar <= 0) {
       for (const g of this.gegner) {
         const gx = g.fromX + (g.x - g.fromX) * g.wp, gy = g.fromY + (g.y - g.fromY) * g.wp;
-        if (Math.abs(gx - px) < 0.7 && Math.abs(gy - py) < 0.7) { this._autsch(world, g); break; }
+        const r = g.boss ? 0.95 : 0.7;
+        if (Math.abs(gx - px) < r && Math.abs(gy - py) < r) { this._autsch(world, g); break; }
       }
     }
 
     // Funde einsammeln
     for (const f of this.funde) f.t += dt;
     this.funde = this.funde.filter((f) => {
-      if (f.t >= FUND_DAUER) return false;
+      if (f.t >= FUND_DAUER && f.art !== 'container') return false;   // der Herzcontainer bleibt liegen
       if (Math.abs(f.x - px) < 0.6 && Math.abs(f.y - py) < 0.6) {
         if (f.art === 'herz') this.herzen.hp = Math.min(this.herzen.max, this.herzen.hp + 2);
+        else if (f.art === 'container') { this.herzen.max += 2; this.herzen.hp = this.herzen.max; this.onContainer?.(); }
         else this.onGeld(f.wert);
         this.ton('fund');
         return false;
@@ -151,6 +175,13 @@ export class Abenteuer {
     // Teilchen (Grasschnipsel, Rauch)
     for (const t of this.teilchen) { t.t += dt; t.x += t.vx * dt; t.y += t.vy * dt; t.vy += 9 * dt * (t.fall ?? 1); }
     this.teilchen = this.teilchen.filter((t) => t.t < t.dauer);
+  }
+
+  /** Freie Sicht in gerader Linie (keine Wand dazwischen)? */
+  _sicht(world, g, p) {
+    const sx = Math.sign(p.x - g.x), sy = Math.sign(p.y - g.y);
+    for (let x = g.x + sx, y = g.y + sy; x !== p.x || y !== p.y; x += sx, y += sy) if (world.isBlocked(x, y)) return false;
+    return true;
   }
 
   _gehe(g, vx, vy, stoss = false) {
@@ -167,18 +198,27 @@ export class Abenteuer {
     let treffer = false;
     for (const g of [...this.gegner]) {
       const gx = g.fromX + (g.x - g.fromX) * g.wp, gy = g.fromY + (g.y - g.fromY) * g.wp;
-      if (Math.hypot(gx - fx, gy - fy) > 0.9 && Math.hypot(gx - p.x, gy - p.y) > 0.6) continue;
+      if (Math.hypot(gx - fx, gy - fy) > (g.boss ? 1.2 : 0.9) && Math.hypot(gx - p.x, gy - p.y) > 0.6) continue;
       treffer = true;
       g.kp--;
       g.aua = 0.3;
-      if (g.kp <= 0) {
+      if (g.kp <= 0 && g.boss) {                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
+        this.gegner.splice(this.gegner.indexOf(g), 1);
+        this.flags.set ??= {};
+        this.flags.set[world.map.boss.flag] = true;
+        this._wolke(gx, gy, '#5a4a7a', 24);
+        this._wolke(gx, gy, '#e8c040', 12);
+        this.funde.push({ x: Math.round(gx), y: Math.round(gy), art: 'container', t: 0 });
+        this.ton('boss');
+        this.onBoss?.();
+      } else if (g.kp <= 0) {
         this.gegner.splice(this.gegner.indexOf(g), 1);
         this._wolke(gx, gy, '#5a4a7a', 10);
         this._fallenLassen(Math.round(gx), Math.round(gy), 0.35, 0.45);
         this.ton('weg');
       } else {
         g.cool = 0.6;
-        if (!g.moving && this._frei(world, g.x + vx, g.y + vy)) this._gehe(g, vx, vy, true);   // zurückgestoßen
+        if (!g.boss && !g.moving && this._frei(world, g.x + vx, g.y + vy)) this._gehe(g, vx, vy, true);   // zurückgestoßen (der Boss ist zu schwer)
         this.ton('treffer');
       }
     }
@@ -198,17 +238,24 @@ export class Abenteuer {
     else if (r < herzChance + muenzChance) this.funde.push({ x, y, art: 'muenze', wert: this.zufall() < 0.2 ? 5 : 1, t: 0 });
   }
 
-  _autsch(world, g) {
-    this.herzen.hp = Math.max(0, this.herzen.hp - 1);
+  /** Schaden in halben Herzen (Gegner, Flammen). */
+  schaden(n = 1) {
+    if (this.unverwundbar > 0) return false;
+    this.herzen.hp = Math.max(0, this.herzen.hp - n);
     this.unverwundbar = UNVERWUNDBAR;
     this.ton('aua');
+    if (this.herzen.hp <= 0) { this.heilen(); this.onTod(); return true; }   // true = zusammengebrochen
+    return false;
+  }
+
+  _autsch(world, g) {
+    if (this.schaden(g.boss ? 2 : 1)) return;                          // zusammengebrochen: kein Rückstoß mehr (andere Karte)
     const p = world.p;
     const auf = g.x === p.x && g.y === p.y;                                 // läuft der Gegner gerade auf dein Feld? Dann zählt, woher er kommt
     const qx = auf ? g.fromX : g.x, qy = auf ? g.fromY : g.y;
     const dx = Math.sign(p.x - qx), dy = Math.sign(p.y - qy);              // Rückstoß weg vom Gegner (wenn dort frei ist)
     const [vx, vy] = dx || dy ? (Math.abs(p.x - qx) >= Math.abs(p.y - qy) && dx ? [dx, 0] : [0, dy]) : VEC[{ up: 'down', down: 'up', left: 'right', right: 'left' }[p.dir]];
     if (!p.moving && !world.isBlocked(p.x + vx, p.y + vy) && !world.map.warps?.[`${p.x + vx},${p.y + vy}`]) world.teleport({ x: p.x + vx, y: p.y + vy, dir: p.dir });
-    if (this.herzen.hp <= 0) { this.heilen(); this.onTod(); }
   }
 
   _wolke(x, y, farbe, n, fall = 0) {
@@ -230,7 +277,7 @@ export class Abenteuer {
     }
     for (const g of this.gegner) {
       const gx = g.fromX + (g.x - g.fromX) * g.wp, gy = g.fromY + (g.y - g.fromY) * g.wp;
-      out.push({ y: gy, draw: () => zeichneSchatten(ctx, gx * T - camX, gy * T - camY, T, this.time + gx, g.aua > 0) });
+      out.push({ y: gy, draw: () => zeichneSchatten(ctx, gx * T - camX, gy * T - camY, T, this.time + gx, g.aua > 0, g.boss ? 2 : 1) });
     }
     if (this.schlag) {
       const s = this.schlag;
@@ -249,8 +296,9 @@ export class Abenteuer {
   }
 
   /** Herzen oben links. */
-  hud(ctx, W, H, T) {
+  hud(ctx, W, H, T, schluessel = null) {
     const { max, hp } = this.herzen;
+    if (schluessel !== null) zeichneSchluessel(ctx, Math.round(T * 0.3), Math.round(T * 0.3 + Math.max(1, Math.round(T / 16)) * 11), Math.max(1, Math.round(T / 16)), schluessel);
     const s = Math.max(1, Math.round(T / 16));            // Pixelgröße eines Herzens (9x8 Pixel)
     for (let i = 0; i < max / 2; i++) {
       const voll = hp - i * 2;
@@ -260,6 +308,20 @@ export class Abenteuer {
 }
 
 // ---------------- Zeichnen ----------------
+
+/** Kleiner Schlüssel und Anzahl (nur in Dungeons). */
+function zeichneSchluessel(ctx, x, y, s, n) {
+  const px = (cx, cy, w, h, f) => { ctx.fillStyle = f; ctx.fillRect(x + cx * s, y + cy * s, w * s, h * s); };
+  px(0, 0, 5, 5, '#1d1a2e'); px(1, 1, 3, 3, '#f0c030'); px(2, 2, 1, 1, '#1d1a2e');
+  px(4, 1, 6, 3, '#1d1a2e'); px(5, 2, 5, 1, '#f0c030'); px(7, 3, 1, 2, '#1d1a2e'); px(9, 3, 1, 2, '#1d1a2e');
+  ctx.font = `bold ${s * 8}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1d1a2e';
+  ctx.fillText(`× ${n}`, x + 12 * s + 1, y - s + 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`× ${n}`, x + 12 * s, y - s);
+}
 
 const HERZ = [
   '.XX...XX.',
@@ -291,7 +353,11 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
   const hop = Math.sin(time * 5 + f.x) * u * 0.8;
   ctx.fillStyle = 'rgba(10,20,10,0.25)';
   ctx.fillRect(Math.round(ox + 5 * u), Math.round(oy + 12 * u), Math.round(6 * u), Math.round(2 * u));
-  if (f.art === 'herz') zeichneHerz(ctx, Math.round(ox + 4 * u), Math.round(oy + 3 * u + hop), Math.max(1, Math.round(u * 0.9)), 1);
+  if (f.art === 'container') {                                          // Herzcontainer: großes, leuchtendes Herz
+    ctx.fillStyle = `rgba(255,220,120,${0.25 + 0.15 * Math.sin(time * 4)})`;
+    ctx.beginPath(); ctx.arc(ox + 8 * u, oy + 7 * u + hop, 9 * u, 0, Math.PI * 2); ctx.fill();
+    zeichneHerz(ctx, Math.round(ox + 8 * u - 9 * Math.round(u * 1.6) / 2), Math.round(oy + 1 * u + hop), Math.max(1, Math.round(u * 1.6)), 1);
+  } else if (f.art === 'herz') zeichneHerz(ctx, Math.round(ox + 4 * u), Math.round(oy + 3 * u + hop), Math.max(1, Math.round(u * 0.9)), 1);
   else {
     const cx = ox + 8 * u, cy = oy + 7 * u + hop;
     ctx.fillStyle = '#1d1a2e';
@@ -304,8 +370,10 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
 }
 
 /** PLATZHALTER-Gegner: ein dunkler, wabernder Schatten mit glühenden Augen. Wird ersetzt, sobald der Nutzer Gegner gestaltet. */
-function zeichneSchatten(ctx, ox, oy, T, time, aua) {
-  const u = T / 16;
+function zeichneSchatten(ctx, ox, oy, T, time, aua, gross = 1) {
+  const u = (T / 16) * gross;
+  ox -= (T * (gross - 1)) / 2;                         // groß: um die Feldmitte herum, nach oben gewachsen
+  oy -= T * (gross - 1) * 0.85;
   const w = Math.sin(time * 6) * 0.6;
   ctx.fillStyle = 'rgba(10,10,20,0.3)';
   ctx.fillRect(Math.round(ox + 3 * u), Math.round(oy + 13 * u), Math.round(10 * u), Math.round(2 * u));

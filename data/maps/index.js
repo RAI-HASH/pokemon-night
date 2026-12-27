@@ -29,6 +29,7 @@ import perlinsel from './perlinsel.js';
 import frostpfad from './frostpfad.js';
 import frostzinne from './frostzinne.js';
 import frostheiligtum from './frostheiligtum.js';
+import wurzeltempel from './wurzeltempel.js';
 import windkamm_ruine from './windkamm_ruine.js';
 import aeternum from './aeternum.js';
 import kampfturm from './kampfturm.js';
@@ -70,7 +71,7 @@ export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
     voltburg, floszroute, route3, felsheim, bergwerk, pflegehausVB, ladenVB, kraftwerk, arenaElektro, pflegehausFH, ladenFH, arenaGestein,
     route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
-    route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
+    route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, wurzeltempel, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
@@ -93,6 +94,16 @@ for (const id of Object.keys(MAPS)) MAPS[id] = mitFunden(MAPS[id]);   // verstec
 export const STADTHAEUSER_FEHLEND = verdichteStaedte(STADTHAEUSER, MAPS);
 export const ROUTENHAEUSER_FEHLEND = verdichteStaedte(ROUTENHAEUSER, MAPS);   // Rasthäuser an den Routen
 export const DORFHAEUSER_FEHLEND = verdichteStaedte(DORFHAEUSER, MAPS);       // Dörfer: Wohnhaus und Auftrag
+
+// Dungeons: Eingang (Höhlentor) in die fertige Karte setzen (die Routen sind erst jetzt fertig verlängert)
+export const DUNGEONS = [wurzeltempel];
+for (const d of DUNGEONS) {
+  const { map, x, y, ankunft } = d.eingang;
+  const m = MAPS[map];
+  m.rows = m.rows.map((r, i) => (i === y ? r.slice(0, x) + 'A' + r.slice(x + 1) : r));
+  m.warps = { ...m.warps, [`${x},${y}`]: { map: d.id, ...ankunft } };
+  MAPS[d.id].warps = Object.fromEntries(d.ausgaenge.map((k) => [k, { map, x, y: y + 1, dir: 'down' }]));   // zurück: vor das Höhlentor
+}
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);

@@ -13,6 +13,7 @@ export const ITEMS = {
   lebenssaft: { name: 'Lebenssaft', kind: 'heal', heal: 200, price: 700, desc: 'Gibt 200 KP zurück.' },
   fangstein: { name: 'Fangstein', kind: 'ball', catchBonus: 1, price: 200, desc: 'Fängt wilde Monster.' },
   silberstein: { name: 'Silberstein', kind: 'ball', catchBonus: 1.5, price: 600, desc: 'Fängt besser als der Fangstein.' },
+  laterne: { name: 'Laterne', kind: 'key', desc: 'Aus dem Wurzeltempel. Ihr Licht erlischt nie, Höhlen werden damit heller.' },
   kristallkern: { name: 'Kristallkern', kind: 'key', desc: 'Leuchtet warm. Der Hafenmeister sucht ihn.' },
   dynamoteil: { name: 'Dynamo-Teil', kind: 'key', desc: 'Ein schweres Ersatzteil für ein Kraftwerk.' },
   gegengift: { name: 'Gegengift', kind: 'cure', cures: ['gift'], price: 150, desc: 'Heilt Gift.' },

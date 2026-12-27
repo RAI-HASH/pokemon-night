@@ -857,6 +857,29 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     }
 
+    case 'chest': case 'chestOpen': {                                // Truhe aus Holz mit Goldbeschlägen (offen: dunkles Inneres)
+      r(0, 0, 16, 16, '#8f897b'); r(0, 15, 16, 1, '#6e695e'); r(15, 0, 1, 16, '#6e695e');
+      r(2, 14, 12, 1, 'rgba(20,16,30,0.35)');
+      if (name === 'chest') {
+        r(2, 4, 12, 10, OUT);
+        r(3, 5, 10, 4, '#b06a2c'); r(3, 5, 10, 1, '#d08a4a'); r(3, 9, 10, 4, '#8a4e22'); r(3, 8, 10, 1, OUT);
+        r(5, 5, 1, 8, '#e0b040'); r(10, 5, 1, 8, '#e0b040');
+        r(7, 7, 2, 3, '#f8d860'); r(7, 9, 2, 1, OUT);
+      } else {
+        r(2, 2, 12, 12, OUT);
+        r(3, 3, 10, 3, '#8a4e22'); r(3, 3, 10, 1, '#b06a2c');
+        r(3, 7, 10, 6, '#8a4e22'); r(4, 7, 8, 3, '#2a1a12');
+        r(5, 3, 1, 3, '#e0b040'); r(10, 3, 1, 3, '#e0b040'); r(5, 10, 1, 3, '#e0b040'); r(10, 10, 1, 3, '#e0b040');
+      }
+      break;
+    }
+    case 'lockedDoor':                                               // schwere Holztür mit Vorhängeschloss im Fels
+      r(0, 0, 16, 16, '#3a3450');
+      r(2, 1, 12, 15, OUT); r(3, 2, 10, 14, '#7a4a22'); r(3, 2, 10, 1, '#9a6a3a');
+      r(7, 2, 1, 14, '#5a3418'); r(3, 6, 10, 1, '#5a3418'); r(3, 12, 10, 1, '#5a3418');
+      r(6, 6, 4, 2, OUT); r(6, 6, 1, 2, '#c8c8d8'); r(9, 6, 1, 2, '#c8c8d8');
+      r(5, 8, 6, 5, OUT); r(6, 9, 4, 3, '#e8c040'); r(7, 10, 2, 2, OUT);
+      break;
     case 'caveDoor':
       r(0, 0, 16, 16, '#5a5870');
       r(1, 2, 14, 14, OUT);
@@ -937,6 +960,11 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
     case 'barrier': {
       floorTile();
+      if (fx.gateStyle === 'gitter') {                                 // Eisengitter (Dungeons): senkt sich, wenn ein Schalter gedrückt ist
+        r(0, 1, 16, 2, OUT); r(0, 13, 16, 2, OUT); r(0, 1, 16, 1, '#6a6e88'); r(0, 13, 16, 1, '#6a6e88');
+        for (const bx of [1, 5, 9, 13]) { r(bx, 1, 3, 14, OUT); r(bx + 1, 1, 1, 14, '#9aa0bc'); }
+        break;
+      }
       if (fx.gateStyle === 'shadow') {                                 // Schattenwand (Nacht-Arena)
         r(0, 0, 16, 16, OUT); r(1, 0, 14, 16, '#2a1c4a');
         const sh = Math.floor(time * 2 + ty) % 3;

@@ -109,5 +109,9 @@ export const TILE_INFO = {
   x: { name: 'rug', solid: false },                            // Teppich
   U: { name: 'stairs', solid: false },                         // Treppe ins andere Stockwerk
   s: { name: 'runenstein', solid: true },                        // Runenstein (Frostheiligtum), mit A lesen
-  v: { name: 'ladder', solid: false },                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
+  v: { name: 'ladder', solid: false },
+  // Dungeons (Abenteuer-Modus, z. B. data/maps/wurzeltempel.js)
+  '!': { name: 'chest', solid: true },                         // Truhe (A öffnet sie)
+  '&': { name: 'chestOpen', solid: true },                     // offene Truhe (zeigt die Welt statt '!', wenn sie geleert ist)
+  '+': { name: 'lockedDoor', solid: true },                    // verschlossene Tür: A mit einem kleinen Schlüssel öffnet sie                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
 };
