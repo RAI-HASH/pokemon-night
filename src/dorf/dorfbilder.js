@@ -209,7 +209,7 @@ export function zeichneKorb(ctx, ox, oy, T, dir, farben) {
 }
 
 /** Farbe einer Ware für den Korb. */
-export const WARENFARBE = { weizen: '#f6d870', karotte: '#f08a30', erdbeere: '#e0394a', kuerbis: '#e8862a' };
+export const WARENFARBE = { weizen: '#f6d870', karotte: '#f08a30', erdbeere: '#e0394a', kuerbis: '#e8862a', flachs: '#6a8ae8' };
 
 /** Glühender Eisenbarren auf dem Amboss. */
 export function zeichneGlut(ctx, ox, oy, T, zeit) {
@@ -266,4 +266,89 @@ export function zeichneHerz(ctx, x, y, T, alpha = 1) {
   r(1, 1, 2, 3, '#ff5a7a'); r(4, 1, 2, 3, '#ff5a7a'); r(3, 2, 1, 3, '#ff5a7a'); r(2, 4, 3, 1, '#ff5a7a');
   r(1, 1, 1, 1, '#ffd0dc');
   ctx.globalAlpha = 1;
+}
+
+// ---------- Windmühle, Gewächshaus, Bienen (Paket „Dorf wächst“) ----------
+
+/** Windmühle über ihren 4x3 Feldern (64x48 Pixel): weißer Turm, Tür unten in der dritten Spalte, Flügel drehen sich. */
+export function zeichneMuehle(ctx, ox, oy, T, zeit) {
+  const r = pinsel(ctx, ox, oy, T);
+  const u = T / 16;
+  r(4, 46, 56, 3, 'rgba(0,0,0,0.28)');
+  for (let y = 14; y < 48; y += 2) {                                       // Turm: unten breiter als oben
+    const w = Math.round(22 + ((y - 14) / 34) * 14);
+    const x0 = 32 - w / 2;
+    r(x0 - 1, y, w + 2, 2, OUT);
+    r(x0, y, w, 2, '#f2e8cc');
+    r(x0 + w - 5, y, 5, 2, '#d8ccaa');                                    // Schatten rechts
+    if (y % 8 === 0) r(x0, y, w, 1, '#e4d8b8');
+  }
+  r(14, 42, 36, 6, OUT); r(15, 42, 34, 5, '#a8a8b8'); r(15, 42, 34, 1, '#d0d0dc');   // Steinsockel
+  r(34, 34, 10, 14, OUT); r(35, 35, 8, 13, '#9a6232'); r(35, 35, 8, 2, '#b87c40'); r(41, 41, 1, 2, '#ffe14a');   // Tür
+  r(27, 22, 6, 6, OUT); r(28, 23, 4, 4, '#8fc4ee'); r(28, 23, 4, 1, '#c4e4fa');   // Fenster
+  r(18, 6, 28, 9, OUT); r(20, 4, 24, 3, OUT);                              // Dach-Kappe
+  r(19, 7, 26, 7, '#c0503a'); r(21, 5, 22, 3, '#c0503a'); r(21, 5, 22, 1, '#e07a5a'); r(19, 12, 26, 2, '#8a3426');
+  const cx = ox + 32 * u, cy = oy + 10 * u;                                // Flügel
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(zeit * 1.1);
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = OUT; ctx.fillRect(-u, 0, 2 * u, 27 * u);
+    ctx.fillStyle = '#7a4a22'; ctx.fillRect(-0.5 * u, 0, u, 27 * u);
+    ctx.fillStyle = OUT; ctx.fillRect(u, 6 * u, 7 * u, 21 * u);
+    ctx.fillStyle = '#f4ecd8'; ctx.fillRect(1.5 * u, 6.5 * u, 6 * u, 20 * u);
+    ctx.fillStyle = '#c8b898';
+    for (let k = 10; k < 27; k += 4) ctx.fillRect(1.5 * u, k * u, 6 * u, 0.6 * u);
+    ctx.fillRect(4.2 * u, 6.5 * u, 0.6 * u, 20 * u);
+  }
+  ctx.restore();
+  ctx.fillStyle = OUT; ctx.fillRect(cx - 2.5 * u, cy - 2.5 * u, 5 * u, 5 * u);
+  ctx.fillStyle = '#5a3a1a'; ctx.fillRect(cx - 1.5 * u, cy - 1.5 * u, 3 * u, 3 * u);
+}
+
+/** Gewächshaus über seinen 4x3 Feldern: Glas mit weißem Rahmen, drinnen Tomaten und Blumen, Tür in der dritten Spalte. */
+export function zeichneGewaechshaus(ctx, ox, oy, T, zeit) {
+  const r = pinsel(ctx, ox, oy, T);
+  r(0, 46, 64, 3, 'rgba(0,0,0,0.25)');
+  r(1, 40, 62, 8, OUT); r(2, 40, 60, 7, '#b8643c');                         // Ziegelsockel
+  for (let x = 2; x < 62; x += 6) r(x, 43, 1, 4, '#8a4a32');
+  r(2, 40, 60, 1, '#d8845c');
+  r(1, 16, 62, 25, OUT);
+  r(2, 17, 60, 23, '#bfe4f4');                                             // Glas
+  for (const [x, h] of [[6, 10], [14, 14], [22, 9], [46, 12], [54, 15]]) {   // Pflanzen drinnen
+    r(x, 40 - h, 5, h, '#3fae4a'); r(x + 1, 40 - h, 3, 2, '#6ad050');
+    r(x + 1, 40 - h + 3, 2, 2, (x + h) % 3 ? '#e0394a' : '#f0c030'); r(x + 3, 40 - h + 6, 2, 2, '#e0394a');
+  }
+  for (let y = 0; y < 13; y++) {                                           // Glasdach als Giebel
+    const halb = Math.round(4 + y * 2.3);
+    r(32 - halb - 1, 4 + y, halb * 2 + 2, 1, OUT);
+    r(32 - halb, 4 + y, halb * 2, 1, '#cfeefa');
+  }
+  r(31, 3, 2, 14, '#f4f4f4');
+  for (const x of [2, 12, 22, 32, 42, 52, 61]) r(x, 17, 1, 23, '#f4f4f4');  // Rahmen
+  r(2, 28, 60, 1, '#f4f4f4');
+  for (let y = 0; y < 13; y += 4) r(32 - Math.round(4 + y * 2.3), 4 + y, Math.round(4 + y * 2.3) * 2, 1, '#f4f4f4');
+  r(34, 30, 10, 18, OUT); r(35, 31, 8, 16, '#d8f2fc'); r(38, 31, 1, 16, '#f4f4f4'); r(41, 39, 1, 2, '#ffe14a');   // Glastür
+  const glanz = ((zeit * 12) % 90) - 15;                                   // Lichtreflex wandert über das Glas
+  ctx.globalAlpha = 0.45;
+  for (let i = 0; i < 6; i++) if (glanz + i > 2 && glanz + i < 60) r(glanz + i, 18 + i * 3, 2, 3, '#ffffff');
+  ctx.globalAlpha = 1;
+}
+
+/** Bienen, die um einen Punkt summen (Imkerei). cx, cy in Pixeln. */
+export function zeichneBienen(ctx, cx, cy, T, zeit, anzahl = 4) {
+  const u = T / 16;
+  for (let i = 0; i < anzahl; i++) {
+    const a = zeit * (2 + i * 0.3) + i * 2.1;
+    const x = cx + Math.cos(a) * (10 + 4 * Math.sin(zeit + i)) * u;
+    const y = cy + Math.sin(a * 1.4) * 6 * u;
+    ctx.fillStyle = Math.sin(zeit * 40 + i) > 0 ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.4)';
+    ctx.fillRect(Math.round(x), Math.round(y - u), Math.ceil(2 * u), Math.ceil(u));     // Flügel
+    ctx.fillStyle = '#1d1a2e';
+    ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(3 * u), Math.ceil(2 * u));
+    ctx.fillStyle = '#f0c030';
+    ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(u), Math.ceil(2 * u));
+    ctx.fillRect(Math.round(x + u), Math.round(y), Math.ceil(u), Math.ceil(2 * u));
+  }
 }

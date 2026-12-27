@@ -8,7 +8,10 @@ export const DEKO_BILDER = new Set([
   'picknickdecke', 'gartentisch', 'schaukel', 'lagerfeuer', 'briefkasten', 'strohballen', 'fass', 'vogelhaus',
   'lichterkette', 'steinlaterne', 'fackel', 'statue', 'herzhecke', 'fahne', 'sonnenuhr', 'schneemann',
   'springbrunnen', 'vogelbad', 'felsen', 'steinmauer', 'seerose', 'bruecke', 'gartentor',
+  'muehleBau', 'glashausBau', 'auftragstafel', 'landSchild', 'holzstamm', 'baumstumpf', 'muschel', 'muschelLeer', 'kristall', 'kristallLeer',
+  'goldstatue', 'herzbrunnen', 'sternlaterne', 'regenbogen', 'kristallbaum', 'palme',
 ]);
+const REGENBOGEN = ['#e0394a', '#f08a30', '#f0c030', '#3fae4a', '#4a7ad8', '#a45ac8'];
 
 /** Farben zum Umfärben (Fahne, Decke, Blumentopf). [hell, mittel, dunkel] */
 export const TOENE = {
@@ -391,6 +394,130 @@ export function zeichneDeko(name, k) {
       r(3, 5, 10, 1, '#e8d8b0'); r(3, 11, 10, 1, '#e8d8b0');
       for (const x of [4, 7, 10]) { r(x, 4, 2, 10, OUT); r(x, 4, 1, 9, '#f4ead0'); }
       r(1, 0, 14, 2, OUT); r(2, 0, 12, 1, pfosten);
+      break;
+    }
+    // ---------- Dorf wächst: Bauplätze unter den großen Bildern, Tafeln, Rohstoffe ----------
+    case 'muehleBau': case 'glashausBau':                          // Windmühle und Gewächshaus malt dorfleben.js darüber
+      k.ground();
+      break;
+    case 'auftragstafel': {
+      k.ground();
+      schatten(1, 14, 14);
+      r(2, 9, 2, 7, OUT); r(12, 9, 2, 7, OUT); r(2, 9, 1, 6, '#8a5a2e'); r(12, 9, 1, 6, '#8a5a2e');
+      r(0, 1, 16, 10, OUT); r(1, 2, 14, 8, '#b07a40'); r(1, 2, 14, 1, '#d09a58');
+      for (const [x, y, rot] of [[2, 3, 0], [6, 4, 1], [10, 3, 0]]) {
+        r(x, y, 4, 5, rot ? '#fff2c8' : '#f4f0e8'); r(x + 1, y + 1, 2, 1, '#8a8aa0'); r(x + 1, y + 3, 2, 1, '#8a8aa0'); r(x + 1, y, 2, 1, '#e0394a');
+      }
+      if (Math.sin(time * 3) > 0.3) r(13, 0, 2, 2, '#ffe14a');              // Lämpchen: hier gibt es Aufträge
+      break;
+    }
+    case 'landSchild': {
+      k.ground();
+      r(7, 9, 2, 7, OUT); r(7, 9, 1, 6, '#8a5a2e');
+      r(2, 3, 12, 8, OUT); r(3, 4, 10, 6, '#e8c890'); r(3, 4, 10, 1, '#fff0c8');
+      r(6, 5, 4, 4, '#e0b030'); r(7, 6, 2, 2, '#fff2a0');                    // Münze: zu kaufen
+      break;
+    }
+    case 'holzstamm': {
+      k.ground();
+      schatten(1, 13, 14);
+      for (const [x, y] of [[1, 9], [8, 9], [4, 4]]) {
+        r(x, y, 7, 5, OUT); r(x + 1, y + 1, 5, 3, '#9a6232'); r(x + 1, y + 1, 5, 1, '#b87c40');
+        r(x + 5, y, 2, 5, OUT); r(x + 5, y + 1, 1, 3, '#e8c890');
+      }
+      break;
+    }
+    case 'baumstumpf': {
+      k.ground();
+      r(5, 9, 6, 5, OUT); r(6, 10, 4, 3, '#9a6232'); r(6, 9, 4, 1, '#e8c890'); r(7, 10, 2, 1, '#c8a070');
+      r(10, 12, 2, 1, '#5ab848');
+      break;
+    }
+    case 'muschel': case 'muschelLeer': {
+      k.tile('sand');
+      if (name === 'muschelLeer') break;
+      const glanz = Math.sin(time * 3 + tx) > 0.7;
+      r(4, 8, 8, 5, OUT); r(5, 7, 6, 1, OUT);
+      r(5, 8, 6, 4, '#ffd0e0'); r(6, 7, 4, 1, '#ffd0e0');
+      for (const x of [6, 8, 10]) r(x, 8, 1, 4, '#e8a0b8');
+      r(7, 12, 2, 1, '#e8a0b8');
+      if (glanz) { r(5, 8, 1, 1, '#ffffff'); r(12, 5, 1, 3, '#ffffff'); r(11, 6, 3, 1, '#ffffff'); }
+      break;
+    }
+    case 'kristall': case 'kristallLeer': {
+      k.ground();
+      schatten(2, 14, 12);
+      r(2, 8, 12, 7, OUT); r(3, 9, 10, 5, '#9a9aa8'); r(3, 9, 10, 1, '#c4c4d0');
+      if (name === 'kristallLeer') { r(5, 10, 2, 1, '#7a7a88'); break; }
+      for (const [x, h, f] of [[4, 7, '#b080ff'], [7, 10, '#80d8ff'], [10, 6, '#ff90d0']]) {
+        r(x - 1, 9 - h, 4, h + 1, OUT); r(x, 10 - h, 2, h, f); r(x, 10 - h, 1, h, '#ffffff');
+      }
+      if (Math.sin(time * 4 + ty) > 0.6) { r(8, 0, 1, 3, '#ffffff'); r(7, 1, 3, 1, '#ffffff'); }
+      break;
+    }
+
+    // ---------- Besonderes (Belohnungen der Auftragstafel) ----------
+    case 'goldstatue': {
+      k.ground();
+      schatten(2, 14, 12);
+      r(2, 11, 12, 4, OUT); r(3, 11, 10, 3, '#a8a8b8'); r(3, 11, 10, 1, '#d0d0dc');
+      r(5, 3, 6, 8, OUT); r(6, 4, 4, 7, '#e0b030'); r(6, 4, 1, 7, '#fff0a0');
+      r(5, 0, 6, 4, OUT); r(6, 1, 4, 2, '#f0c840');
+      r(5, -1, 1, 2, '#f0c840'); r(7, -2, 2, 2, '#f0c840'); r(10, -1, 1, 2, '#f0c840');   // Krone
+      r(11, 2, 1, 7, OUT); r(12, 1, 1, 7, '#fff0a0');
+      if (Math.sin(time * 2.5 + tx) > 0.5) { r(9, 5, 1, 3, '#ffffff'); r(8, 6, 3, 1, '#ffffff'); }
+      break;
+    }
+    case 'herzbrunnen': {
+      k.ground();
+      schatten(1, 14, 14);
+      r(0, 8, 16, 7, OUT); r(1, 9, 14, 5, '#e8c0d0'); r(1, 9, 14, 1, '#ffe0ec');
+      r(2, 10, 12, 3, '#ff8ac0'); r(3, 10, 4, 1, '#ffc0dc');
+      r(4, 1, 3, 2, OUT); r(9, 1, 3, 2, OUT); r(3, 2, 10, 3, OUT); r(4, 5, 8, 2, OUT); r(6, 7, 4, 2, OUT);
+      r(4, 2, 3, 3, '#e0507a'); r(9, 2, 3, 3, '#e0507a'); r(5, 4, 6, 2, '#e0507a'); r(7, 6, 2, 2, '#e0507a'); r(5, 2, 1, 1, '#ffb0c8');
+      const p = (time * 2) % 1;
+      r(2 + p * 3, 6 + p * 4, 1, 1, '#ffc0dc'); r(13 - p * 3, 6 + p * 4, 1, 1, '#ffc0dc');
+      break;
+    }
+    case 'sternlaterne': {
+      k.ground();
+      schatten(5, 14, 6);
+      r(7, 6, 2, 9, OUT); r(7, 6, 1, 8, '#5a5a68');
+      const f = REGENBOGEN[Math.floor(time * 2 + tx) % REGENBOGEN.length];
+      r(6, 0, 4, 1, OUT); r(4, 1, 8, 1, OUT); r(3, 2, 10, 3, OUT); r(5, 5, 2, 2, OUT); r(9, 5, 2, 2, OUT);
+      r(7, 1, 2, 1, f); r(4, 2, 8, 3, f); r(5, 5, 1, 1, f); r(10, 5, 1, 1, f); r(7, 2, 2, 2, '#ffffff');
+      if (nacht) leuchten(8, 3, 10, '255,255,255', 0.2);
+      break;
+    }
+    case 'regenbogen': {
+      k.ground();
+      REGENBOGEN.forEach((f, i) => {
+        r(i, 3 + i, 1, 13 - i, f); r(15 - i, 3 + i, 1, 13 - i, f);
+        r(i + 1, 2 + i - 1, 14 - i * 2, 1, f);
+      });
+      break;
+    }
+    case 'kristallbaum': {
+      k.ground();
+      schatten(3, 14, 10);
+      r(7, 9, 2, 6, OUT); r(7, 9, 1, 6, '#a8a8c8');
+      const farben = ['#b080ff', '#80d8ff', '#ff90d0', '#a0f0c0'];
+      for (const [x, y, i] of [[3, 3, 0], [8, 1, 1], [10, 5, 2], [5, 7, 3], [6, 3, 2], [11, 2, 3]]) {
+        r(x - 1, y - 1, 4, 4, OUT); r(x, y, 2, 2, farben[i]); r(x, y, 1, 1, '#ffffff');
+      }
+      if (Math.sin(time * 3 + tx) > 0.4) { r(13, 0, 1, 3, '#ffffff'); r(12, 1, 3, 1, '#ffffff'); }
+      if (nacht) leuchten(8, 5, 8, '200,160,255', 0.18);
+      break;
+    }
+    case 'palme': {
+      k.ground();
+      schatten(4, 14, 8);
+      for (let y = 4; y < 15; y++) r(7 + Math.round(Math.sin(y * 0.35) * 1.2), y, 2, 1, y % 2 ? '#9a6232' : '#7a4a22');
+      const w = Math.round(Math.sin(time * 1.5 + tx) * 0.8);
+      for (const [dx, dy, l] of [[-1, 0, 7], [1, 0, 7], [-1, -1, 5], [1, -1, 5]]) {
+        for (let i = 0; i < l; i++) r(8 + dx * i + w, 3 + dy * (i > 2 ? 1 : 0) + Math.floor(i * i / 12), 2, 2, i % 2 ? '#3fae4a' : '#2a8a38');
+      }
+      r(6 + w, 3, 4, 3, '#2a8a38'); r(7, 5, 2, 2, '#7a4a22');
       break;
     }
     default:

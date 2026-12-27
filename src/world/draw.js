@@ -107,13 +107,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(11, 1, 1, 7, OUT);
       r(5, 8, 6, 1, OUT);
     }
-    if (['ei', 'milch', 'weizen', 'brot', 'amboss'].includes(emblem)) {   // Schild mit Zeichen (Dorfgebäude)
+    if (['ei', 'milch', 'weizen', 'brot', 'amboss', 'honig', 'leinen'].includes(emblem)) {   // Schild mit Zeichen (Dorfgebäude)
       r(3, -1, 10, 10, OUT);
       r(4, 0, 8, 8, '#f4ead0');
       if (emblem === 'ei') { r(6, 1, 4, 6, '#ffffff'); r(5, 2, 6, 4, '#ffffff'); r(9, 3, 1, 3, '#d8d0c0'); r(6, 2, 1, 1, '#ffffff'); }
       if (emblem === 'milch') { r(6, 2, 4, 5, '#d8dce8'); r(7, 1, 2, 1, '#a8acb8'); r(6, 4, 4, 1, '#4a7ad8'); }
       if (emblem === 'weizen') { for (const x of [5, 7, 9]) { r(x + 1, 3, 1, 5, '#a8801c'); r(x, 1, 3, 3, '#e8c040'); } }
       if (emblem === 'brot') { r(5, 3, 7, 3, '#c8843a'); r(6, 2, 5, 1, '#e0a050'); r(7, 3, 1, 1, '#f4d090'); r(9, 3, 1, 1, '#f4d090'); }
+      if (emblem === 'honig') { r(5, 2, 6, 5, '#e0a020'); r(6, 1, 4, 1, '#e0a020'); r(6, 3, 2, 2, '#f6d870'); r(9, 3, 1, 3, '#b07818'); r(7, 7, 2, 1, '#e0a020'); }
+      if (emblem === 'leinen') { r(5, 2, 6, 1, '#8a5a2e'); r(5, 6, 6, 1, '#8a5a2e'); r(6, 3, 4, 3, '#e8e0f4'); r(6, 4, 4, 1, '#a45ac8'); }
       if (emblem === 'amboss') { r(4, 2, 8, 2, '#4a4a58'); r(6, 4, 4, 2, '#4a4a58'); r(5, 6, 6, 1, '#4a4a58'); r(5, 2, 5, 1, '#8a8a9c'); }
     }
   };
@@ -1085,6 +1087,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'roofBrown': roof('Brown', false); break;
     case 'eaveBrown': roof('Brown', true); break;
     case 'eaveBrownMilch': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Brown', true, 'milch'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
+    case 'eaveYellowHonig': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Yellow', true, 'honig'); break;
+    case 'eavePurpleLeinen': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Purple', true, 'leinen'); break;
     case 'eaveYellowBrot': roof(ROOFS[fx.stil?.(tx, ty)] ? fx.stil(tx, ty) : 'Yellow', true, 'brot'); break;   // umgefärbt: Schild auf der neuen Dachfarbe
     case 'roofStone': roof('Stone', false); break;
     case 'eaveStone': roof('Stone', true); break;
@@ -1130,6 +1134,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
             const g = wachs === 1 ? 2 : 3;
             r(px - g + 1, py - g + 1, g * 2 - 1, g, '#3fa84a'); r(px - g + 2, py - g, g * 2 - 3, 1, '#6bd070');
             if (wachs === 3) { r(px - 2, py, 2, 2, '#e0394a'); r(px + 1, py - 1, 2, 2, '#e0394a'); r(px - 2, py, 1, 1, '#ffb0b8'); }
+          } else if (f.saat === 'saat_flachs') {                         // Flachs: dünne Halme, reif mit blauen Blüten
+            const hoch = wachs === 1 ? 3 : 5;
+            r(px, py - hoch + 1, 1, hoch, '#5ab848'); r(px - 1, py - hoch + 2, 1, hoch - 1, '#6ad050');
+            if (wachs === 3) { r(px - 1 + wind, py - hoch, 2, 2, '#6a8ae8'); r(px + wind, py - hoch, 1, 1, '#b0c8ff'); }
           } else {                                                     // Kürbis
             r(px - 1, py - 1, 3, 1, '#3fae4a'); r(px - 2, py, 1, 1, '#3fae4a');
             if (wachs >= 2) { const s = wachs === 3 ? 3 : 2; r(px - s + 1, py - s + 2, s * 2, s, wachs === 3 ? '#f08a20' : '#a8c850'); r(px, py - s + 2, 1, s, wachs === 3 ? '#c8601a' : '#88a838'); }
@@ -1288,6 +1296,8 @@ export const LOOKS = {
   dame: { hair: '#2a1a3a', skin: '#f6d2b0', top: '#c84a6a', bottom: '#7a2a4a', shoe: '#44223a', bun: true },
   matrose: { hair: '#2a2a3a', skin: '#e0a880', top: '#f4f4f4', bottom: '#2a3a67', shoe: '#222233', hat: '#2a3a67' },
   gelehrte: { hair: '#8a8aa0', skin: '#f2cfae', top: '#4a6a8a', bottom: '#3a3a5a', shoe: '#222233', glasses: true },
+  mueller: { hair: '#c8c0b0', skin: '#f2c9a0', top: '#e8dcc0', bottom: '#6a5a4a', shoe: '#3a2a1a', hat: '#f4f0e8', apron: true },
+  weberin: { hair: '#a04a2a', skin: '#f6d2b0', top: '#a45ac8', bottom: '#5a3a78', shoe: '#44334f', bun: true },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
 };
 

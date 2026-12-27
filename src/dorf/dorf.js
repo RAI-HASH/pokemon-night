@@ -3,7 +3,10 @@
 //
 // Dorf-Zustand (steht in flags.dorf und wird mitgespeichert):
 //   objekte:  [{ id, art, x, y, saat?, seit? }]   gebaute Dinge; Felder merken Saat und Pflanzzeit, Ställe die letzte Abholung
-//   erz:      { 'x,y': Zeitpunkt }                 abgebaute Erzfelsen (wachsen nach ERZ_NACHWACHSEN Minuten nach)
+//   erz:      { 'x,y': Zeitpunkt }                 abgebaute Rohstoffe (Erz, Holz, Muscheln, Kristalle; wachsen nach, siehe data/dorf/land.js)
+//   land:     { wald: true, ... }                  gekauftes Land (die Karte wird größer)
+//   stufe:    1..5                                 höchste erreichte Dorfstufe; ruhm: Ansehen aus Aufträgen
+//   auftraege: siehe src/dorf/auftraege.js;  plaene: ['goldstatue', ...] freigeschaltete Belohnungs-Deko
 //   arbeiter: { bauer: { seit } }                  eingestellte Leute und wann sie zuletzt gearbeitet haben
 //   schwert:  1..3                                 Stufe aus der Schmiede
 //   truhe:    { weizen: 4, ... }                   Farmtruhe vor der Scheune (hier legt der Bauer die Ernte hinein)
@@ -11,20 +14,21 @@
 // Umfärben: Gebäude merken objekt.dach und objekt.wand, Deko objekt.stil, das eigene Haus dorf.haus = { dach, wand }
 // Brücke und Seerose auf einem gebauten Teich merken objekt.aufTeich (reißt man sie ab, ist der Teich wieder da)
 
-import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, ERZ_NACHWACHSEN, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE } from '../../data/dorf/bauplaene.js';
+import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE, DORFSTUFEN } from '../../data/dorf/bauplaene.js';
+import { WALD, STRAND, BERG, LAND, ROHSTOFFE } from '../../data/dorf/land.js';
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
 
 const MIN = 60000;
 
 // Grundkarte: 30 breit, 24 hoch. Y = Dach (wird durch die Dachfarbe ersetzt), Ð = Haustür, κ = Marktkiste,
-// S = Bautafel, Ω = Portal, ê = Erzfelsen, - = Kies im Steinbruch.
+// S = Bautafel, ȩ = Auftragstafel, Ω = Portal, ê = Erzfelsen, - = Kies im Steinbruch. Rechts und unten: Land zum Kaufen (data/dorf/land.js).
 const GRUND = [
   '##############################',
   '#............................#',
   '#.YYYY...........f.....f.....#',
   '#.yyyy.......................#',
-  '#.HHÐHκ....S.......Ω.........#',
+  '#.HHÐHκ....S..ȩ....Ω.........#',
   '#...,,,,,,,,,,,,,,,,,,.......#',
   '#....................,.......#',
   '#...f................,....f..#',
@@ -51,10 +55,43 @@ export const DORF_PORTAL = { x: 19, y: 4 };
 export const DORF_KISTE = { x: 6, y: 4 };
 export const DORF_TAFEL = { x: 11, y: 4 };
 export const DORF_ANKUNFT = { x: 19, y: 5, dir: 'down' };   // hier kommt man aus dem Portal
+export const DORF_AUFTRAEGE = { x: 14, y: 4 };      // Auftragstafel
+export const DORF_BREITE = 44;
+export const DORF_HOEHE = 34;
+
+const grundSpeicher = new Map();
+/** Die Grundkarte samt gekauftem Land (nicht gekauft: dichter Wald, an der Grenze ein Schild). 44 x 34 Felder. */
+export function grund(dorf) {
+  const land = dorf?.land ?? {};
+  const key = Object.keys(land).filter((z) => land[z]).sort().join(',');
+  if (grundSpeicher.has(key)) return grundSpeicher.get(key);
+  const zu = (b, h) => Array.from({ length: h }, () => '#'.repeat(b));
+  const wald = land.wald ? WALD : zu(14, 24);
+  const unten = (land.strand ? STRAND : zu(30, 10)).map((r, i) => r + (land.berg ? BERG : zu(14, 10))[i]);
+  const rows = [...GRUND.map((r, i) => r + wald[i]), ...unten].map((r) => [...r]);
+  for (const [zone, l] of Object.entries(LAND)) {
+    if (land[zone]) {
+      for (const [x, y, nachbar] of l.tor) {                     // Grenze öffnen (Sand, wo Sand daneben liegt)
+        if (nachbar && !land[nachbar]) continue;
+        rows[y][x] = [rows[y][x - 1], rows[y][x + 1], rows[y - 1]?.[x], rows[y + 1]?.[x]].includes('-') ? '-' : '.';
+      }
+    } else {
+      for (const sch of l.schild) if (!sch.ueber || land[sch.ueber]) { rows[sch.y][sch.x] = 'ɀ'; break; }
+    }
+  }
+  const out = rows.map((r) => r.join(''));
+  grundSpeicher.set(key, out);
+  return out;
+}
+
+/** Darf man auf diesem Feld der Grundkarte bauen? Gras, Blumen und der Sand am Strand. */
+function bebaubar(G, x, y) {
+  const c = G[y]?.[x];
+  return c === '.' || c === 'f' || (c === '-' && y >= 24);
+}
 
 const DACH = { Green: ['R', 'r'], Blue: ['B', 'b'], Yellow: ['Y', 'y'], Purple: ['N', 'n'], Red: ['Ŕ', 'ŕ'], Brown: ['Ƀ', 'ƀ'], Stone: ['Ś', 'ś'] };
-const EMBLEM = { ei: 'ǝ', milch: 'ǜ', weizen: 'ǚ', brot: 'ǘ', amboss: 'ǖ' };
-const BEBAUBAR = new Set(['.', 'f']);
+const EMBLEM = { ei: 'ǝ', milch: 'ǜ', weizen: 'ǚ', brot: 'ǘ', amboss: 'ǖ', honig: 'Ʉ', leinen: 'Ʌ' };
 
 /** Neues, leeres Dorf mit vier Äckern vor dem Haus. */
 export function neuesDorf(now = Date.now()) {
@@ -94,7 +131,7 @@ export function anbauWunsch(art, x, y) {
   return a ? { x: x + a.felder[0][0], y: y + a.felder[0][1] } : null;
 }
 
-const SCHLUESSEL_WEGE = () => [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL].map((k) => `${k.x},${k.y + 1}`);
+const SCHLUESSEL_WEGE = () => [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, DORF_AUFTRAEGE].map((k) => `${k.x},${k.y + 1}`);
 
 /** Wo steht der Anbau? Gespeicherter Platz, sonst der erste freie der möglichen Plätze (für alte Spielstände). */
 export function anbauOrt(dorf, o) {
@@ -106,7 +143,7 @@ export function anbauOrt(dorf, o) {
   const wege = SCHLUESSEL_WEGE();
   for (const [dx, dy] of a.felder) {
     const x = o.x + dx, y = o.y + dy, key = `${x},${y}`;
-    if (BEBAUBAR.has(GRUND[y]?.[x]) && !besetzt.has(key) && !vorTueren.has(key) && !wege.includes(key)) return { x, y };
+    if (bebaubar(grund(dorf), x, y) && !besetzt.has(key) && !vorTueren.has(key) && !wege.includes(key)) return { x, y };
   }
   return null;
 }
@@ -147,24 +184,24 @@ export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne 
   const besetzt = belegt(dorf, ohne);                             // ohne: das Objekt, das gerade verschoben wird
   if (b.aufWasser) {                                              // Brücke, Seerose: nur auf Wasser (See im Dorf oder gebauter Teich)
     const da = besetzt.get(`${x},${y}`);
-    if (da ? da.art !== 'teich' : GRUND[y]?.[x] !== '~') return 'Das geht nur auf Wasser.';
+    if (da ? da.art !== 'teich' : grund(dorf)[y]?.[x] !== '~') return 'Das geht nur auf Wasser.';
     return null;
   }
   const anbau = anbauWunsch(art, x, y);
   const vorTueren = new Set(dorf.objekte.filter((o) => o !== ohne && BAUPLAENE[o.art]?.haus).map((o) => { const t = tuerVon(o); return `${t.x},${t.y + 1}`; }));
   for (const [fx, fy] of [...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])]) {   // Gebäude samt Farmtruhe oder Amboss davor
     if (vorTueren.has(`${fx},${fy}`)) return 'Vor der Tür muss Platz sein.';
-    if (!BEBAUBAR.has(GRUND[fy]?.[fx])) return 'Hier ist kein freier Bauplatz.';
+    if (!bebaubar(grund(dorf), fx, fy)) return 'Hier ist kein freier Bauplatz.';
     if (besetzt.has(`${fx},${fy}`)) return 'Hier steht schon etwas.';
     if (spieler && spieler.x === fx && spieler.y === fy) return 'Du stehst im Weg.';
     if (figuren.some((n) => n.x === fx && n.y === fy)) return 'Hier steht jemand.';
   }
   if (b.haus) {                                                 // vor der Tür muss man stehen können
     const t = tuerVon({ x, y });
-    const vor = GRUND[t.y + 1]?.[t.x];
+    const vor = grund(dorf)[t.y + 1]?.[t.x];
     if (!vor || vor === '#' || besetzt.has(`${t.x},${t.y + 1}`)) return 'Vor der Tür muss Platz sein.';
   }
-  for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL]) {   // Wege vor Haus, Portal, Kiste und Tafel bleiben frei
+  for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, DORF_AUFTRAEGE]) {   // Wege vor Haus, Portal, Kiste und Tafeln bleiben frei
     if ([...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])].some(([fx, fy]) => fx === k.x && fy === k.y + 1)) return 'Dieser Weg muss frei bleiben.';
   }
   return null;
@@ -259,19 +296,39 @@ export function reisseAb(dorf, o) {
 export function stufe(o, now = Date.now()) {
   if (!o?.saat) return -1;
   const s = SAATEN[o.saat];
-  const anteil = (now - o.seit) / (s.dauer * MIN);
+  const anteil = (now - o.seit) / (s.dauer * (o.tempo ?? 1) * MIN);
   return anteil >= 1 ? 3 : Math.min(2, Math.floor(anteil * 3));
 }
 
 /** Minuten, bis ein Feld reif ist. */
 export function restMinuten(o, now = Date.now()) {
   if (!o?.saat) return 0;
-  return Math.max(0, Math.ceil((o.seit + SAATEN[o.saat].dauer * MIN - now) / MIN));
+  return Math.max(0, Math.ceil((o.seit + SAATEN[o.saat].dauer * (o.tempo ?? 1) * MIN - now) / MIN));
 }
 
-export function pflanze(o, saat, now = Date.now()) {
+/** Säen. tempo 0.5 = doppelt so schnell (Gewächshaus in der Nähe, siehe wachsTempo). */
+export function pflanze(o, saat, now = Date.now(), tempo = 1) {
   o.saat = saat;
   o.seit = now;
+  if (tempo !== 1) o.tempo = tempo; else delete o.tempo;
+}
+
+/** Liegt ein Gebäude dieser Art höchstens "weit" Felder entfernt? */
+function inDerNaehe(dorf, o, art, weit = 4) {
+  return dorf.objekte.filter((g) => g.art === art).some((g) => o.x >= g.x - weit && o.x <= g.x + 3 + weit && o.y >= g.y - weit && o.y <= g.y + 2 + weit);
+}
+
+/** Wie schnell wächst Saat auf diesem Acker? 0.5 neben einem Gewächshaus, sonst 1. */
+export function wachsTempo(dorf, o) {
+  return dorf && inDerNaehe(dorf, o, 'gewaechshaus') ? 0.5 : 1;
+}
+
+const BLUMEN = new Set(['beet_rot', 'beet_gelb', 'beet_blau', 'beet_rosa', 'blumen', 'blumentopf', 'sonnenblumen', 'rosenbogen', 'herzhecke', 'kirschbaum', 'apfelbaum']);
+/** Imkerei: je Blume in der Nähe (bis 4 Felder) arbeiten die Bienen 8 % schneller, höchstens 60 %. */
+export function bienenTempo(dorf, o) {
+  if (!dorf) return 1;
+  const n = dorf.objekte.filter((b) => BLUMEN.has(b.art) && b.x >= o.x - 4 && b.x <= o.x + 7 && b.y >= o.y - 4 && b.y <= o.y + 6).length;
+  return Math.max(0.4, 1 - 0.08 * n);
 }
 
 /** Erntet ein reifes Feld. Gibt { item, menge } zurück oder null. */
@@ -286,17 +343,23 @@ export function ernte(o, now = Date.now()) {
 // ---------- Tiere ----------
 
 /** Wie viel Ware im Stall bereitliegt. */
-export function stallBereit(o, now = Date.now()) {
+export function stallBereit(o, now = Date.now(), dorf = null) {
   const t = TIERE[o.art];
   if (!t) return 0;
-  return Math.min(t.max, Math.floor((now - (o.seit ?? now)) / (t.alle * MIN)));
+  return Math.min(t.max, Math.floor((now - (o.seit ?? now)) / (stallTakt(o, dorf) * MIN)));
+}
+
+/** Minuten pro Stück Ware (Bienen sind mit Blumen in der Nähe schneller). */
+export function stallTakt(o, dorf = null) {
+  const t = TIERE[o.art];
+  return t.alle * (o.art === 'imkerei' ? bienenTempo(dorf, o) : 1);
 }
 
 /** Holt die Ware ab. Gibt { item, menge } zurück (menge kann 0 sein). Gestreichelte Tiere geben ein Stück extra. */
-export function stallAbholen(o, now = Date.now()) {
+export function stallAbholen(o, now = Date.now(), dorf = null) {
   const t = TIERE[o.art];
-  const n = stallBereit(o, now);
-  o.seit = n >= t.max ? now : (o.seit ?? now) + n * t.alle * MIN;
+  const n = stallBereit(o, now, dorf);
+  o.seit = n >= t.max ? now : (o.seit ?? now) + n * stallTakt(o, dorf) * MIN;
   const extra = n > 0 ? (o.bonus ?? 0) : 0;
   if (extra) delete o.bonus;
   return { item: t.ware, menge: n + extra, extra };
@@ -369,18 +432,87 @@ export function rundum(x, y) {
 
 // ---------- Steinbruch ----------
 
-/** Ist der Erzfelsen an x,y gerade da? */
+/** Ist der Rohstoff an x,y (Erz, Holzstamm, Muschel, Kristall) gerade da? */
 export function erzDa(dorf, x, y, now = Date.now()) {
+  const rs = ROHSTOFFE[grund(dorf)[y]?.[x]];
   const t = dorf.erz?.[`${x},${y}`];
-  return t == null || now - t >= ERZ_NACHWACHSEN * MIN;
+  return t == null || !rs || now - t >= rs.nach * MIN;
 }
 
-/** Erz abbauen: 1 bis 2 Stück. */
-export function bauErzAb(dorf, x, y, now = Date.now(), zufall = Math.random) {
-  if (GRUND[y]?.[x] !== 'ê' || !erzDa(dorf, x, y, now)) return 0;
+/** Rohstoff abbauen: { item, menge (1 oder 2), ton } oder null. */
+export function bauAb(dorf, x, y, now = Date.now(), zufall = Math.random) {
+  const rs = ROHSTOFFE[grund(dorf)[y]?.[x]];
+  if (!rs || !erzDa(dorf, x, y, now)) return null;
   dorf.erz ??= {};
   dorf.erz[`${x},${y}`] = now;
-  return zufall() < 0.35 ? 2 : 1;
+  return { item: rs.item, menge: zufall() < rs.viel ? 2 : 1, ton: rs.ton };
+}
+
+/** Erz abbauen (alte Schreibweise): Anzahl Stück. */
+export function bauErzAb(dorf, x, y, now = Date.now(), zufall = Math.random) {
+  return bauAb(dorf, x, y, now, zufall)?.menge ?? 0;
+}
+
+// ---------- Dorfstufen und Land ----------
+
+/** Ansehen des Dorfs: Gebautes (Preis / 20 und Zutaten), eingestellte Leute, gekauftes Land und erledigte Aufträge. */
+export function ansehen(dorf) {
+  let n = dorf.ruhm ?? 0;
+  for (const o of dorf.objekte) {
+    const b = BAUPLAENE[o.art];
+    if (b) n += Math.floor((b.preis ?? 0) / 20) + Object.values(b.kosten ?? {}).reduce((s, k) => s + k, 0) + (b.plan ? 15 : 0);
+  }
+  n += Object.keys(dorf.arbeiter ?? {}).length * 10;
+  n += Object.values(dorf.land ?? {}).filter(Boolean).length * 30;
+  return n;
+}
+
+/** Die Stufe zu so viel Ansehen. */
+export function stufeFuer(punkte) {
+  return [...DORFSTUFEN].reverse().find((s) => punkte >= s.ab);
+}
+
+/** Erreichte Stufe (sinkt nie, auch wenn man abreißt). */
+export function dorfStufe(dorf) {
+  return Math.max(dorf.stufe ?? 1, stufeFuer(ansehen(dorf)).stufe);
+}
+
+/** Neue Stufe erreicht? Merkt sie sich und gibt sie zurück (sonst null). */
+export function stufePruefen(dorf) {
+  const jetzt = stufeFuer(ansehen(dorf)).stufe;
+  if (jetzt <= (dorf.stufe ?? 1)) return null;
+  dorf.stufe = jetzt;
+  return DORFSTUFEN[jetzt - 1];
+}
+
+/** Warum man dieses Land (noch) nicht kaufen kann, oder null. */
+export function landFehler(dorf, zone, geld) {
+  const l = LAND[zone];
+  if (!l) return 'Unbekanntes Land.';
+  if (dorf.land?.[zone]) return 'Das gehört dir schon.';
+  if (dorfStufe(dorf) < l.stufe) return `Ab Stufe ${l.stufe} (${DORFSTUFEN[l.stufe - 1].name}).`;
+  if (l.braucht && !l.braucht.some((z) => dorf.land?.[z])) return `Erst ${l.braucht.map((z) => LAND[z].name).join(' oder ')} kaufen.`;
+  if (geld < l.preis) return `Dir fehlen ${l.preis - geld} Münzen.`;
+  return null;
+}
+
+export function kaufeLand(dorf, zone) {
+  dorf.land = { ...dorf.land, [zone]: true };
+}
+
+/**
+ * Alte Spielstände: steht etwas auf dem Platz der Auftragstafel, wird es daneben gestellt
+ * (passt es nirgends hin, wird es abgerissen). Gibt { o, geld } zurück oder null.
+ */
+export function tafelFreiraeumen(dorf) {
+  const o = objektAuf(dorf, DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y);
+  if (!o) return null;
+  const plaetze = [];
+  for (let y = 1; y < 23; y++) for (let x = 1; x < 29; x++) plaetze.push([x, y]);
+  plaetze.sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.y) - Math.hypot(b[0] - o.x, b[1] - o.y));
+  const ziel = plaetze.find(([x, y]) => !bauFehler(dorf, o.art, x, y, { ohne: o }));
+  if (ziel) { verschiebe(dorf, o, ...ziel); return { o, geld: 0 }; }
+  return { o, geld: reisseAb(dorf, o) };
 }
 
 // ---------- Herstellen ----------
@@ -419,8 +551,9 @@ export function arbeiterTick(dorf, items, now = Date.now()) {
   const a = dorf.arbeiter ?? {};
   if (a.bauer) a.bauer.seit = now;
   const werk = {};
-  for (const [wer, rezept] of [['baecker', 'brot'], ['schmied', 'eisen']]) {
-    if (!a[wer]) continue;
+  for (const [wer, def] of Object.entries(ARBEITER)) {            // Bäcker, Müller, Weberin, Schmied: jeder hat sein Rezept
+    const rezept = def.rezept;
+    if (!rezept || !a[wer]) continue;
     const takt = ARBEITER[wer].alle * MIN;
     let n = Math.floor((now - a[wer].seit) / takt);
     a[wer].seit += n * takt;
@@ -459,7 +592,7 @@ export function arbeitsplatz(dorf, wer) {
  * @param {object} opts    id: Karten-Id, besuch: true = Dorf eines anderen (nur ansehen), now
  */
 export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now = Date.now() } = {}) {
-  const rows = GRUND.map((r) => [...r]);
+  const rows = grund(dorf).map((r) => [...r]);
   const [dach, kante] = DACH[dorf.haus?.dach] ?? DACH[profil?.dach] ?? DACH.Yellow;
   for (let x = 2; x <= 5; x++) { rows[2][x] = dach; rows[3][x] = kante; }
   const interact = {};
@@ -471,12 +604,15 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
   interact[k(DORF_KISTE.x, DORF_KISTE.y)] = { dorf: 'markt', besuch };
   interact[k(DORF_TAFEL.x, DORF_TAFEL.y)] = { dorf: 'bauen', besuch };
   interact[k(DORF_PORTAL.x, DORF_PORTAL.y)] = { portal: true };
+  interact[k(DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y)] = { dorf: 'auftraege', besuch };
+  for (const [zone, l] of Object.entries(LAND)) for (const sch of l.schild) if (rows[sch.y][sch.x] === 'ɀ') interact[k(sch.x, sch.y)] = { dorf: 'land', zone, besuch };
 
-  for (let y = 0; y < rows.length; y++) {                       // Steinbruch: abgebaute Felsen sind Geröll
+  for (let y = 0; y < rows.length; y++) {                       // Rohstoffe: abgebaut sind sie Geröll, Baumstumpf, leerer Sand ...
     for (let x = 0; x < rows[y].length; x++) {
-      if (rows[y][x] !== 'ê') continue;
-      if (!erzDa(dorf, x, y, now)) rows[y][x] = 'ë';
-      else interact[k(x, y)] = { dorf: 'erz', x, y, besuch };
+      const rs = ROHSTOFFE[rows[y][x]];
+      if (!rs) continue;
+      if (!erzDa(dorf, x, y, now)) rows[y][x] = rs.leer;
+      else interact[k(x, y)] = { dorf: 'rohstoff', x, y, besuch };
     }
   }
 
@@ -550,4 +686,4 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
 }
 
 /** Nur für Tests: die Grundkarte. */
-export const DORF_GRUND = GRUND;
+export const DORF_GRUND = grund({});

@@ -5,12 +5,12 @@
 //
 // Die Regeln (Ernten, Säen, Truhe, Wege) stehen in dorf.js; hier wird nur entschieden, wer wann wohin geht, und gezeichnet.
 
-import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln } from './dorf.js';
+import { stufe, ernte, pflanze, inTruhe, truheAnzahl, wegSuchen, rundum, anbauOrt, tuerVon, streicheln, wachsTempo } from './dorf.js';
 import { SAATEN, KORB_VOLL, SPRUECHE, TIER_LAUTE, ARBEITER, BAUPLAENE, DORF_ITEMS, TIERE } from '../../data/dorf/bauplaene.js';
 import { drawPerson } from '../world/draw.js';
 import { zeichneTier } from './tierbild.js';
 import {
-  zeichneZwerg, zeichneSchmiede, zeichneSchornstein, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
+  zeichneZwerg, zeichneSchmiede, zeichneMuehle, zeichneGewaechshaus, zeichneBienen, zeichneSchornstein, zeichneKorb, WARENFARBE, zeichneGlut, zeichneTruheOffen, zeichneBlase, zeichneHerz,
 } from './dorfbilder.js';
 import { beep, muh, gack } from '../core/audio.js';
 
@@ -256,7 +256,7 @@ export class DorfLeben {
       const saat = vorher && (items[vorher] ?? 0) > 0 ? vorher : Object.keys(SAATEN).filter((s) => (items[s] ?? 0) > 0).sort((x, y) => items[y] - items[x])[0];
       if (saat) {
         items[saat] -= 1;
-        pflanze(o, saat);
+        pflanze(o, saat, Date.now(), wachsTempo(d, o));
         for (let i = 0; i < 4; i++) this.teile.push({ art: 'krume', x: o.x + 0.5, y: o.y + 0.6, vx: zufall(-1.2, 1.2), vy: zufall(-2.2, -1), t: 0, dauer: 0.45 });
       }
     }
@@ -438,9 +438,18 @@ export class DorfLeben {
       t.x += t.vx * dt;
       t.y += t.vy * dt;
       if (t.art === 'funke' || t.art === 'krume') t.vy += 9 * dt;
+      if (t.art === 'konfetti') { t.vy += 3 * dt; t.vx *= 0.98; }
       if (t.art === 'herz') t.vx *= 0.97;
     }
     this.teile = this.teile.filter((t) => t.t < t.dauer);
+  }
+
+  /** Kleines Fest (neue Dorfstufe, Land gekauft): bunte Schnipsel rund um die Figur. */
+  konfetti() {
+    const p = this.w?.p;
+    if (!p) return;
+    const farben = ['#ff6a6a', '#ffd84a', '#6ae06a', '#6ab0ff', '#e080ff', '#ffffff'];
+    for (let i = 0; i < 60; i++) this.teile.push({ art: 'konfetti', x: p.x + 0.5 + zufall(-0.3, 0.3), y: p.y + zufall(-0.2, 0.3), vx: zufall(-3.5, 3.5), vy: zufall(-5.5, -2), t: -zufall(0, 0.4), dauer: zufall(1.6, 2.6), farbe: farben[i % farben.length] });
   }
 
   // ---------------- Zeichnen ----------------
@@ -475,7 +484,10 @@ export class DorfLeben {
     const sx = (x) => Math.round(x * T - camX), sy = (y) => Math.round(y * T - camY);
     const zwerg = this.npc('schmied');
     for (const o of d.objekte) {
-      if (BAUPLAENE[o.art]?.eigenbau) out.push({ y: o.y + 2, draw: () => zeichneSchmiede(ctx, sx(o.x), sy(o.y), T, zeit, { glut: zwerg?.drin ? 1 : zwerg?.arbeit ? 0.6 : 0.35 }) });
+      if (o.art === 'schmiede') out.push({ y: o.y + 2, draw: () => zeichneSchmiede(ctx, sx(o.x), sy(o.y), T, zeit, { glut: zwerg?.drin ? 1 : zwerg?.arbeit ? 0.6 : 0.35 }) });
+      if (o.art === 'muehle') out.push({ y: o.y + 2, draw: () => zeichneMuehle(ctx, sx(o.x), sy(o.y), T, zeit) });
+      if (o.art === 'gewaechshaus') out.push({ y: o.y + 2, draw: () => zeichneGewaechshaus(ctx, sx(o.x), sy(o.y), T, zeit) });
+      if (o.art === 'imkerei') out.push({ y: o.y + 3.5, draw: () => zeichneBienen(ctx, sx(o.x + 0.6), sy(o.y + 3.3), T, zeit, 5) });
       if (o.art === 'baeckerei') out.push({ y: o.y + 2, draw: () => zeichneSchornstein(ctx, sx(o.x), sy(o.y), T) });
       if (o.art === 'schmiede' && zwerg?.arbeit) {
         const amb = anbauOrt(d, o);
@@ -503,6 +515,7 @@ export class DorfLeben {
             ctx.globalAlpha = 1;
           }
           if (t.art === 'herz') zeichneHerz(ctx, x, y, T, Math.min(1, a * 1.6));
+          if (t.art === 'konfetti') { ctx.globalAlpha = Math.min(1, a * 2); ctx.fillStyle = t.farbe; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u * (1 + (Math.sin(t.t * 12 + t.vx) > 0))), Math.ceil(u)); ctx.globalAlpha = 1; }
           if (t.art === 'text') {
             ctx.globalAlpha = Math.min(1, a * 2);
             ctx.font = `bold ${Math.round(T * 0.36)}px "Trebuchet MS", Arial, sans-serif`;
