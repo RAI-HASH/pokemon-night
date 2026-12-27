@@ -7,6 +7,11 @@ import { THEMEN, KARTEN } from '../../data/story/dorfleben.js';
 import { baueHaus } from './hausbau.js';
 
 const HAUS = ['YYYY', 'yyyy', 'HHDH'];
+const SCHILD = {
+  bibliothek: (ort) => [`Bibliothek von ${ort}`, 'Alte Bücher über die Mythen der Region.'],
+  gasthof: () => ['Gasthof „Zur Rast“', 'Hier ruhen sich Reisende und ihre Monster aus.'],
+  rast: () => ['Rasthaus', 'Müde? Hier dürfen Reisende sich kostenlos ausruhen.'],
+};
 const BODEN = new Set(['grass', 'snow', 'sand', 'ash', 'ruinFloor', 'forestFloor', 'flower']);
 
 /** Felder, die belegt sind (Figuren, Schilder, Türen, Funde, Szenen ...) und frei bleiben müssen. */
@@ -30,13 +35,15 @@ function belegteFelder(map) {
  * Baut zusätzliche Häuser in eine Karte.
  * @param {object} map  fertige Stadtkarte
  * @param {string[]} rollen  z. B. ['bibliothek', 'wohn', 'sammler']
+ * @param {string[]} ankuenfte  Felder "x,y", auf denen man aus anderen Karten ankommt (bleiben frei)
  * @returns {{ map: object, innen: object[], gebaut: string[] }}
  */
-export function verdichte(map, rollen) {
+export function verdichte(map, rollen, ankuenfte = []) {
   const g = map.rows.map((r) => [...r]);
   const H = g.length, W = g[0].length;
   const name = (x, y) => TILE_INFO[g[y]?.[x]]?.name;
   const belegt = belegteFelder(map);
+  for (const k of ankuenfte) belegt.add(k);                         // hier kommt man aus anderen Karten an
   const frei = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && BODEN.has(name(x, y)) && !belegt.has(`${x},${y}`);
   const innen_ = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2;
   // Deko-Baum mitten im Ort (nicht am Rand, nicht Teil eines Waldstücks am Rand): darf für ein Haus weichen
@@ -106,9 +113,9 @@ export function verdichte(map, rollen) {
     const id = `${map.id}_${rolle}${nr}`;
     const raum = baueHaus(rolle, { id, ort: ortName, back: { map: map.id, x: tx, y: ty + 1, dir: 'down' }, texte, nr: nr + rollen.length });
     warps[`${tx},${ty}`] = { map: id, ...raum.eingang };
-    if (rolle === 'bibliothek' || rolle === 'gasthof') {           // Schild neben der Tür
+    if (rolle === 'bibliothek' || rolle === 'gasthof' || rolle === 'rast') {           // Schild neben der Tür
       const sx = x0 - 1 >= 1 && frei(x0 - 1, ty + 1) ? x0 - 1 : x0 + 4;
-      if (frei(sx, ty + 1)) { g[ty + 1][sx] = 'S'; interact[`${sx},${ty + 1}`] = [rolle === 'bibliothek' ? `Bibliothek von ${ortName}` : `Gasthof „Zur Rast“`, rolle === 'bibliothek' ? 'Alte Bücher über die Mythen der Region.' : 'Hier ruhen sich Reisende und ihre Monster aus.']; }
+      if (frei(sx, ty + 1)) { g[ty + 1][sx] = 'S'; interact[`${sx},${ty + 1}`] = SCHILD[rolle](ortName); }
     }
     for (let y = y0 - 1; y <= y0 + 4; y++) for (let x = x0 - 1; x <= x0 + 4; x++) belegt.add(`${x},${y}`);
     innen.push(raum);
@@ -122,7 +129,8 @@ export function verdichteStaedte(liste, maps) {
   const fehlend = {};
   for (const [id, rollen] of Object.entries(liste)) {
     if (!maps[id]) { fehlend[id] = rollen; continue; }
-    const { map, innen, gebaut } = verdichte(maps[id], rollen);
+    const ankuenfte = Object.values(maps).flatMap((m) => Object.values(m.warps ?? {})).filter((w) => w.map === id).map((w) => `${w.x},${w.y}`);
+    const { map, innen, gebaut } = verdichte(maps[id], rollen, ankuenfte);
     maps[id] = map;
     for (const r of innen) maps[r.id] = r;
     if (gebaut.length < rollen.length) fehlend[id] = rollen.slice(gebaut.length);

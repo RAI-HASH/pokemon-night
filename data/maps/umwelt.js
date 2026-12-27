@@ -63,6 +63,14 @@ export const HIDDEN_ITEMS = {
   frostzinne: [['goldstein', 1]],
   aeternum: [['lebenssaft', 2], ['goldstein', 1]],
   nachtgipfel: [['goldstein', 2]],
+  // Wildnis-Wege (werden erst später gebaut, siehe mitFunden)
+  moosweg: [['heilbeere', 2], ['gegengift', 1]],
+  klippenpfad: [['kraftelixier', 1], ['silberstein', 1]],
+  geroellsteig: [['erdstein', 1], ['hyperheiler', 1]],
+  schilfpfad: [['flutstein', 1], ['lebenssaft', 1]],
+  glutsteig: [['brandsalbe', 2], ['goldstein', 1]],
+  eiswindweg: [['weckglocke', 1], ['mondstein', 1]],
+  sternenpfad: [['goldstein', 2], ['lebenssaft', 2]],
 };
 // Freier Boden: begehbar, ohne Fähigkeit, ohne Rutsch-, Wind- oder Schadensfeld, kein Weg (Wege sind zu offensichtlich)
 const isGround = (c) => {
@@ -88,6 +96,14 @@ function spotsFor(m, n) {
   const out = [];
   for (const c of cand) if (out.every((o) => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) > 6)) out.push(c);
   return out.slice(0, n);
+}
+
+/** Nur die versteckten Fundstücke (für Karten, die erst nach withUmwelt entstehen, z. B. Wildnis-Wege). */
+export function mitFunden(m) {
+  if (!HIDDEN_ITEMS[m.id] || m.hidden) return m;
+  const found = spotsFor(m, HIDDEN_ITEMS[m.id].length);
+  if (!found.length) return m;
+  return { ...m, hidden: Object.fromEntries(found.map(([x, y], i) => [`${x},${y}`, { item: HIDDEN_ITEMS[m.id][i][0], n: HIDDEN_ITEMS[m.id][i][1], id: `fund_${m.id}_${i}` }])) };
 }
 
 /** Wendet Klima, Nacht-Monster und Beerenbüsche auf eine Karte an (gibt eine neue Karte zurück). */

@@ -20,3 +20,19 @@ export const STADTHAEUSER = {
   hochwind: ['sammler', 'gasthof', 'wohn'],
   schneeglanz: ['bibliothek', 'sammler', 'gasthof'],
 };
+
+// Rasthäuser an Routen und Wildnis-Wegen (Rolle 'rast': Bett zum Ausruhen, eine Bewohnerin erzählt von der Gegend)
+export const ROUTENHAEUSER = {
+  route2: ['rast'],
+  route3: ['rast'],
+  route4: ['rast', 'sammler'],
+  route5: ['rast'],
+  route6: ['rast', 'sammler'],
+  frostpfad: ['rast'],
+  moosweg: ['rast'],
+  klippenpfad: ['rast'],
+  geroellsteig: ['sammler'],
+  schilfpfad: ['rast'],
+  glutsteig: ['rast'],
+  eiswindweg: ['rast'],
+};

@@ -227,7 +227,7 @@ export class Game {
     if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
     if (entry.gasthof) {                                             // Gasthof: ausruhen heilt das Team (ohne Pflegehaus-Maschine)
-      this.dialog.open(['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du ruhst dich mit deinen Monstern aus ...'], () => {
+      this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du ruhst dich mit deinen Monstern aus ...'], () => {
         healAll(this.party); jingle();
         this.dialog.open('Gut geschlafen! Deine Monster sind wieder fit.');
         this.save();

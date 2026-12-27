@@ -45,7 +45,7 @@ import { safari, safaritor } from './safari.js';
 import geheimbasis from './geheimbasis.js';
 import steinhaendler from './steinhaendler.js';
 import schlafkammer from './schlafkammer.js';
-import { withUmwelt } from './umwelt.js';
+import { withUmwelt, mitFunden } from './umwelt.js';
 import { belebe } from '../../src/world/leben.js';
 import { ORTE } from './orte.js';
 import { baueOrte, findeAnschluss } from '../../src/world/ortbau.js';
@@ -57,7 +57,7 @@ import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
 import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
-import { STADTHAEUSER } from './stadthaeuser.js';
+import { STADTHAEUSER, ROUTENHAEUSER } from './stadthaeuser.js';
 import { verdichteStaedte } from '../../src/world/verdichten.js';
 
 // Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
@@ -88,7 +88,9 @@ for (const o of ORTE) if (MAPS[o.id]) MAPS[o.id] = mitWahrzeichen(platziereGeber
 export const WILDNIS_FEHLEND = baueWildnisse(WILDNISSE, MAPS, findeAnschluss);
 
 // Städte verdichten: mehr Häuser mit Rollen (data/maps/stadthaeuser.js, Bauplan: src/world/verdichten.js)
+for (const id of Object.keys(MAPS)) MAPS[id] = mitFunden(MAPS[id]);   // versteckte Funde auf den Wildnis-Wegen
 export const STADTHAEUSER_FEHLEND = verdichteStaedte(STADTHAEUSER, MAPS);
+export const ROUTENHAEUSER_FEHLEND = verdichteStaedte(ROUTENHAEUSER, MAPS);   // Rasthäuser an den Routen
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);

@@ -150,6 +150,16 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
     if (c === 'I') raum.interact[`${x},${y}`] = ['Es riecht nach Suppe.'];
   }));
 
+  if (rolle === 'rast') {                                               // Rasthaus an der Route: im Bett ausruhen heilt das Team
+    raum.name = `Rasthaus (${ort})`;
+    raum.npcs = [{ x: 3, y: 3, dir: 'down', look: wahl(['granny', 'dame', 'bauer', 'wanderer'], id, 5),
+      text: ['Willkommen im Rasthaus!', 'Leg dich ruhig ins Bett, wenn deine Monster müde sind.', satz(6)[0] ?? 'Gute Reise!'] }];
+    rows.forEach((r, y) => [...r].forEach((c, x) => {
+      const davor = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => '_x'.includes(rows[y + dy]?.[x + dx] ?? 'w'));
+      if (c === 'c' && davor) raum.interact[`${x},${y}`] = { gasthof: true, text: ['Ein frisch bezogenes Bett.', 'Du legst dich mit deinen Monstern kurz hin ...'] };
+    }));
+  }
+
   if (rolle === 'sammler') {
     const w = wahl(WUENSCHE, id, 2);
     const gibt = wahl(BELOHNUNGEN, id, 3);

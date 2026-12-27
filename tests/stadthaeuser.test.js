@@ -75,3 +75,17 @@ test('Grundrisse: Ankunft liegt frei über der Fußmatte, alle Zeilen gleich lan
     for (const n of r.npcs) assert.ok(['_', 'x'].includes(r.rows[n.y][n.x]), `${rolle} ${nr}: Figur ${n.x},${n.y} steht auf ${r.rows[n.y][n.x]}`);
   }
 });
+
+test('Routen: Rasthäuser mit Bett zum Ausruhen, versteckte Funde auf den Wildnis-Wegen', async () => {
+  const { ROUTENHAEUSER_FEHLEND } = await import('../data/maps/index.js');
+  const rast = Object.values(MAPS).filter((m) => /_rast\d+$/.test(m.id));
+  assert.ok(rast.length >= 6, `nur ${rast.length} Rasthäuser`);
+  for (const m of rast) assert.ok(Object.values(m.interact).some((e) => e?.gasthof), `${m.id}: kein Bett zum Ausruhen`);
+  assert.ok(Object.keys(ROUTENHAEUSER_FEHLEND).length <= 5);
+  const ids = new Set();
+  for (const w of ['moosweg', 'klippenpfad', 'geroellsteig', 'schilfpfad', 'glutsteig', 'eiswindweg', 'sternenpfad']) {
+    const h = Object.values(MAPS[w].hidden ?? {});
+    assert.ok(h.length >= 1, `${w}: nichts versteckt`);
+    for (const f of h) { assert.ok(ITEMS[f.item], `${w}: ${f.item} gibt es nicht`); assert.ok(!ids.has(f.id)); ids.add(f.id); }
+  }
+});
