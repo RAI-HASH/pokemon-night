@@ -66,7 +66,7 @@ export default {
   plates: {
     '26,22': { flag: 'wurzel_schalter', text: 'Klick! In der Eingangshalle hebt sich ein Gitter.' },
   },
-  gegner: [[11, 21], [17, 21], [23, 16], [26, 18], [16, 14], [12, 9]],
+  gegner: [[11, 21, 'schatten'], [17, 21, 'hopser'], [23, 16, 'hopser'], [26, 18, 'spucker'], [16, 14, 'spucker'], [12, 9, 'schatten']],   // [x, y, Art] (src/abenteuer/abenteuer.js, GEGNER_ARTEN)
   boss: { x: 14, y: 3, flag: 'wurzel_boss' },
   npcs: [],
   events: [

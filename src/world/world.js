@@ -37,6 +37,7 @@ export class World {
       x: player.x, y: player.y, dir: player.dir,
       fromX: player.x, fromY: player.y,
       moving: false, progress: 0, stepCount: 0, turnTimer: 0,
+      fx: player.x, fy: player.y,           // frei laufend (Abenteuer): genaue Position mit Kommastellen
     };
   }
 
@@ -155,6 +156,7 @@ export class World {
     if (this.map.warps?.[key] || this.map.interact?.[key] || this.map.gates?.[key] || this.map.plates?.[key] || this.map.hidden?.[key]) return false;
     const p = this.p;
     if ((p.x === x && p.y === y) || (p.fromX === x && p.fromY === y)) return false;
+    if (this.abenteuer && Math.abs(p.fx - x) < 0.95 && Math.abs(p.fy - y) < 0.95) return false;   // frei laufend: auch nicht halb in die Figur
     if (this.npcs.some((o) => o !== n && ((o.x === x && o.y === y) || (o.fromX === x && o.fromY === y && o.moving)))) return false;
     for (const [dx, dy] of Object.values(VEC)) {                       // neben Türen bleiben die Wege frei
       if (this.map.warps?.[`${x + dx},${y + dy}`]) return false;
@@ -169,9 +171,10 @@ export class World {
     if (p.turnTimer > 0) p.turnTimer -= dt;
     if (this.hintCooldown > 0) this.hintCooldown -= dt;
 
-    // A = mit dem Feld vor dir interagieren
-    if (!p.moving && input.consume('a')) {
-      const [dx, dy] = VEC[p.dir];
+    // A = mit dem Feld vor dir interagieren (im Abenteuer auch im Laufen)
+    if ((this.abenteuer ? !p.sprung && !p.rutsch : !p.moving) && input.consume('a')) {
+      const [fx, fy] = this.vorne();
+      const dx = fx - p.x, dy = fy - p.y;
       const gate = this.gateAt(p.x + dx, p.y + dy);
       if (gate && !this.can(gate.requires)) {
         this.onBlocked?.(gate);
@@ -204,9 +207,9 @@ export class World {
       }
     }
 
-    if (this.abenteuer) {
-      this.abenteuer.update(dt, this);
-      if (this.abenteuer.gesperrt()) return;                           // beim Schlagen stehen bleiben
+    if (this.abenteuer) {                                              // Abenteuer: frei laufen und kämpfen (src/abenteuer/)
+      this.abenteuer.update(dt, this, input);
+      return;
     }
 
     // B gehalten = rennen
@@ -295,9 +298,16 @@ export class World {
     return stop;
   }
 
+  /** Das Feld, auf das du schaust (A spricht es an): das Nachbarfeld des Feldes unter deinen Füßen. */
+  vorne() {
+    const p = this.p;
+    const [dx, dy] = VEC[p.dir];
+    return [p.x + dx, p.y + dy];
+  }
+
   /** Setzt die Figur sofort auf ein Feld (z. B. zurück zum Start nach einer Niederlage). */
   teleport({ x, y, dir }) {
-    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null });
+    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null, fx: x, fy: y, sprung: null, rutsch: null, jump: false, sicher: { x, y } });
   }
 
   /** Was gespeichert werden muss. */
@@ -308,8 +318,9 @@ export class World {
 
   render(ctx, W, H, T) {
     const p = this.p;
-    const rx = p.moving ? p.fromX + (p.x - p.fromX) * p.progress : p.x;
-    const ry = p.moving ? p.fromY + (p.y - p.fromY) * p.progress : p.y;
+    const frei = !!this.abenteuer;                                     // Abenteuer: freie Position statt Feld + Schritt
+    const rx = frei ? p.fx : p.moving ? p.fromX + (p.x - p.fromX) * p.progress : p.x;
+    const ry = frei ? p.fy : p.moving ? p.fromY + (p.y - p.fromY) * p.progress : p.y;
 
     // Kamera folgt dem Spieler, bleibt aber innerhalb der Karte
     const mapW = this.w * T;
@@ -318,8 +329,9 @@ export class World {
     let camY = (ry + 0.5) * T - H / 2;
     camX = mapW <= W ? -(W - mapW) / 2 : Math.min(Math.max(camX, 0), mapW - W);
     camY = mapH <= H ? -(H - mapH) / 2 : Math.min(Math.max(camY, 0), mapH - H);
-    camX = Math.round(camX);
-    camY = Math.round(camY);
+    const [wx, wy] = this.abenteuer?.wackel(T) ?? [0, 0];              // Boss-Treffer: Bild wackelt
+    camX = Math.round(camX) + wx;
+    camY = Math.round(camY) + wy;
 
     ctx.fillStyle = '#0b0b14';
     ctx.fillRect(0, 0, W, H);

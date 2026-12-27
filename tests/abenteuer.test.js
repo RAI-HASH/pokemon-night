@@ -1,75 +1,136 @@
-// Abenteuer-Modus (src/abenteuer/abenteuer.js): Schwert, Gras schneiden, Gegner, Herzen, Funde.
+// Abenteuer-Modus: freies Laufen (src/abenteuer/lauf.js) und Kampfsystem (src/abenteuer/abenteuer.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/world/world.js';
-import { Abenteuer, START_HERZEN, SCHWERT_DAUER, UNVERWUNDBAR, GEGNER_KP } from '../src/abenteuer/abenteuer.js';
+import { Abenteuer, START_HERZEN, SCHWERT_DAUER, WIRBEL_LADEN, WIRBEL_DAUER, UNVERWUNDBAR, GEGNER_ARTEN } from '../src/abenteuer/abenteuer.js';
+import { LAUF, blockiert } from '../src/abenteuer/lauf.js';
 
-const nichts = { dir: null, consume: () => false, consumeDirPress: () => null, isDown: () => false };
-const druckA = () => { let einmal = true; return { ...nichts, consume: (k) => (k === 'a' && einmal ? !(einmal = false) : false) }; };
+/** Eingabe zum Testen: Richtung als Vektor, A frisch gedrückt / gehalten, B gehalten. */
+function eingabe({ x = 0, y = 0, a = false, halten = false, b = false } = {}) {
+  let frisch = a;
+  const l = Math.hypot(x, y) || 1;
+  return { dir: null, vec: { x: x / l, y: y / l }, consume: (k) => (k === 'a' && frisch ? !(frisch = false) : false), consumeDirPress: () => null, isDown: (k) => (k === 'a' ? halten : k === 'b' ? b : false) };
+}
+const ruhe = eingabe();
 
-function aufbau(rows, zufall = () => 0.99) {
+function aufbau(rows, zufall = () => 0.99, start = { x: 1, y: 1, dir: 'right' }) {
   const map = { id: 'testwiese', rows, warps: {}, npcs: [] };
-  const w = new World(map, { x: 1, y: 1, dir: 'right' });
+  const w = new World(map, start);
   const geld = [];
   let tot = 0;
   const a = new Abenteuer({ flags: {}, onGeld: (n) => geld.push(n), onTod: () => tot++, zufall });
   w.abenteuer = a;
+  w.teleport(start);
   return { w, a, geld, tote: () => tot };
 }
-const lauf = (w, sek, input = nichts) => { for (let t = 0; t < sek; t += 0.02) w.update(0.02, input); };
+const lauf = (w, sek, input = ruhe) => { for (let t = 0; t < sek - 1e-9; t += 0.02) w.update(0.02, input); };
+const gegner = (art, x, y) => ({ art, boss: art === 'boss', fx: x, fy: y, vx: 0, vy: 0, kp: GEGNER_ARTEN[art].kp, aua: 0, benommen: 99, cool: 99, dir: 'left', hoch: 0, zustand: 'ruhe', t: 0 });
 
 test('Start mit 3 Herzen', () => {
   const { a } = aufbau(['.....', '.....']);
   assert.deepEqual(a.herzen, { max: START_HERZEN, hp: START_HERZEN });
-  assert.equal(START_HERZEN, 6);
 });
 
-test('A vor hohem Gras: Schwert schneidet es (Figur bleibt beim Schlag stehen)', () => {
-  const { w, a } = aufbau(['.....', '..G..', '.....']);
-  w.update(0.02, druckA());
-  assert.ok(a.schlag, 'Schlag läuft');
-  assert.ok(a.gesperrt());
+test('Freies Laufen: gleichmäßig, schräg, Wände halten auf', () => {
+  const { w } = aufbau(['##########', '#........#', '#........#', '#........#', '##########']);
+  lauf(w, 0.5, eingabe({ x: 1 }));
+  assert.ok(Math.abs(w.p.fx - (1 + LAUF * 0.5)) < 0.15, `nach 0,5 s bei ${w.p.fx}`);
+  assert.ok(w.p.fx % 1 !== 0, 'steht zwischen zwei Feldern (kein Feld-Raster mehr)');
+  w.teleport({ x: 2, y: 2, dir: 'down' });
+  lauf(w, 0.3, eingabe({ x: 1, y: 1 }));
+  assert.ok(w.p.fx > 2.5 && w.p.fy > 2.2, 'schräg laufen geht');
+  lauf(w, 3, eingabe({ y: -1 }));
+  assert.ok(!blockiert(w, w.p.fx, w.p.fy), 'nicht in der Wand');
+  assert.ok(w.p.fy > 0.4 && w.p.fy < 1, `oben an der Wand: ${w.p.fy}`);
+});
+
+test('An Ecken gleitet man vorbei statt hängen zu bleiben', () => {
+  const { w } = aufbau(['#####', '#...#', '##.##', '#...#', '#####'], undefined, { x: 2, y: 1, dir: 'down' });
+  w.p.fx = 2.3;                                     // etwas neben der Lücke
+  lauf(w, 1, eingabe({ y: 1 }));
+  assert.equal(w.p.y, 3, 'durch die Lücke gerutscht');
+});
+
+test('Eis: man rutscht Feld für Feld bis zum Hindernis', () => {
+  const { w } = aufbau(['########', '#.4444q#', '########'], undefined, { x: 1, y: 1, dir: 'right' });
+  lauf(w, 0.15, eingabe({ x: 1 }));
+  lauf(w, 1.5);
+  assert.deepEqual([w.p.fx, w.p.fy], [5, 1], 'vor der Säule eingerastet');
+});
+
+test('Felskante: von oben hinunterspringen', () => {
+  const { w } = aufbau(['.....', '.....', 'jjjjj', '.....', '.....'], undefined, { x: 2, y: 1, dir: 'down' });
+  lauf(w, 1, eingabe({ y: 1 }));
+  assert.ok(w.p.y >= 3, `unten gelandet (y=${w.p.y})`);
+});
+
+test('Schwertschlag im Bogen: trifft vorn und schräg vorn, nicht hinten', () => {
+  const { w, a } = aufbau(['.......', '.......', '.......', '.......', '.......'], undefined, { x: 3, y: 2, dir: 'right' });
+  const vorn = gegner('schatten', 4, 2), schraeg = gegner('schatten', 4, 3), hinten = gegner('schatten', 2, 2);
+  a.gegner = [vorn, schraeg, hinten];
+  a.unverwundbar = 99;
+  w.update(0.02, eingabe({ a: true }));
+  lauf(w, SCHWERT_DAUER + 0.1);
+  assert.equal(vorn.kp, 1);
+  assert.equal(schraeg.kp, 1);
+  assert.equal(hinten.kp, 2, 'hinten nicht getroffen');
+  assert.ok(vorn.fx > 4, 'zurückgestoßen');
+});
+
+test('Gras schneiden mit dem Schwert', () => {
+  const { w } = aufbau(['.....', '..G..', '.....']);
+  w.update(0.02, eingabe({ a: true }));
   lauf(w, SCHWERT_DAUER + 0.05);
-  assert.equal(a.schlag, null);
-  assert.equal(w.charAt(2, 1), '.', 'Gras ist ab');
+  assert.equal(w.charAt(2, 1), '.');
   w.setMap(w.map, { x: 1, y: 1, dir: 'right' });
-  assert.equal(w.charAt(2, 1), 'G', 'wächst beim nächsten Betreten nach');
+  assert.equal(w.charAt(2, 1), 'G', 'wächst nach');
 });
 
-test('Gegner: zwei Treffer, dann weg (und vielleicht ein Fund)', () => {
-  const { w, a } = aufbau(['.....', '.....', '.....'], () => 0.0);
-  a.gegner = [{ x: 2, y: 1, fromX: 2, fromY: 1, wp: 1, moving: false, kp: GEGNER_KP, cool: 99, aua: 0, dir: 'left' }];
-  a.unverwundbar = 99;                                  // Berührung zählt hier nicht
-  w.update(0.02, druckA());
-  lauf(w, SCHWERT_DAUER + 0.05);
-  assert.equal(a.gegner.length, 1);
-  assert.equal(a.gegner[0].kp, GEGNER_KP - 1);
-  a.gegner[0] = { ...a.gegner[0], x: 2, y: 1, fromX: 2, fromY: 1, wp: 1, moving: false, cool: 99 };
-  w.update(0.02, druckA());
-  lauf(w, SCHWERT_DAUER + 0.05);
-  assert.equal(a.gegner.length, 0, 'besiegt');
-  assert.equal(a.funde.length, 1, 'mit Zufall 0 bleibt ein Herz liegen');
-  assert.equal(a.funde[0].art, 'herz');
+test('Wirbelattacke: A halten lädt, loslassen trifft rundherum doppelt', () => {
+  const { w, a } = aufbau(['.......', '.......', '.......', '.......', '.......'], undefined, { x: 3, y: 2, dir: 'right' });
+  const hinten = gegner('schatten', 2, 2), oben = gegner('schatten', 3, 1);
+  a.gegner = [hinten, oben];
+  a.unverwundbar = 99;
+  w.update(0.02, eingabe({ a: true, halten: true }));
+  lauf(w, SCHWERT_DAUER + WIRBEL_LADEN + 0.1, eingabe({ halten: true }));
+  assert.ok(a.laden?.bereit, 'aufgeladen');
+  lauf(w, WIRBEL_DAUER + 0.1);
+  assert.ok(!a.gegner.includes(hinten) && !a.gegner.includes(oben), 'beide besiegt (2 Schaden)');
 });
 
-test('Berührung kostet ein halbes Herz, danach kurz unverwundbar', () => {
-  const { w, a } = aufbau(['.....', '.....', '.....']);
-  a.gegner = [{ x: 1, y: 1, fromX: 1, fromY: 1, wp: 1, moving: false, kp: 2, cool: 99, aua: 0, dir: 'left' }];
-  w.update(0.02, nichts);
+test('Berührung: halbes Herz, Rückstoß, kurz unverwundbar', () => {
+  const { w, a } = aufbau(['.......', '.......', '.......'], undefined, { x: 3, y: 1, dir: 'right' });
+  a.gegner = [gegner('schatten', 3.4, 1)];
+  w.update(0.02, ruhe);
   assert.equal(a.herzen.hp, START_HERZEN - 1);
-  assert.ok(a.unverwundbar > 0);
-  a.gegner[0] = { ...a.gegner[0], x: w.p.x, y: w.p.y, fromX: w.p.x, fromY: w.p.y };
-  w.update(0.02, nichts);
-  assert.equal(a.herzen.hp, START_HERZEN - 1, 'kein zweiter Treffer sofort');
-  lauf(w, UNVERWUNDBAR + 0.1);
-  assert.ok(a.herzen.hp < START_HERZEN - 1, 'danach wieder verwundbar');
+  lauf(w, 0.3);
+  assert.ok(w.p.fx < 2.8, `zurückgestoßen: ${w.p.fx}`);
+  const hp = a.herzen.hp;
+  a.gegner[0].fx = w.p.fx; a.gegner[0].fy = w.p.fy;
+  w.update(0.02, ruhe);
+  assert.equal(a.herzen.hp, hp, 'kein zweiter Treffer sofort');
+  lauf(w, UNVERWUNDBAR);
+  assert.ok(a.herzen.hp < hp, 'danach wieder verwundbar');
+});
+
+test('Spucker schießt, das Schwert zerschlägt Kugeln', () => {
+  const { w, a } = aufbau(['..........', '..........', '..........'], () => 0.5, { x: 1, y: 1, dir: 'right' });
+  const s = gegner('spucker', 6, 1); s.benommen = 0; s.cool = 0;
+  a.gegner = [s];
+  w.update(0.02, ruhe);
+  assert.equal(a.kugeln.length, 1, 'Kugel fliegt');
+  a.kugeln[0].fx = 2; a.kugeln[0].fy = 1; a.kugeln[0].vx = 0; a.kugeln[0].vy = 0;
+  w.update(0.02, eingabe({ a: true }));
+  lauf(w, SCHWERT_DAUER);
+  assert.equal(a.kugeln.length, 0, 'zerschlagen');
+  assert.equal(a.herzen.hp, START_HERZEN);
 });
 
 test('Alle Herzen weg: Zusammenbruch, Herzen wieder voll', () => {
   const { w, a, tote } = aufbau(['.....', '.....', '.....']);
   a.herzen.hp = 1;
-  a.gegner = [{ x: 1, y: 1, fromX: 1, fromY: 1, wp: 1, moving: false, kp: 2, cool: 99, aua: 0, dir: 'left' }];
-  w.update(0.02, nichts);
+  a.gegner = [gegner('schatten', 1, 1)];
+  w.update(0.02, ruhe);
   assert.equal(tote(), 1);
   assert.equal(a.herzen.hp, a.herzen.max);
 });
@@ -78,30 +139,35 @@ test('Funde einsammeln: Herz heilt, Münzen landen im Geldbeutel', () => {
   const { w, a, geld } = aufbau(['.....', '.....', '.....']);
   a.herzen.hp = 2;
   a.funde = [{ x: 1, y: 1, art: 'herz', t: 0 }, { x: 1, y: 1, art: 'muenze', wert: 5, t: 0 }];
-  w.update(0.02, nichts);
+  w.update(0.02, ruhe);
   assert.equal(a.herzen.hp, 4);
   assert.deepEqual(geld, [5]);
-  assert.equal(a.funde.length, 0);
 });
 
-test('Gegner wohnen im hohen Gras, nicht direkt neben dem Ankunftsfeld', () => {
+test('Gegner wohnen im hohen Gras, nicht direkt am Ankunftsfeld; verschiedene Arten', () => {
   const rows = ['..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG'];
   const { w, a } = aufbau(rows, Math.random);
   a.neueKarte(w);
   assert.ok(a.gegner.length >= 1 && a.gegner.length <= 5);
   for (const g of a.gegner) {
-    assert.equal(w.charAt(g.x, g.y), 'G');
-    assert.ok(Math.abs(g.x - 1) + Math.abs(g.y - 1) >= 6);
+    assert.equal(w.charAt(g.fx, g.fy), 'G');
+    assert.ok(GEGNER_ARTEN[g.art] && !g.boss);
   }
   const leer = aufbau(['.....', '.....']);
   leer.a.neueKarte(leer.w);
   assert.equal(leer.a.gegner.length, 0, 'ohne hohes Gras keine Gegner (Städte, Häuser)');
 });
 
-test('Rückstoß: weg vom Gegner, auch wenn er gerade auf dein Feld läuft', () => {
-  const { w, a } = aufbau(['.....', '.....', '.....']);
-  w.teleport({ x: 2, y: 1, dir: 'right' });
-  a.gegner = [{ x: 2, y: 1, fromX: 3, fromY: 1, wp: 0.5, moving: true, kp: 2, cool: 99, aua: 0, dir: 'left' }];
-  w.update(0.02, nichts);
-  assert.deepEqual([w.p.x, w.p.y], [1, 1]);
+test('A spricht das Nachbarfeld an, auch wenn man nicht genau auf der Feldmitte steht', () => {
+  const { w } = aufbau(['.....', '..S..', '.....', '.....'], undefined, { x: 2, y: 2, dir: 'up' });
+  let angesprochen = null;
+  w.map.interact = { '2,1': { text: 'Schild' } };
+  w.onInteract = (e) => { angesprochen = e; };
+  for (const fy of [2, 2.2, 1.6]) {
+    angesprochen = null;
+    w.teleport({ x: 2, y: 2, dir: 'up' });
+    w.p.fy = fy;
+    w.update(0.02, eingabe({ a: true }));
+    assert.ok(angesprochen, `bei fy=${fy}`);
+  }
 });

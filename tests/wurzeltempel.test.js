@@ -96,21 +96,56 @@ test('Boss: viele Treffer, dann offen und ein Herzcontainer (+1 Herz)', () => {
   const a = new Abenteuer({ flags, zufall: () => 0.99 });
   a.onBoss = () => boss++;
   w.abenteuer = a;
+  w.teleport({ x: m.boss.x, y: m.boss.y + 1, dir: 'up' });
   a.neueKarte(w);
   const b = a.gegner.find((g) => g.boss);
   assert.ok(b, 'Boss ist da');
-  a.unverwundbar = 999;
-  for (let i = 0; i < BOSS_KP; i++) { b.x = b.fromX = m.boss.x; b.y = b.fromY = m.boss.y; b.moving = false; b.wp = 1; b.cool = 99; a._triff(w, 'up'); }
+  assert.equal(b.kp, BOSS_KP);
+  for (let i = 0; i < BOSS_KP; i++) a._gegnerGetroffen(w, b, 1, 0, -1);
   assert.equal(boss, 1);
   assert.equal(flags.set[m.boss.flag], true);
   assert.equal(w.charAt(14, 0), 'A', 'Ausgang offen');
   const c = a.funde.find((f) => f.art === 'container');
   assert.ok(c);
   w.teleport({ x: c.x, y: c.y, dir: 'up' });
+  a.stopp = 0;
   a.update(0.02, w);
   assert.deepEqual(flags.herzen, { max: 8, hp: 8 });
   a.neueKarte(w);
   assert.ok(!a.gegner.some((g) => g.boss), 'besiegt bleibt besiegt');
+});
+
+test('Eis-Rätsel lässt sich auch mit freiem Laufen lösen (gleiche Züge wie im Raster)', () => {
+  const flags = { set: {}, taken: {} };
+  const w = new World(m, { x: 3, y: 20, dir: 'up' });
+  w.check = (req) => meetsOhneKampf(flags, req);
+  w.abenteuer = new Abenteuer({ flags, zufall: () => 0.99 });
+  w.teleport({ x: 3, y: 20, dir: 'up' });
+  w.abenteuer.gegner = [];
+  // Weg im Raster suchen (wie oben), dann mit gedrückter Richtung abspielen
+  const V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const ziele = new Set(['5,9', '4,8', '6,8']);
+  const prev = { '3,20': null }; const q = [[3, 20]]; let hit = null;
+  while (q.length && !hit) {
+    const [x, y] = q.shift();
+    for (const [d, [dx, dy]] of Object.entries(V)) {
+      let nx = x + dx, ny = y + dy;
+      if (w.isBlocked(nx, ny) || nx < 1 || nx > 6) continue;
+      while (w.tileAt(nx, ny)?.slide && !w.isBlocked(nx + dx, ny + dy)) { nx += dx; ny += dy; }
+      const k = `${nx},${ny}`;
+      if (!(k in prev)) { prev[k] = [`${x},${y}`, d]; q.push([nx, ny]); if (ziele.has(k)) { hit = k; break; } }
+    }
+  }
+  const zuege = []; for (let c = hit; prev[c]; c = prev[c][0]) zuege.unshift(prev[c][1]);
+  const ein = (d) => ({ dir: d, vec: { x: V[d][0], y: V[d][1] }, consume: () => false, consumeDirPress: () => null, isDown: () => false });
+  const still = ein('up'); still.vec = { x: 0, y: 0 };
+  for (const d of zuege) {
+    for (let i = 0; i < 4; i++) w.update(0.02, ein(d));                 // kurz antippen
+    for (let i = 0; i < 200 && (w.p.rutsch || Math.abs(w.p.fx - Math.round(w.p.fx)) > 0.01 || Math.abs(w.p.fy - Math.round(w.p.fy)) > 0.01); i++) {
+      w.update(0.02, w.p.rutsch ? still : ein(d));                       // auf Boden: bis zur Feldmitte weiterlaufen
+    }
+  }
+  assert.equal(`${w.p.x},${w.p.y}`, hit, `Züge ${zuege.join(' ')}`);
 });
 
 test('Offene Truhe sieht offen aus, offene Tür ist Boden', () => {

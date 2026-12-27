@@ -2,6 +2,7 @@
 //
 // So fragt das Spiel die Eingabe ab:
 //   input.dir            -> gerade gehaltene Richtung ('up' | 'down' | 'left' | 'right' | null)
+//   input.vec            -> Laufrichtung mit Schrägen { x, y } (Abenteuer: freies Laufen)
 //   input.isDown('b')    -> wird B gerade gehalten? (zum Rennen)
 //   input.consume('a')   -> wurde A frisch gedrückt? (true nur EINMAL pro Druck)
 //   input.consumeDirPress() -> frisch gedrückte Richtung (für Menüs)
@@ -25,6 +26,7 @@ export class Input {
     this.held = { a: false, b: false };   // Knöpfe, die gerade gehalten werden
     this.keyDirs = [];                    // gehaltene Richtungstasten (neueste hinten)
     this.touchDir = null;                 // Richtung vom Steuerkreuz
+    this.touchVec = null;                 // Steuerkreuz als Vektor mit 8 Richtungen (Abenteuer: freies Laufen)
     this.presses = new Set();             // frische Drücke seit dem letzten Aufräumen
     this.dirPress = null;                 // frisch gedrückte Richtung
 
@@ -37,6 +39,15 @@ export class Input {
 
   get dir() {
     return this.touchDir ?? this.keyDirs[this.keyDirs.length - 1] ?? null;
+  }
+
+  /** Laufrichtung mit Schrägen: { x, y } mit Länge 1 (oder 0, 0). Tastatur: gehaltene Pfeile kombiniert. */
+  get vec() {
+    if (this.touchVec) return this.touchVec;
+    let x = 0, y = 0;
+    for (const d of this.keyDirs) { if (d === 'left') x -= 1; if (d === 'right') x += 1; if (d === 'up') y -= 1; if (d === 'down') y += 1; }
+    const l = Math.hypot(x, y);
+    return l ? { x: x / l, y: y / l } : { x: 0, y: 0 };
   }
 
   isDown(name) {
@@ -102,8 +113,11 @@ export class Input {
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       let d = null;
+      this.touchVec = null;
       if (Math.hypot(dx, dy) > r.width * 0.1) {            // kleine Totzone in der Mitte
         d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);   // auf 8 Richtungen einrasten
+        this.touchVec = { x: Math.round(Math.cos(a) * 1000) / 1000, y: Math.round(Math.sin(a) * 1000) / 1000 };
       }
       this._setTouchDir(d);
     };
@@ -122,6 +136,7 @@ export class Input {
   }
 
   _setTouchDir(d) {
+    if (!d) this.touchVec = null;
     if (d === this.touchDir) return;
     this.touchDir = d;
     this.dpadEl.dataset.dir = d ?? '';

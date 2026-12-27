@@ -57,6 +57,9 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   aua: () => { beep(150, 0.12); beep(110, 0.12, 0.08); },
   fund: () => { beep(988, 0.06); beep(1319, 0.1, 0.06); },
   ansturm: () => beep(120, 0.2),
+  wirbel: () => { beep(700, 0.05); beep(900, 0.05, 0.05); beep(1100, 0.08, 0.1); },
+  bereit: () => beep(1568, 0.06),
+  schuss: () => beep(240, 0.08),
   boss: () => { beep(330, 0.15); beep(494, 0.15, 0.15); beep(659, 0.3, 0.3); },
 };
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
