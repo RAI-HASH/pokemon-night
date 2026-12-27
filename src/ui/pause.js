@@ -24,8 +24,9 @@ export class PauseMenu {
    * @param {() => number}  opts.getMoney     deine Münzen
    * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {} }) {
-    this.onHeim = onHeim;              // „Nach Hause“: ins eigene Heimatdorf
+  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {} }) {
+    this.onHeim = onHeim;
+    this.onZusammen = onZusammen;      // „Zusammen spielen“: Anmeldung und gemeinsame Welt (src/online/online.js)              // „Nach Hause“: ins eigene Heimatdorf
     this.teamIndex = 0;              // Auswahl in der Team-Liste
     this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
     this.swapFrom = -1;              // Platz, der gerade getauscht wird
@@ -68,7 +69,7 @@ export class PauseMenu {
   labels() {
     const l = this.mitMonstern()
       ? ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte']
-      : ['Weiter', 'Beutel', 'Aufträge', 'Karte', 'Nach Hause'];
+      : ['Weiter', 'Beutel', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern', 'Raum neu betreten');   // Raum neu betreten: Rettung, falls man irgendwo feststeckt
     return l;
@@ -150,6 +151,7 @@ export class PauseMenu {
       }
       if (choice === 'Raum neu betreten') { this.close(); this.onNeuBetreten(); }
       if (choice === 'Nach Hause') { this.close(); this.onHeim(); }
+      if (choice === 'Zusammen spielen') { this.close(); this.onZusammen(); }
     }
   }
 

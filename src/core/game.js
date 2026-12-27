@@ -42,6 +42,7 @@ import { Auswahl } from '../ui/auswahl.js';
 import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
 import { DorfSpiel } from '../dorf/dorf-spiel.js';
 import { dorfKarte, neuesDorf, schwertBonus, DORF_TUER } from '../dorf/dorf.js';
+import { Online } from '../online/online.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -121,7 +122,7 @@ export class Game {
     this.ton = (art) => ABENTEUER_TOENE[art]?.();
     this.jingle = jingle;
     this.warp = (t) => this._warp(t);
-    this.online = null;             // Zusammen spielen (src/online/), wenn verbunden
+    this.online = new Online(this);  // Zusammen spielen über Supabase (src/online/online.js)
     this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
       flags: this.flags,
       onGeld: (n) => { this.money += n; },
@@ -163,6 +164,7 @@ export class Game {
       onSave: () => this.save(),
       onNeuBetreten: () => this._neuBetreten(),
       onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
+      onZusammen: () => this.online.menue(),
       getPlaytime: () => this.playtime,
       getParty: () => this.party,
       getItems: () => this.items,
@@ -186,6 +188,7 @@ export class Game {
     this._resize();
     requestPersistentStorage();
     if (!this.flags.profil) this._profilNeu(!saved);      // noch keine Figur: erst erstellen
+    this.online.start();                                 // schon angemeldet? Dann im Hintergrund verbinden
 
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this._frame(t));
@@ -214,6 +217,7 @@ export class Game {
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
+    w.zusatz = (ctx, camX, camY, T) => this.online.figuren(ctx, camX, camY, T);   // der Mitspieler, wenn er am selben Ort ist
     const setMap2 = w.setMap;
     w.setMap = (map, pos) => {
       const from = w.map?.id;
@@ -252,7 +256,13 @@ export class Game {
   /** Spielstand speichern. */
   save() {
     this.sinceSave = 0;
-    return saveGame({
+    if (this.nichtSpeichern) return false;          // gerade wird ein Online-Spielstand geladen
+    return saveGame(this.spielstand());
+  }
+
+  /** Alles, was gespeichert wird (auch für die Online-Sicherung). */
+  spielstand() {
+    return {
       player: this.world.snapshot(),
       playtime: Math.floor(this.playtime),
       party: this.party,
@@ -260,7 +270,7 @@ export class Game {
       items: this.items,
       money: this.money,
       flags: this.flags,
-    });
+    };
   }
 
   // ---------------- Spielereignisse ----------------
@@ -905,6 +915,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.save();
+        this.online.hochladen().catch(() => {});      // auch online sichern
         this.input.releaseAll();
       } else {
         this.lastFrame = performance.now();   // keine riesige Zeitlücke
@@ -986,6 +997,7 @@ export class Game {
       this.world.update(dt, this.input);
     }
     this.dorf.update(dt);
+    this.online.update(dt);
   }
 
   _render() {

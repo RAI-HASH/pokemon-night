@@ -236,3 +236,11 @@ html, body {
   border-radius: 12px; border: 3px solid #2b2f4a; background: #d94a4a; color: #fff;
   box-shadow: inset 0 -4px 0 #0004;
 }
+.profil-karte .erklaerung { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; }
+.profil-karte textarea {
+  display: block; width: 100%; min-height: 90px; margin-top: 4px; font-size: 17px; padding: 10px 12px;
+  border: 3px solid #2b2f4a; border-radius: 10px; background: #fff; color: #1d2033; font-family: inherit;
+}
+.profil-karte .los.zweit { background: #f7f1df; color: #1d2033; margin-top: 10px; font-size: 17px; padding: 11px; }
+.profil-karte .fehler.warte { color: #5a5f7c; }
+.profil-karte button:disabled { opacity: 0.55; }

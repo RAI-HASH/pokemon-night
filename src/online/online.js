@@ -1,0 +1,352 @@
+// Zusammen spielen (nur ihr zwei): Anmeldung, gemeinsame Welt mit Code, Spielstand online sichern,
+// Dorf des anderen besuchen (auch wenn er nicht online ist), Gästebuch und den anderen live in der Welt sehen.
+//
+// Datenbank (Supabase, Regeln in der Datenbank): Tabellen spieler, welten, nachrichten; Funktionen welt_erstellen, welt_beitreten.
+// Die Supabase-Bibliothek wird erst geladen, wenn man online etwas macht: ohne Internet läuft das Spiel ganz normal.
+
+import { SUPABASE, HOCHLADEN_ALLE, POSITION_ALLE } from '../../data/online.js';
+import { formular } from '../ui/formular.js';
+import { drawPerson, LOOKS } from '../world/draw.js';
+import { lookAusProfil } from '../ui/profil.js';
+import { DORF_ANKUNFT } from '../dorf/dorf.js';
+import { saveGame } from '../core/save.js';
+import { pill } from '../ui/theme.js';
+
+const FEHLER = [
+  [/Invalid login credentials/i, 'E-Mail oder Passwort stimmt nicht.'],
+  [/already registered|already been registered/i, 'Dieses Konto gibt es schon. Melde dich an.'],
+  [/at least 6|Password should/i, 'Das Passwort braucht mindestens 6 Zeichen.'],
+  [/valid email|invalid format|Unable to validate email/i, 'Das sieht nicht wie eine E-Mail-Adresse aus.'],
+  [/rate limit|too many/i, 'Zu viele Versuche. Warte kurz und probier es nochmal.'],
+  [/Failed to fetch|NetworkError|Load failed/i, 'Keine Verbindung zum Internet.'],
+];
+
+/** Fehlermeldung von Supabase in verständliches Deutsch. */
+export function fehlerText(e) {
+  const t = e?.message ?? String(e ?? '');
+  return FEHLER.find(([re]) => re.test(t))?.[1] ?? t;
+}
+
+/** Ort für den Live-Abgleich: das eigene Dorf heißt für beide gleich (dorf:<Besitzer>). */
+export function ortKey(mapId, ich, freund) {
+  if (mapId === 'heimatdorf') return `dorf:${ich}`;
+  if (mapId === 'freundesdorf') return `dorf:${freund}`;
+  return mapId;
+}
+
+export class Online {
+  constructor(game) {
+    this.g = game;
+    this.sb = null;           // Supabase-Verbindung
+    this.ich = null;          // eigene Benutzer-Id
+    this.meinPlatz = null;    // eigene Zeile in "spieler"
+    this.welt = null;         // { id, code }
+    this.partner = null;      // Zeile des anderen Spielers (Name, Profil, Dorf)
+    this.kanal = null;
+    this.andere = null;       // Live-Position des anderen: { m, x, y, d, w, t, sx, sy }
+    this.partnerOnline = false;
+    this.seitHoch = 0;
+    this.seitPos = 0;
+    this.letztePos = '';
+  }
+
+  get angemeldet() { return !!this.ich; }
+
+  async _bib() {
+    if (this.sb) return this.sb;
+    const { createClient } = await import(SUPABASE.bibliothek);
+    this.sb = createClient(SUPABASE.url, SUPABASE.key, { auth: { storageKey: 'pokemon-night:anmeldung', persistSession: true, autoRefreshToken: true } });
+    return this.sb;
+  }
+
+  /** Beim Spielstart: war man schon angemeldet, gleich verbinden (still, ohne Meldung bei Fehlern). */
+  async start() {
+    if (!localStorage.getItem('pokemon-night:anmeldung')) return;
+    try {
+      const sb = await this._bib();
+      const { data } = await sb.auth.getSession();
+      if (data.session) await this._verbinden(data.session.user.id);
+    } catch { /* offline: später nochmal */ }
+  }
+
+  async _verbinden(uid) {
+    this.ich = uid;
+    const sb = this.sb;
+    const { data: zeile } = await sb.from('spieler').select('*').eq('user_id', uid).maybeSingle();
+    this.meinPlatz = zeile;
+    if (!zeile) await this.hochladen();
+    await this._weltLaden();
+  }
+
+  async _weltLaden() {
+    const sb = this.sb;
+    const { data: mich } = await sb.from('spieler').select('welt_id').eq('user_id', this.ich).maybeSingle();
+    if (!mich?.welt_id) { this.welt = null; return; }
+    const { data: w } = await sb.from('welten').select('id, code').eq('id', mich.welt_id).maybeSingle();
+    this.welt = w;
+    await this._partnerLaden();
+    this._kanalAuf();
+    await this._nachrichtenPruefen();
+  }
+
+  async _partnerLaden() {
+    const { data } = await this.sb.from('spieler').select('user_id, name, profil, dorf, aktualisiert').eq('welt_id', this.welt.id).neq('user_id', this.ich);
+    this.partner = data?.[0] ?? null;
+    if (this.partner?.profil) LOOKS.freund = lookAusProfil(this.partner.profil);
+  }
+
+  /** Für das Portal: { name } des anderen, sobald er in der Welt ist. */
+  freund() {
+    return this.partner ? { name: this.partner.profil?.name || this.partner.name || 'Mitspieler' } : null;
+  }
+
+  // ---------------- Spielstand ----------------
+
+  /** Lädt Spielstand, Dorf und Profil hoch (still im Hintergrund). */
+  async hochladen() {
+    if (!this.ich) return false;
+    this.seitHoch = 0;
+    const st = this.g.spielstand();
+    const { error } = await this.sb.from('spieler').upsert({
+      user_id: this.ich,
+      name: this.g.flags.profil?.name ?? '',
+      profil: this.g.flags.profil ?? null,
+      dorf: this.g.flags.dorf ?? null,
+      spielstand: { ...st, savedAt: Date.now() },
+      aktualisiert: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+    return !error;
+  }
+
+  async _onlineStand() {
+    const { data } = await this.sb.from('spieler').select('spielstand, aktualisiert').eq('user_id', this.ich).maybeSingle();
+    return data?.spielstand ?? null;
+  }
+
+  // ---------------- Menü (Pause → Zusammen spielen) ----------------
+
+  async menue() {
+    const g = this.g;
+    if (!this.ich) return this._anmeldeFenster();
+    if (!this.welt) {
+      g.auswahl.open({
+        title: 'Zusammen spielen',
+        rows: [{ label: 'Neue Welt erstellen', was: 'neu', hinweis: 'Du bekommst einen Code für deinen Mitspieler.' },
+          { label: 'Code eingeben', was: 'code', hinweis: 'Dein Mitspieler hat schon eine Welt erstellt.' },
+          { label: 'Online-Spielstand laden', was: 'laden', hinweis: 'Holt deinen gesicherten Spielstand auf dieses Gerät.' },
+          { label: 'Abmelden', was: 'ab' }, { label: 'Zurück', was: 'zurueck' }],
+        footer: 'Eine Welt ist nur für euch zwei.',
+        onWahl: (r) => this._wahl(r.was),
+      });
+      return;
+    }
+    const name = this.freund()?.name;
+    g.auswahl.open({
+      title: 'Zusammen spielen',
+      rows: [
+        { label: `Welt-Code: ${this.welt.code}`, was: 'info', hinweis: name ? 'Ihr seid beide in dieser Welt.' : 'Schick diesen Code deinem Mitspieler.' },
+        { label: name ? `${name}: ${this.partnerOnline ? 'spielt gerade' : 'nicht da'}` : 'Noch kein Mitspieler', was: 'info', hinweis: name ? 'Über das Portal kannst du sein Dorf besuchen.' : 'Sobald er den Code eingibt, seid ihr verbunden.' },
+        { label: 'Jetzt online sichern', was: 'sichern', hinweis: 'Passiert sonst alle 20 Sekunden von selbst.' },
+        { label: 'Online-Spielstand laden', was: 'laden', hinweis: 'Holt deinen gesicherten Spielstand auf dieses Gerät.' },
+        { label: 'Abmelden', was: 'ab' }, { label: 'Zurück', was: 'zurueck' },
+      ],
+      onWahl: (r) => this._wahl(r.was),
+    });
+  }
+
+  async _wahl(was) {
+    const g = this.g;
+    try {
+      if (was === 'neu') {
+        const { data, error } = await this.sb.rpc('welt_erstellen');
+        if (error) throw error;
+        await this._weltLaden();
+        g.dialog.open([`Deine Welt ist bereit! Der Code ist: ${data}`, 'Gib diesen Code deinem Mitspieler. Er gibt ihn unter „Zusammen spielen“ → „Code eingeben“ ein.']);
+      }
+      if (was === 'code') {
+        const r = await formular({
+          titel: 'Code eingeben', text: 'Den Code bekommst du von deinem Mitspieler (6 Zeichen).',
+          felder: [{ name: 'code', label: 'Welt-Code', max: 8 }],
+          knoepfe: [{ text: 'Beitreten', wert: 'ja', haupt: true }],
+          pruefen: async (_, w) => { const { error } = await this.sb.rpc('welt_beitreten', { beitritts_code: w.code }); return error ? fehlerText(error) : null; },
+        });
+        if (!r) return;
+        await this._weltLaden();
+        g.dialog.open(this.partner ? `Verbunden! Du spielst jetzt mit ${this.freund().name}.` : 'Verbunden!');
+      }
+      if (was === 'sichern') g.dialog.open((await this.hochladen()) ? 'Online gesichert!' : 'Sichern hat nicht geklappt. Bist du im Internet?');
+      if (was === 'laden') await this._ladenFragen();
+      if (was === 'ab') {
+        await this.hochladen();
+        await this.sb.auth.signOut();
+        this._kanalZu();
+        Object.assign(this, { ich: null, welt: null, partner: null, andere: null, meinPlatz: null });
+        g.dialog.open('Abgemeldet. Dein Spiel bleibt auf diesem Gerät gespeichert.');
+      }
+    } catch (e) {
+      g.dialog.open(fehlerText(e));
+    }
+  }
+
+  async _ladenFragen() {
+    const g = this.g;
+    const st = await this._onlineStand();
+    if (!st) { g.dialog.open('Online ist noch kein Spielstand gesichert.'); return; }
+    const wann = st.savedAt ? new Date(st.savedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'unbekannt';
+    g.auswahl.open({
+      title: 'Online-Spielstand laden?',
+      rows: [{ label: 'Ja, laden', ja: true, hinweis: 'Der Stand auf diesem Gerät wird ersetzt.' }, { label: 'Nein' }],
+      footer: `Gesichert: ${wann}`,
+      onWahl: (r) => {
+        if (!r.ja) return;
+        g.nichtSpeichern = true;                                       // nicht den alten Stand beim Neuladen drüberspeichern
+        saveGame(st);
+        location.reload();
+      },
+    });
+  }
+
+  async _anmeldeFenster() {
+    const g = this.g;
+    try { await this._bib(); } catch { g.dialog.open('Keine Verbindung zum Internet.'); return; }
+    const r = await formular({
+      titel: 'Zusammen spielen',
+      text: 'Melde dich an, damit ihr zu zweit in einer Welt spielt. Nur ihr zwei seht eure Dörfer und Spielstände.',
+      felder: [{ name: 'email', label: 'E-Mail', type: 'email', auto: 'email' }, { name: 'pw', label: 'Passwort (mindestens 6 Zeichen)', type: 'password', auto: 'current-password' }],
+      knoepfe: [{ text: 'Anmelden', wert: 'an', haupt: true }, { text: 'Neues Konto erstellen', wert: 'neu' }],
+      pruefen: async (knopf, w) => {
+        if (!w.email || !w.pw) return 'Bitte E-Mail und Passwort eingeben.';
+        const sb = this.sb;
+        if (knopf === 'neu') {
+          const { error } = await sb.auth.signUp({ email: w.email, password: w.pw });
+          if (error) return fehlerText(error);
+        }
+        const { data, error } = await sb.auth.signInWithPassword({ email: w.email, password: w.pw });
+        if (error) return fehlerText(error);
+        await this._verbinden(data.user.id);
+        return null;
+      },
+    });
+    if (!r) return;
+    const online = await this._onlineStand().catch(() => null);
+    if (online && (online.playtime ?? 0) > (this.g.playtime ?? 0) + 60) {   // online ist mehr gespielt: anbieten
+      g.dialog.open('Angemeldet! Online liegt ein Spielstand, an dem du länger gespielt hast.', () => this._ladenFragen());
+      return;
+    }
+    await this.hochladen();
+    g.dialog.open(this.welt ? `Angemeldet! Du bist in deiner Welt${this.partner ? ` mit ${this.freund().name}` : ''}.` : 'Angemeldet! Jetzt erstellst du eine Welt oder gibst den Code deines Mitspielers ein.', () => this.menue());
+  }
+
+  // ---------------- Dorf besuchen und Gästebuch ----------------
+
+  async besucheFreund() {
+    const g = this.g;
+    try {
+      await this._partnerLaden();
+      if (!this.partner?.dorf) { g.dialog.open('Dein Mitspieler hat noch kein Dorf gesichert.'); return; }
+      g.dorf.besuchDorf = { dorf: this.partner.dorf, profil: this.partner.profil };
+      g.dorf.karteNeu();
+      g.warp({ map: 'freundesdorf', ...DORF_ANKUNFT });
+    } catch (e) {
+      g.dialog.open(fehlerText(e));
+    }
+  }
+
+  async gaestebuch() {
+    const g = this.g;
+    if (!this.partner) return;
+    const name = this.freund().name;
+    const r = await formular({
+      titel: `Gästebuch von ${name}`, text: `Schreib ${name} eine Nachricht. Sie kommt an, sobald ${name} das Spiel öffnet.`,
+      felder: [{ name: 'text', label: 'Deine Nachricht', type: 'textarea', max: 200 }],
+      knoepfe: [{ text: 'Senden', wert: 'ja', haupt: true }],
+      pruefen: async (_, w) => {
+        if (!w.text) return 'Schreib erst etwas.';
+        const { error } = await this.sb.from('nachrichten').insert({ welt_id: this.welt.id, von: this.ich, an: this.partner.user_id, text: w.text });
+        return error ? fehlerText(error) : null;
+      },
+    });
+    if (!r) return;
+    this.kanal?.send({ type: 'broadcast', event: 'post', payload: {} });
+    g.dialog.open('Deine Nachricht ist im Gästebuch!');
+  }
+
+  async _nachrichtenPruefen() {
+    const { data } = await this.sb.from('nachrichten').select('id, text, erstellt_am').eq('an', this.ich).eq('gelesen', false).order('erstellt_am');
+    if (!data?.length) return;
+    const von = this.freund()?.name ?? 'Deinem Mitspieler';
+    const zeigen = () => {
+      if (this.g.dialog.active || this.g.profilOffen) { setTimeout(zeigen, 1500); return; }
+      this.g.jingle?.();
+      this.g.dialog.open([`Post im Gästebuch von ${von}!`, ...data.map((n) => `„${n.text}“`)]);
+    };
+    zeigen();
+    await this.sb.from('nachrichten').update({ gelesen: true }).in('id', data.map((n) => n.id));
+  }
+
+  // ---------------- Live: den anderen sehen ----------------
+
+  async _kanalAuf() {
+    if (this.kanal || !this.welt) return;
+    const sb = this.sb;
+    await sb.realtime.setAuth();
+    const k = sb.channel(`welt:${this.welt.id}`, { config: { private: true, broadcast: { self: false }, presence: { key: this.ich } } });
+    k.on('broadcast', { event: 'pos' }, ({ payload }) => {
+      const a = this.andere;
+      this.andere = { ...payload, t: performance.now(), sx: a && a.m === payload.m ? a.sx : payload.x, sy: a && a.m === payload.m ? a.sy : payload.y };
+    });
+    k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen());
+    k.on('presence', { event: 'sync' }, () => {
+      const da = Object.keys(k.presenceState()).some((id) => id !== this.ich);
+      if (da && !this.partnerOnline) { this._partnerLaden().then(() => this.g.dorf.meldung(`${this.freund()?.name ?? 'Dein Mitspieler'} ist jetzt da!`)); }
+      if (!da) this.andere = null;
+      this.partnerOnline = da;
+    });
+    k.subscribe((status) => { if (status === 'SUBSCRIBED') k.track({ name: this.g.flags.profil?.name ?? '' }); });
+    this.kanal = k;
+  }
+
+  _kanalZu() {
+    if (this.kanal) this.sb.removeChannel(this.kanal);
+    this.kanal = null;
+    this.partnerOnline = false;
+  }
+
+  /** Jedes Bild: Position senden (wenn sie sich geändert hat), regelmäßig hochladen. */
+  update(dt) {
+    if (!this.ich) return;
+    this.seitHoch += dt;
+    if (this.seitHoch >= HOCHLADEN_ALLE) this.hochladen().catch(() => {});
+    if (!this.kanal || !this.partnerOnline) return;
+    this.seitPos += dt;
+    const p = this.g.world.p;
+    const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir, w: !!p.moving };
+    const s = JSON.stringify(pos);
+    if (this.seitPos >= (s === this.letztePos ? 2 : POSITION_ALLE)) {      // still stehen: nur alle 2 Sekunden
+      this.seitPos = 0;
+      this.letztePos = s;
+      this.kanal.send({ type: 'broadcast', event: 'pos', payload: pos });
+    }
+  }
+
+  /** Für die Welt (world.zusatz): den anderen zeichnen, wenn er am selben Ort ist. */
+  figuren(ctx, camX, camY, T) {
+    const a = this.andere;
+    if (!a || !this.partnerOnline || performance.now() - a.t > 6000) return [];
+    if (a.m !== ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) return [];
+    a.sx += (a.x - a.sx) * 0.25;                                       // weich hinterhergleiten
+    a.sy += (a.y - a.sy) * 0.25;
+    if (Math.hypot(a.x - a.sx, a.y - a.sy) > 4) { a.sx = a.x; a.sy = a.y; }
+    const x = Math.round(a.sx * T - camX), y = Math.round(a.sy * T - camY);
+    const name = this.freund()?.name ?? '';
+    return [{
+      y: a.sy,
+      draw: () => {
+        drawPerson(ctx, x, y, T, a.d ?? 'down', LOOKS.freund ? 'freund' : 'player', Math.floor(performance.now() / 160), a.w);
+        ctx.font = `bold ${Math.round(T * 0.3)}px "Trebuchet MS", Arial, sans-serif`;
+        const b = ctx.measureText(name).width + T * 0.3;
+        pill(ctx, x + T / 2 - b / 2, y - T * 0.5, name, { size: Math.round(T * 0.3), bg: '#c0407a' });
+      },
+    }];
+  }
+}
