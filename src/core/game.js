@@ -5,6 +5,7 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
+import { kraftUmstellen } from '../../data/abenteuer/faehigkeiten.js';
 import { ORTE } from '../../data/maps/orte.js';
 import { outfitVon } from '../../data/abenteuer/outfits.js';
 import { zyklus, truheBeute, teilen } from '../abenteuer/beute.js';
@@ -93,6 +94,9 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   bereit: () => beep(1568, 0.06),
   schuss: () => beep(240, 0.08),
   boss: () => { beep(330, 0.15); beep(494, 0.15, 0.15); beep(659, 0.3, 0.3); },
+  kombo: () => { beep(1047, 0.06); beep(1319, 0.06, 0.06); beep(1568, 0.12, 0.12); },
+  meister: () => { klang(70, 440, 0.7, { typ: 'sawtooth', volume: 0.06 }); beep(523, 0.18, 0.08); beep(659, 0.18, 0.18); beep(784, 0.25, 0.28); beep(1047, 0.5, 0.4); },   // Meister-Angriff baut sich auf
+  donner: () => { rumms(0.8, 420, 0.5); klang(90, 30, 0.9, { typ: 'sine', volume: 0.22 }); beep(60, 0.5, 0.04, 0.14); },   // gottgleicher Einschlag
 };
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
 const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
@@ -147,6 +151,7 @@ export class Game {
     this.flags.visited ??= {};      // besuchte Orte (Städte, Dörfer, Routen; Weltkarte und Schnellreise): { voltburg: true }
     this.flags.berries ??= {};      // Beerenbüsche: Zeitpunkt des letzten Pflückens (systems/beeren)
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
+    kraftUmstellen(this.flags);     // alte Fähigkeiten-Stufen 1–3 auf das neue System 1–20
     this.flags.schluessel ??= {};   // kleine Schlüssel je Dungeon: { wurzeltempel: 1 }
     this.dorf = new DorfSpiel(this);   // Heimatdorf: bauen, Farm, Tiere, Erz (src/dorf/)
     this.dorf.vorbereiten();
@@ -1204,6 +1209,32 @@ export class Game {
     this.online.update(dt);
   }
 
+  /** Münzen im Abenteuer: kleines Münzsymbol und Zahl unter der Uhr; zählt hoch und pulsiert, wenn Geld dazukommt. */
+  _muenzZaehler(ctx, x, y, T) {
+    const d = this.money - (this._geldAnz ?? this.money);
+    this._geldAnz = d === 0 ? this.money : this._geldAnz + Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * 0.12));
+    if (d > 0) this._geldPuls = 1;
+    this._geldPuls = Math.max(0, (this._geldPuls ?? 0) - 0.06);
+    const k = 1 + this._geldPuls * 0.15;
+    const r = Math.round(T * 0.22 * k), cx = x + Math.round(T * 0.42), cy = y + r;
+    ctx.fillStyle = '#1d1a2e';
+    ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8b830';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff0a0';
+    ctx.fillRect(Math.round(cx - r * 0.5), Math.round(cy - r * 0.55), Math.max(2, Math.round(r * 0.45)), Math.max(2, Math.round(r * 0.35)));
+    ctx.fillStyle = '#a87810';
+    ctx.fillRect(Math.round(cx - r * 0.12), Math.round(cy - r * 0.45), Math.max(1, Math.round(r * 0.24)), Math.round(r * 0.9));
+    ctx.font = `bold ${Math.round(T * 0.42 * k)}px "Trebuchet MS", Arial, sans-serif`;
+    ctx.textBaseline = 'middle';
+    const tx = cx + r + Math.round(T * 0.15), text = String(this._geldAnz);
+    ctx.fillStyle = '#1d1a2e';
+    for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) ctx.fillText(text, tx + ox, cy + oy);
+    ctx.fillStyle = this._geldPuls > 0.1 ? '#fff6c0' : '#ffd040';
+    ctx.fillText(text, tx, cy);
+    ctx.textBaseline = 'alphabetic';
+  }
+
   _render() {
     const { ctx, canvas, T } = this;
     if (this.battle && this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
@@ -1233,7 +1264,9 @@ export class Game {
       this.abenteuer.hud(ctx, canvas.width, canvas.height, T, schl);   // Herzen oben links
       const s = Math.max(1, Math.round(T / 16));
       const wz = weltZeit(Date.now());
-      zeichneWeltuhr(ctx, Math.round(T * 0.3), Math.round(T * 0.3 + s * (schl !== null ? 22 : 11)), T, this.zeit?.phase ? { ...wz, phase: this.zeit.phase } : wz);   // Weltuhr (src/ui/weltuhr.js)
+      const uhrY = Math.round(T * 0.3 + s * (schl !== null ? 22 : 11));
+      zeichneWeltuhr(ctx, Math.round(T * 0.3), uhrY, T, this.zeit?.phase ? { ...wz, phase: this.zeit.phase } : wz);   // Weltuhr (src/ui/weltuhr.js)
+      this._muenzZaehler(ctx, Math.round(T * 0.3), uhrY + Math.round(T * 1.05), T);
     }
     this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dorf.render(ctx, canvas.width, canvas.height, T);

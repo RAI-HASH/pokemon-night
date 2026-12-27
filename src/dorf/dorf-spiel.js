@@ -4,7 +4,7 @@
 import { OUTFITS, OUTFIT_TEILE, outfitVon, outfitTeile } from '../../data/abenteuer/outfits.js';
 import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN } from '../../data/abenteuer/waffen.js';
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
-import { FAEHIGKEITEN, aufwertKosten } from '../../data/abenteuer/faehigkeiten.js';
+import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
 import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN, DORFSTUFEN, SCHMIEDEKISTE_ERZ_MAX } from '../../data/dorf/bauplaene.js';
 import { STUFEN_GESCHENK } from '../../data/dorf/schritte.js';
@@ -473,13 +473,14 @@ export class DorfSpiel {
   /** Fähigkeiten aufwerten: Krieger beim Schmied, Magier beim Zauberer. Je 3 Stufen. */
   _aufwerten(klasse, wer, zurueck) {
     const g = this.g;
-    const st = (id) => Math.min(3, g.flags.kraft?.[id] ?? 1);
+    const st = (id) => Math.min(MAX_STUFE, Math.max(1, g.flags.kraft?.[id] ?? 1));
     const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === klasse).map(([id, f]) => {
       const s = st(id);
-      if (s >= 3) return { label: `${f.name}  ★★★`, right: 'max', info: true, hinweis: f.stufen[2] };
+      if (s >= MAX_STUFE) return { label: `${f.name}  ★ MEISTER ★`, right: '20/20', info: true, hinweis: f.stufen[20] };
       const k = aufwertKosten(id, s + 1);
       const fehlt = this._fehlt({ preis: k.muenzen, kosten: k.items });
-      return { label: `${f.name}  ${'★'.repeat(s)}${'☆'.repeat(3 - s)}`, id, k, right: `${k.muenzen} ${M}`, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Stufe ${s + 1}: ${f.stufen[s]} Kostet ${k.muenzen} ${MONEY_NAME} und ${kostenText(k.items)}.` };
+      const neu = f.stufen[s + 1] ? `NEU: ${f.stufen[s + 1]}` : `${f.jede} Nächster Meilenstein: Stufe ${MEILENSTEINE.find((m) => m > s + 1)}.`;
+      return { label: `${f.name}  ${s}/20 ${rang(s)}`, id, k, right: `${k.muenzen} ${M}`, disabled: !!fehlt, grund: `Dir fehlt: ${fehlt}`, hinweis: `Stufe ${s + 1}: ${neu} Kostet ${k.muenzen} ${MONEY_NAME} und ${kostenText(k.items)}.` };
     });
     this._menue(wer === 'Zauberer' ? 'Zauberer: Zauber verstärken' : 'Schmied: Kampftechnik', zeilen, (row) => {
       if (!row.id) return;
@@ -490,9 +491,11 @@ export class DorfSpiel {
       const f = FAEHIGKEITEN[row.id];
       g.jingle?.();
       this.leben.aufwertFunkeln?.(klasse);
-      g.dialog.open([`${f.name} ist jetzt auf Stufe ${g.flags.kraft[row.id]}!`, f.stufen[g.flags.kraft[row.id] - 1], `So geht's: ${f.taste}.`]);
+      const neuSt = g.flags.kraft[row.id];
+      g.aufwertSzene?.(f.name, neuSt, klasse);                              // große Szene mit Strahlenkranz (game.js)
+      g.dialog.open([neuSt >= MAX_STUFE ? `${f.name}: MEISTERSTUFE erreicht! ${f.meister} gehört dir.` : `${f.name} ist jetzt auf Stufe ${neuSt} (${rang(neuSt)})!`, stufenText(row.id, neuSt), `So geht's: ${f.taste}.`]);
       g.save();
-    }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Stufe 3 kostet auch einen Sternsplitter.', zurueck);
+    }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Bis Stufe 20. Ab Stufe 10 kostet es auch Sternsplitter, Stufe 20 ist die Meisterstufe.', zurueck);
   }
 
   /** Outfit der Klasse wählen: 5 Looks, und jedes Teil (Helm/Kapuze, Rüstung/Robe, Umhang) einzeln an oder aus. */

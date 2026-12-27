@@ -105,8 +105,8 @@ test('Magier: Arkankugeln fliegen zum Gegner, auch hinter dir; ohne Gegner gerad
   assert.ok(k2.vy < 0 && Math.abs(k2.vx) < 0.01, 'Blickrichtung oben');
 });
 
-test('Magier: Kugeln mit Kraftstufe 3 (Fächer) zielen um den Gegner, der Felsbrocken landet auf ihm', () => {
-  const { w, a } = aufbau('magier', undefined, { kugel: 3, fels: 3 });
+test('Magier: Kugeln auf Stufe 5 (Fächer) zielen um den Gegner, der Felsbrocken landet auf ihm', () => {
+  const { w, a } = aufbau('magier', undefined, { kugel: 5, fels: 5 });
   const g = gegner(a, 10, 7 + FELS_WEITE - 1);                         // unten
   a.schwert(w);
   const mitte = a.geschosse.filter((x) => x.art === 'kugel')[1];
