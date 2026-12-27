@@ -6,7 +6,15 @@
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
 const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
 // Grundfarbe der Böden (für runde Ecken an Wegen und Ufern)
-const BODEN_FARBE = { grass: '#6cc04a', flower: '#6cc04a', tallgrass: '#2c7c2e', forestFloor: '#3f8a3a', sand: '#f0dca0', snow: '#eaf3fc', deepSnow: '#dce9f6', ash: '#5a4e54' };
+const BODEN_FARBE = { path: '#dcc48e', caveFloor: '#4c4660', grass: '#6cc04a', flower: '#6cc04a', tallgrass: '#2c7c2e', forestFloor: '#3f8a3a', sand: '#f0dca0', snow: '#eaf3fc', deepSnow: '#dce9f6', ash: '#5a4e54' };
+// Sprungkanten: Rand, Rand hell, Kante, Kante hell, Kante dunkel, Kerben – je nach Boden
+const KANTE_FARBEN = {
+  grass: ['#3f8a30', '#8bdc66', '#a8743c', '#d0a060', '#6e4420', '#8a5a2c'],
+  snow: ['#c8dcf0', '#ffffff', '#8fa4c0', '#b8c8de', '#5e6e8a', '#7a8aa6'],
+  sand: ['#d8c080', '#fff2c8', '#b8925a', '#d8b078', '#7a5a30', '#9a7444'],
+  ash: ['#4a3e44', '#7a6c72', '#3a3034', '#5a4e54', '#1e181c', '#2e2428'],
+};
+KANTE_FARBEN.deepSnow = KANTE_FARBEN.snow;
 const ECKE = [5, 3, 2, 1];   // Viertelkreis: so viele Pixel Boden in den ersten Zeilen ab der Ecke
 
 // Dachfarben: [hell, mittel, dunkel, ganz dunkel]
@@ -168,18 +176,20 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   const isTreeN = (n) => n === 'tree' || n === 'pine';
   const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor' };
   const groundName = () => {
-    const count = {};
+    const count = {}, schwach = {};
     for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const n = nb(dx, dy);
       if (!n || isTreeN(n)) continue;
       const echt = ['grass', 'tallgrass', 'flower'].includes(n);
       const g = GROUND_OF[n] ?? (echt || ['path', 'sign', 'itemBall', 'berrybush', 'ledge', 'fence', 'bush'].includes(n) ? 'grass' : null);
       if (!g) continue;                                             // Fels, Wasser, Wände zählen nicht als Boden
-      const zaehlt = GROUND_OF[n] || echt ? 1 : 0.25;               // Weg, Schild, Zaun ... sagen kaum etwas über den Boden (sonst grünes Quadrat im Schnee neben dem Weg)
-      count[g] = (count[g] ?? 0) + (dx && dy ? 1 : 2) * zaehlt;
+      const echtBoden = GROUND_OF[n] || echt;
+      const ziel = echtBoden ? count : schwach;                       // Weg, Schild, Zaun ... sagen kaum etwas über den Boden
+      ziel[g] = (ziel[g] ?? 0) + (dx && dy ? 1 : 2);
     }
     let best = 'grass', bestN = 0;
-    for (const [g, c] of Object.entries(count)) if (c > bestN) { best = g; bestN = c; }
+    // Nur wenn ringsum kein echter Boden liegt, entscheiden Weg und Zaun (sonst grünes Quadrat im Schnee neben Weg oder Zaun)
+    for (const [g, c] of Object.entries(Object.keys(count).length ? count : schwach)) if (c > bestN) { best = g; bestN = c; }
     if (!bestN && name === 'pine') return 'forestFloor';
     return best;
   };
@@ -365,6 +375,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
           }
         }
       }
+      rundeEcken((n) => !!n && n !== 'tallgrass' && BODEN_FARBE[n] !== undefined, '#17461a', null, false);   // runde Ecken der Grasfläche
       break;
     }
 
@@ -787,8 +798,19 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       }
       if (!lf) { r(0, 0, 1, 16, OUT); r(1, up ? 0 : 3, 1, dn ? 16 : 6, '#6a6888'); }
       if (!rt) { r(15, 0, 1, 16, OUT); r(14, up ? 0 : 3, 1, dn ? 16 : 6, '#3a3850'); }
-      if (!up && !lf) r(0, 0, 2, 2, '#34324a');
-      if (!up && !rt) r(14, 0, 2, 2, '#34324a');
+      // Runde Außenecken (Platin-Optik): Boden der Umgebung als Viertelkreis, dunkler Umriss entlang des Bogens
+      const eckeFels = (cx, cy) => {
+        const farbe = BODEN_FARBE[nb(cx, 0)] ?? BODEN_FARBE[nb(0, cy)] ?? BODEN_FARBE[groundName()] ?? BODEN_FARBE.grass;
+        ECKE.forEach((w, i) => {
+          const y = cy < 0 ? i : 15 - i;
+          r(cx < 0 ? 0 : 16 - w, y, w, 1, farbe);
+          r(cx < 0 ? w : 15 - w, y, 1, 1, OUT);
+        });
+      };
+      if (!up && !lf) eckeFels(-1, -1);
+      if (!up && !rt) eckeFels(1, -1);
+      if (!dn && !lf) eckeFels(-1, 1);
+      if (!dn && !rt) eckeFels(1, 1);
       break;
     }
 
@@ -846,15 +868,16 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'ledge': {                                                  // Felsvorsprung: Boden oben, Erdkante unten (man springt hinunter)
       ground();
       const lf = nb(-1, 0) === 'ledge', rt = nb(1, 0) === 'ledge';
-      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, '#3f8a30');                 // Grasrand
-      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#8bdc66');
-      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, '#a8743c');                // Erdkante
-      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#d0a060');
-      r(lf ? 0 : 2, 13, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, '#6e4420');
+      const [rand, randHell, erde, erdeHell, erdeDunkel, kerbe] = KANTE_FARBEN[groundName()] ?? KANTE_FARBEN.grass;   // im Schnee eisig, im Sand sandig
+      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, rand);                      // Rand in der Farbe des Bodens
+      r(lf ? 0 : 2, 6, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, randHell);
+      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 4, erde);                    // Kante
+      r(lf ? 0 : 2, 10, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, erdeHell);
+      r(lf ? 0 : 2, 13, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 1, erdeDunkel);
       r(lf ? 0 : 2, 14, 16 - (lf ? 0 : 2) - (rt ? 0 : 2), 2, 'rgba(20,40,10,0.25)');    // Schatten darunter
-      if (!lf) r(1, 8, 1, 6, '#6e4420');
-      if (!rt) r(14, 8, 1, 6, '#6e4420');
-      for (let i = 2 + pick(3, 2); i < 14; i += 5) r(i, 11, 2, 1, '#8a5a2c');
+      if (!lf) r(1, 8, 1, 6, erdeDunkel);
+      if (!rt) r(14, 8, 1, 6, erdeDunkel);
+      for (let i = 2 + pick(3, 2); i < 14; i += 5) r(i, 11, 2, 1, kerbe);
       break;
     }
 

@@ -47,3 +47,17 @@ test('Haus links daneben wirft Schatten auf den Boden rechts', () => {
   assert.match(mit, /rgba\(20,20,50/);
   assert.notEqual(mit, ohne);
 });
+
+test('Sprungkante im Schnee zwischen Zäunen ist eisig, nicht grün', () => {
+  const nb = nur({ '-1,0': 'ledge', '1,0': 'snow', '0,-1': 'fence', '0,1': 'fence', '-1,-1': 'fence', '1,-1': 'fence', '-1,1': 'fence', '1,1': 'fence' }, 'snow');
+  assert.equal(pixel('ledge', nb, 8, 7), '#c8dcf0');
+  assert.equal(pixel('ledge', nur({}, 'grass'), 8, 7), '#3f8a30');
+});
+
+test('Felsbrocken und hohes Gras haben runde Außenecken', () => {
+  const allein = nur({}, 'grass');
+  assert.equal(pixel('rock', allein, 0, 0), '#6cc04a', 'Fels: Ecke oben links zeigt Gras');
+  assert.equal(pixel('rock', allein, 15, 15), '#6cc04a', 'Fels: Ecke unten rechts zeigt Gras');
+  assert.notEqual(pixel('rock', nur({}, 'rock'), 0, 0), '#6cc04a', 'mitten in der Felswand keine Ecke');
+  assert.equal(pixel('tallgrass', allein, 0, 0), '#6cc04a', 'hohes Gras: runde Ecke');
+});
