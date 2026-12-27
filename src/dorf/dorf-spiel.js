@@ -1243,12 +1243,12 @@ export class DorfSpiel {
           : pl.tragen ? `${BAUPLAENE[pl.tragen.art].name} tragen · A: hinstellen · B: abbrechen`
             : pl.farbe ? 'Umfärben · A: Farben · B: fertig'
               : `${BAUPLAENE[pl.art].name} (${BAUPLAENE[pl.art].preis} ${M}) · A: bauen · B: fertig`;
-      pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W - T * 0.6 });
+      pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.4), bg: '#2a3a2c', maxW: W - T * 0.6 });
     }
     const hinweis = !this.platz && w.map.dorf && !this.g.dialog.active && !this.g.auswahl.active && !w.p.halt && !w.p.moving ? this._hinweisA() : null;
     if (hinweis) {                                                      // "A: …" unten links, wenn man vor etwas steht
       ctx.globalAlpha = 0.9;
-      pill(ctx, T * 0.3, H - T * 1.1, `A: ${hinweis}`, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W * 0.6 });
+      pill(ctx, T * 0.3, H - T * 1.1, `A: ${hinweis}`, { size: Math.round(T * 0.4), bg: '#2a3a2c', maxW: W * 0.6 });
       ctx.globalAlpha = 1;
     }
     let y = T * 1.25;                                                   // Meldungen oben in der Mitte

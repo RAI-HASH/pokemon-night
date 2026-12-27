@@ -366,6 +366,16 @@ export class World {
     const mapH = this.h * T;
     let camX = (rx + 0.5) * T - W / 2;
     let camY = (ry + 0.5) * T - H / 2;
+    if (frei) {                                                        // Abenteuer: Kamera zieht weich nach und schaut etwas in Laufrichtung
+      const v = this.abenteuer?._v ?? { x: 0, y: 0 };
+      const zx = camX + v.x * T * 1.1, zy = camY + v.y * T * 0.8;
+      const dtK = Math.min(0.1, Math.max(0, this.time - (this._kamT ?? this.time)));
+      this._kamT = this.time;
+      const k = this._kamS;
+      if (!k || k.map !== this.map.id || Math.hypot(k.x - zx, k.y - zy) > W) this._kamS = { x: zx, y: zy, map: this.map.id };
+      else { const f = 1 - Math.exp(-dtK * 7); k.x += (zx - k.x) * f; k.y += (zy - k.y) * f; }
+      camX = this._kamS.x; camY = this._kamS.y;
+    }
     camX = mapW <= W ? -(W - mapW) / 2 : Math.min(Math.max(camX, 0), mapW - W);
     camY = mapH <= H ? -(H - mapH) / 2 : Math.min(Math.max(camY, 0), mapH - H);
     const [wx, wy] = this.abenteuer?.wackel(T) ?? [0, 0];              // Boss-Treffer: Bild wackelt

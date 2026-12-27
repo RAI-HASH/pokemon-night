@@ -352,12 +352,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (fx.kronenSpaeter && !fx.nurKrone) return;                   // die Welt malt die Krone später, zwischen die Figuren sortiert
     const mask = pine ? PINE : LEAF;
     const flip = pick(2, 6) === 1 && !pine;                          // gespiegelte Kronen: weniger Gleichförmigkeit
+    const wind = Math.sin(time * 1.1 + tx * 0.55 + ty * 0.21);       // Wind: obere Kronenhälfte wiegt einen Pixel (Welle über den Wald)
+    const sway = wind > 0.55 ? 1 : wind < -0.75 ? -1 : 0;
     for (let y = 0; y < mask.length; y++) {
       const row = mask[y];
+      const sx = y < 7 ? sway : 0;
       for (let x = 0; x < 16; x++) {
         const c = row[flip ? 15 - x : x];
         if (c === '.') continue;
-        r(x, y + dy, 1, 1, C[c]);
+        r(x + sx, y + dy, 1, 1, C[c]);
       }
     }
     if (obst === 'apfel') for (const [ax, ay] of [[4, 4], [10, 3], [7, 7], [12, 8], [3, 9], [9, 10]]) { r(ax, ay + dy, 2, 2, '#e0394a'); r(ax, ay + dy, 1, 1, '#ff9a9a'); }
@@ -424,11 +427,12 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       const Wc = fx.duester ? ['#1e3a44', '#16303a', '#4a7a80', '#3a6670', '#2a525c', '#7aa0a0', '#5a8488'] : ['#3a7bd5', '#2f68bd', '#9fcdf8', '#7fb4ee', '#5a97e0', '#e4f6ff', '#8ec8f5'];   // düsterer Wald: schwarzer Weiher
       r(0, 0, 16, 16, Wc[0]);
       r(0, 8, 16, 8, Wc[1]);                                         // tieferes Wasser unten
-      const wave = Math.floor(time * 2 + tx + ty) % 2;
-      r(1 + wave * 5, 3, 5, 1, Wc[2]);
-      r(9 - wave * 5, 6, 4, 1, Wc[3]);
-      r(2 + wave * 4, 11, 5, 1, Wc[4]);
-      r(10 - wave * 3, 13, 4, 1, Wc[3]);
+      const wave = Math.floor(time * 3 + tx + ty) % 4;               // vier Wellenphasen: Wasser fließt ruhiger
+      const wx = [0, 2, 4, 2][wave];
+      r(1 + wx * 1.25, 3, 5, 1, Wc[2]);
+      r(9 - wx * 1.25, 6, 4, 1, Wc[3]);
+      r(2 + wx, 11, 5, 1, Wc[4]);
+      r(10 - wx * 0.75, 13, 4, 1, Wc[3]);
       if ((Math.floor(time * 3) + tx * 3 + ty) % 9 === 0) r(7, 5, 1, 1, fx.duester ? '#a0c8c0' : '#ffffff');   // Glitzern
       edges((n) => !!n && n !== 'water' && n !== 'seerose' && n !== 'bruecke', 2, Wc[5], Wc[6]);      // Uferschaum
       rundeEcken((n) => !!n && BODEN_FARBE[n] !== undefined, Wc[5]);   // runde Buchten statt eckiger Ufer
@@ -1574,8 +1578,10 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
   const flip = dir === 'right';
   const fx = (x, w = 1) => (flip ? 16 - x - w : x);   // spiegelt Seitenansichten
 
-  // Schatten
-  rect(4, 14, 8, 2, 'rgba(0,0,0,0.25)');
+  // Schatten: oval statt Rechteck
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  if (ctx.ellipse) { ctx.beginPath(); ctx.ellipse(ox + 8 * u, oy + 15 * u, 4.5 * u, 1.3 * u, 0, 0, Math.PI * 2); ctx.fill(); } else rect(4, 14, 8, 2, 'rgba(0,0,0,0.25)');
+  if (moving && step % 2 === 1) oy -= Math.round(u);                // beim Laufen wippt die Figur einen Pixel
 
   // Umriss: alle Teile einen Pixel größer in dunkel
   const parts = [];

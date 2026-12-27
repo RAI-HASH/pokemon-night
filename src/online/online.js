@@ -592,9 +592,9 @@ export class Online {
       draw: () => {
         if (sitz) drawSitzend(ctx, x, y, T, sitz[2] ?? 'down', look);
         else drawPerson(ctx, x, y, T, a.d ?? 'down', look, Math.floor(performance.now() / 160), a.w, outfitAusKey(a.o));
-        ctx.font = `bold ${Math.round(T * 0.3)}px "Trebuchet MS", Arial, sans-serif`;
+        ctx.font = `bold ${Math.round(T * 0.4)}px "Trebuchet MS", Arial, sans-serif`;
         const b = ctx.measureText(name).width + T * 0.3;
-        pill(ctx, x + T / 2 - b / 2, y - T * 0.5, name, { size: Math.round(T * 0.3), bg: '#c0407a' });
+        pill(ctx, x + T / 2 - b / 2, y - T * 0.5, name, { size: Math.round(T * 0.4), bg: '#c0407a' });
       },
     }];
   }

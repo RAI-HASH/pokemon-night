@@ -218,7 +218,7 @@ export class BoxMenu {
     this._drawBanner(ctx, L.banner, T);
     this._drawGrid(ctx, L.grid, T);
 
-    ctx.font = `bold ${Math.round(T * 0.38)}px ${FONT}`;       // Hinweiszeile
+    ctx.font = `bold ${Math.round(T * 0.4)}px ${FONT}`;       // Hinweiszeile
     ctx.textAlign = 'left';
     ctx.fillStyle = C.textDark;
     const hint = this.hint || (this.swapFrom ? 'Wähle den Tauschpartner.' : `Team ${party.length}/6   Box ${this.getBox().length}`);

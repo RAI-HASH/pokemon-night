@@ -5,7 +5,7 @@ export const FONT = '"Trebuchet MS", "Segoe UI", "Helvetica Neue", Arial, sans-s
 
 // Düsterwald: gealtertes Pergament in dunklem Holzrahmen, Moosgrün und Bronze als Akzente.
 export const C = {
-  ink: '#1e1d16', inkSoft: '#5e5a48', paper: '#f2e8cc', paperDark: '#d6c497', line: '#2a2418',
+  ink: '#1e1d16', inkSoft: '#4a4433', paper: '#f2e8cc', paperDark: '#d6c497', line: '#2a2418',
   gold: '#e0a83c', goldDark: '#9a6c18', red: '#c23a38', green: '#4a9a52', yellow: '#d8b030', blue: '#3f6e72',
   night: '#0c140e', night2: '#1e2e22', white: '#ffffff',
 };
@@ -24,10 +24,11 @@ export function rr(ctx, x, y, w, h, r) {
 
 /** Heller Pergament-Rahmen mit Schatten, doppelter Kante und feinem Verlauf (für Texte und Listen). */
 export function panel(ctx, x, y, w, h, { r = 10, line = Math.max(2, Math.round(r * 0.28)), accent = null } = {}) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(4,10,6,0.55)';
-  ctx.shadowBlur = r * 1.1;
-  ctx.shadowOffsetY = r * 0.45;
+  ctx.save();                                                // Schatten ohne shadowBlur (in Safari teuer): zwei versetzte, durchsichtige Flächen
+  ctx.fillStyle = 'rgba(4,10,6,0.22)';
+  rr(ctx, x - r * 0.15, y + r * 0.3, w + r * 0.3, h + r * 0.45, r * 1.1); ctx.fill();
+  ctx.fillStyle = 'rgba(4,10,6,0.3)';
+  rr(ctx, x, y + r * 0.45, w, h, r); ctx.fill();
   rr(ctx, x, y, w, h, r);
   ctx.fillStyle = C.line;
   ctx.fill();
@@ -48,9 +49,8 @@ export function panel(ctx, x, y, w, h, { r = 10, line = Math.max(2, Math.round(r
 /** Dunkle Glas-Plakette (für Anzeigen im Kampf): Verlauf, heller Rand oben, Farbstreifen links. */
 export function plate(ctx, x, y, w, h, { r = 10, stripe = C.blue } = {}) {
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.5)';
-  ctx.shadowBlur = r;
-  ctx.shadowOffsetY = r * 0.35;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';                        // Schatten ohne shadowBlur
+  rr(ctx, x, y + r * 0.35, w, h, r); ctx.fill();
   rr(ctx, x, y, w, h, r);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, '#2a3c2e');
@@ -151,16 +151,9 @@ export function thinBar(ctx, x, y, w, h, frac, color, track = 'rgba(0,0,0,0.5)')
 /** Kleiner Zeiger ▶ (zeigt auf die gewählte Zeile). (x, y) = linke Kante, Mitte der Zeile. */
 export function cursor(ctx, x, midY, s, color = C.red) {
   ctx.save();
-  ctx.fillStyle = color;
-  ctx.shadowColor = 'rgba(0,0,0,0.25)';
-  ctx.shadowBlur = s * 0.2;
-  ctx.shadowOffsetY = s * 0.08;
-  ctx.beginPath();
-  ctx.moveTo(x, midY - s * 0.5);
-  ctx.lineTo(x + s * 0.85, midY);
-  ctx.lineTo(x, midY + s * 0.5);
-  ctx.closePath();
-  ctx.fill();
+  const zeiger = (dy) => { ctx.beginPath(); ctx.moveTo(x, midY - s * 0.5 + dy); ctx.lineTo(x + s * 0.85, midY + dy); ctx.lineTo(x, midY + s * 0.5 + dy); ctx.closePath(); ctx.fill(); };
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; zeiger(s * 0.08);      // Schatten ohne shadowBlur
+  ctx.fillStyle = color; zeiger(0);
   ctx.restore();
 }
 

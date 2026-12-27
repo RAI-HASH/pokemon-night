@@ -93,9 +93,9 @@ export class WorldMapView {
     const head = Math.round(font * 1.9);
     heading(ctx, this.reisen ? 'REISEN' : 'WELTKARTE', x + pad, y + pad * 0.8, w - pad * 2, font);
     const z = zaehle(visited);
-    const pw = pill(ctx, x + w - pad, y + pad * 0.6, `${z.besucht}/${z.gesamt} Orte`, { size: Math.round(T * 0.34), bg: C.blue, align: 'right' });
+    const pw = pill(ctx, x + w - pad, y + pad * 0.6, `${z.besucht}/${z.gesamt} Orte`, { size: Math.round(T * 0.4), bg: C.blue, align: 'right' });
     const kz = komplettZaehler(this.getFlags());
-    pill(ctx, x + w - pad - pw - T * 0.15, y + pad * 0.6, `★ ${kz.komplett}/${kz.gesamt}`, { size: Math.round(T * 0.34), bg: C.goldDark, align: 'right' });
+    pill(ctx, x + w - pad - pw - T * 0.15, y + pad * 0.6, `★ ${kz.komplett}/${kz.gesamt}`, { size: Math.round(T * 0.4), bg: C.goldDark, align: 'right' });
 
     // Fuß: Name, Art und Hinweis
     const foot = Math.round(T * 2.15);
@@ -192,8 +192,8 @@ export class WorldMapView {
       ctx.fillStyle = '#ff6aa8';
       ctx.beginPath(); ctx.arc(hx, hy, T * 0.2, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(hx - T * 0.1, hy + T * 0.15); ctx.lineTo(hx, hy + T * 0.38); ctx.lineTo(hx + T * 0.1, hy + T * 0.15); ctx.fill();
-      text(ctx, '♥', hx, hy - T * 0.16, { size: Math.round(T * 0.26), color: '#fff', align: 'center' });
-      pill(ctx, hx + T * 0.3, hy - T * 0.2, pa.name, { size: Math.round(T * 0.28), bg: '#c0306a', align: 'left' });
+      text(ctx, '♥', hx, hy - T * 0.16, { size: Math.round(T * 0.4), color: '#fff', align: 'center' });
+      pill(ctx, hx + T * 0.3, hy - T * 0.2, pa.name, { size: Math.round(T * 0.4), bg: '#c0306a', align: 'left' });
     }
     ctx.restore();
 
@@ -210,14 +210,14 @@ export class WorldMapView {
     text(ctx, name, mx, fy, { size: Math.round(T * 0.52), color: C.ink });
     const art = ART[WELTKARTE[this.sel].typ];
     const status = this.sel === this.here ? 'Hier bist du' : bekanntSel ? 'besucht' : 'noch nicht besucht';
-    pill(ctx, mx + mw, fy + T * 0.02, art, { size: Math.round(T * 0.32), bg: C.night2, align: 'right' });
+    pill(ctx, mx + mw, fy + T * 0.02, art, { size: Math.round(T * 0.4), bg: C.night2, align: 'right' });
     const kannFliegen = flug.has(this.sel);
-    text(ctx, `${status}${kannFliegen ? (this.reisen ? '   Antippen oder A = hinreisen' : '   A = hinfliegen') : this.reisen ? '   (nur besuchte Städte)' : ''}   B = zurück`, mx, fy + T * 0.82, { size: Math.round(T * 0.34), color: C.inkSoft });
-    if (pa) text(ctx, `♥ ${pa.name}: ${pa.text}`, mx, fy + T * 1.28 + (bekanntSel && fortschritt(this.sel, flags) ? T * 0.46 : 0), { size: Math.round(T * 0.34), color: '#c0306a' });
+    text(ctx, `${status}${kannFliegen ? (this.reisen ? '   Antippen oder A = hinreisen' : '   A = hinfliegen') : this.reisen ? '   (nur besuchte Städte)' : ''}   B = zurück`, mx, fy + T * 0.82, { size: Math.round(T * 0.4), color: C.inkSoft });
+    if (pa) text(ctx, `♥ ${pa.name}: ${pa.text}`, mx, fy + T * 1.28 + (bekanntSel && fortschritt(this.sel, flags) ? T * 0.46 : 0), { size: Math.round(T * 0.4), color: '#c0306a' });
     const f = bekanntSel ? fortschritt(this.sel, flags) : null;
     if (f) {
       const zeile = `Aufgaben ${f.quests[0]}/${f.quests[1]}   Trainer ${f.trainer[0]}/${f.trainer[1]}   Chronik ${f.chronik[0]}/${f.chronik[1]}${f.komplett ? '   ★ komplett' : ''}`;
-      text(ctx, zeile, mx, fy + T * 1.28, { size: Math.round(T * 0.34), color: f.komplett ? C.goldDark : C.inkSoft });
+      text(ctx, zeile, mx, fy + T * 1.28, { size: Math.round(T * 0.4), color: f.komplett ? C.goldDark : C.inkSoft });
     }
   }
 }
@@ -241,7 +241,7 @@ function zeichnePunkt(ctx, x, y, T, typ, besucht, flugziel) {
     ctx.arc(x, y, s * 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (!besucht) text(ctx, '?', x, y - T * 0.17, { size: Math.round(T * 0.34), color: '#fff', align: 'center' });
+  if (!besucht) text(ctx, '?', x, y - T * 0.17, { size: Math.round(T * 0.4), color: '#fff', align: 'center' });
 }
 
 /** Kleine Truhe mit Funkeln: an diesem Ort wartet eine ungeöffnete Truhe. */

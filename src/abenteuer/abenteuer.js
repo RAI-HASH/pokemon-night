@@ -1127,6 +1127,7 @@ export class Abenteuer {
     if (waffe?.krit && this.zufall() < waffe.krit) { schaden *= 2; o = { ...o, krit: true, stark: true }; }   // Volltreffer
     g.kp -= schaden;
     g.aua = 0.25;
+    g.trefferT = this.time;
     const [gx, gy] = this._mitte(g);
     if (!o.fern) this.netz?.senden?.('treffer', { id: g.boss ? 'boss' : g.id, s: schaden });   // der Mitspieler zieht dieselben Lebenspunkte ab
     if (!o.fern) {
@@ -1620,7 +1621,7 @@ export class Abenteuer {
       const ansturm = g.zustand === 'ansturm';
       const bild = {
         schritt: ansturm ? Math.floor(this.time * 12) : Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung' || ansturm,
-        aua: g.aua > 0, zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
+        aua: g.aua > 0.19 || (g.aua > 0 && Math.floor(g.aua * 30) % 2 === 0), zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
         benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm || g.zustand === 'sturz',
         zustand: g.zustand, anteil: g.kp / g.kpMax,
       };
@@ -1632,6 +1633,14 @@ export class Abenteuer {
           ctx.globalAlpha = 1;
         }
         zeichneGegnerBild(ctx, g.art, g.fx * T - camX + zittern, g.fy * T - camY - g.hoch * T * 0.45, T, g.dir, bild);
+        if (!g.boss && g.kp < g.kpMax && this.time - (g.trefferT ?? -9) < 2) {   // nach einem Treffer: kleiner Lebensbalken für 2 Sekunden
+          const bw = Math.round(T * 0.8), bh = Math.max(3, Math.round(T * 0.09)), bx = Math.round((g.fx + 0.1) * T - camX), by = Math.round((g.fy - 0.12 - g.hoch * 0.45) * T - camY);
+          ctx.globalAlpha = Math.min(1, (2 - (this.time - g.trefferT)) * 3);
+          ctx.fillStyle = '#1d1a2e'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+          ctx.fillStyle = '#4a1420'; ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = g.elite ? '#ffd040' : '#ff5a5a'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, g.kp / g.kpMax)), bh);
+          ctx.globalAlpha = 1;
+        }
         if (g.elite && Math.sin(this.time * 7 + g.fx) > 0.6) { ctx.fillStyle = '#fff4b0'; ctx.fillRect(Math.round((g.fx + 0.2 + (this.time % 1) * 0.6) * T - camX), Math.round((g.fy + 0.1) * T - camY), Math.max(2, T / 16 * 2), Math.max(2, T / 16 * 2)); }
       } });
     }
@@ -1765,20 +1774,33 @@ export class Abenteuer {
     if (boss) {
       const bw = Math.min(W * 0.56, T * 8), bh = Math.max(6, Math.round(T * 0.28));   // oben rechts: verdeckt weder Figur noch Uhr
       const bx = Math.round(W - bw - T * 0.4), by = Math.round(T * 1.15);
-      ctx.fillStyle = 'rgba(10,6,16,0.75)';
-      ctx.fillRect(bx - 4, by - T * 0.62, bw + 8, bh + T * 0.62 + 4);
-      ctx.font = `bold ${Math.round(T * 0.38)}px "Trebuchet MS", Arial, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillStyle = '#ffd8e0';
-      ctx.fillText(GEGNER_ARTEN[boss.art].name, bx + bw / 2, by - 3);
-      ctx.textAlign = 'left';
+      const rand = Math.max(2, Math.round(T * 0.08));
+      ctx.fillStyle = '#1d1a2e';                                          // Rahmen: dunkel, goldene Kante
+      ctx.fillRect(bx - rand * 2, by - rand * 2, bw + rand * 4, bh + rand * 4);
+      ctx.fillStyle = '#a87a30';
+      ctx.fillRect(bx - rand, by - rand, bw + rand * 2, bh + rand * 2);
       ctx.fillStyle = '#2a0a12';
       ctx.fillRect(bx, by, bw, bh);
       const k = Math.max(0, boss.kp / boss.kpMax);
+      boss._nachlauf = Math.max(k, (boss._nachlauf ?? k) - 0.004);       // weiße Nachlaufleiste zeigt den letzten Treffer
+      ctx.fillStyle = '#ffe8d0';
+      ctx.fillRect(bx, by, Math.round(bw * boss._nachlauf), bh);
       ctx.fillStyle = k < 0.33 ? '#ff2a40' : k < 0.66 ? '#ff7a30' : '#d0304a';
       ctx.fillRect(bx, by, Math.round(bw * k), bh);
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fillRect(bx, by, Math.round(bw * k), Math.max(1, Math.round(bh / 3)));
+      ctx.fillStyle = '#1d1a2e';                                          // Kerben bei einem Viertel, der Hälfte und drei Vierteln
+      for (const q of [0.25, 0.5, 0.75]) ctx.fillRect(Math.round(bx + bw * q), by, Math.max(1, Math.round(rand / 2)), bh);
+      const name = GEGNER_ARTEN[boss.art].name;                           // Name als Plakette über der Leiste
+      ctx.font = `bold ${Math.round(T * 0.4)}px "Trebuchet MS", Arial, sans-serif`;
+      const nw = ctx.measureText(name).width + T * 0.5, nh = Math.round(T * 0.52);
+      const nx = Math.round(bx + bw / 2 - nw / 2), ny = Math.round(by - rand * 2 - nh + 2);
+      ctx.fillStyle = '#1d1a2e'; ctx.fillRect(nx - 2, ny - 2, nw + 4, nh + 4);
+      ctx.fillStyle = '#4a1420'; ctx.fillRect(nx, ny, nw, nh);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffd8e0';
+      ctx.fillText(name, bx + bw / 2, ny + nh / 2 + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
   }
 }

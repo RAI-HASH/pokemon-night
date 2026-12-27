@@ -310,6 +310,6 @@ export class HausSpiel {
       : pl.heben ? 'Verschieben · A: hochheben · B: fertig'
         : pl.tragen ? `${MOEBEL[pl.tragen.art].name} tragen · A: hinstellen · B: abbrechen`
           : `${MOEBEL[pl.art].name} (${this.innen.lager[pl.art] ?? 0} im Lager) · A: aufstellen · B: fertig`;
-    pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.38), bg: '#2a3a2c', maxW: W - T * 0.6 });
+    pill(ctx, T * 0.3, H - T * 1.1, text, { size: Math.round(T * 0.4), bg: '#2a3a2c', maxW: W - T * 0.6 });
   }
 }

@@ -1243,6 +1243,7 @@ export class Game {
     this.dorf.update(dt);
     this.dungeon?.update();
     if (this.abenteuer) this.abenteuer.partnerLiegt = this.online?.partnerLiegt?.() ?? null;
+    this._knoepfe(dt);
     if (this.world.fx?.duester) {                                      // düsterer Wald: ab und zu ein Geräusch aus dem Dunkel
       this._waldT = (this._waldT ?? 6) - dt;
       if (this._waldT <= 0) {
@@ -1253,6 +1254,33 @@ export class Game {
       }
     }
     this.online.update(dt);
+  }
+
+  /** Touch-Knöpfe: Beschriftung je nach Klasse und Ort, Ladering um A beim Aufladen. */
+  _knoepfe(dt) {
+    if (typeof document === 'undefined') return;
+    this._knopfA ??= document.getElementById('btn-a');
+    this._knopfB ??= document.getElementById('btn-b');
+    const A = this._knopfA, B = this._knopfB;
+    if (!A || !B) return;
+    const a = this.abenteuer, l = a?.laden;
+    const lz = l ? a._ladeZeit(a.klasse() === 'magier') : 1;
+    const f = l ? Math.min(1, l.t / lz) : 0;
+    if (Math.abs((this._ladeAnz ?? -1) - f) > 0.02 || !!l !== !!this._ladeWar) {
+      A.style.setProperty('--laden', f.toFixed(3));
+      A.style.setProperty('--laden-an', l ? '1' : '0');
+      A.style.setProperty('--lade-farbe', l?.meister ? '#ffffff' : f >= 1 ? '#ffe27a' : '#b89aff');
+      this._ladeAnz = f; this._ladeWar = !!l;
+    }
+    this._knopfT = (this._knopfT ?? 1) + dt;
+    if (this._knopfT < 0.5) return;
+    this._knopfT = 0;
+    const kampf = a && !this.world.map.dorf && !this.world.map.indoor;
+    const magier = a?.klasse() === 'magier';
+    const la = !a ? 'Aktion' : kampf ? (magier ? 'Zauber' : 'Schlag') : 'Reden';       // halten: Fels / Wirbel (zeigt der Ladering)
+    const lb = !a ? 'Rennen' : kampf ? (magier ? 'Rennen' : 'Schild') : 'Rennen';
+    if (A.dataset.label !== la) A.dataset.label = la;
+    if (B.dataset.label !== lb) B.dataset.label = lb;
   }
 
   /** Erledigte Kopfgelder: Lohn auszahlen und melden. */
