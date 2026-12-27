@@ -58,7 +58,7 @@ import { platziereGeber } from '../../src/world/leben.js';
 import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
 import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
-import { STADTHAEUSER, ROUTENHAEUSER } from './stadthaeuser.js';
+import { STADTHAEUSER, ROUTENHAEUSER, DORFHAEUSER } from './stadthaeuser.js';
 import { verdichteStaedte } from '../../src/world/verdichten.js';
 
 // Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
@@ -92,6 +92,7 @@ export const WILDNIS_FEHLEND = baueWildnisse(WILDNISSE, MAPS, findeAnschluss);
 for (const id of Object.keys(MAPS)) MAPS[id] = mitFunden(MAPS[id]);   // versteckte Funde auf den Wildnis-Wegen
 export const STADTHAEUSER_FEHLEND = verdichteStaedte(STADTHAEUSER, MAPS);
 export const ROUTENHAEUSER_FEHLEND = verdichteStaedte(ROUTENHAEUSER, MAPS);   // Rasthäuser an den Routen
+export const DORFHAEUSER_FEHLEND = verdichteStaedte(DORFHAEUSER, MAPS);       // Dörfer: Wohnhaus und Auftrag
 
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);

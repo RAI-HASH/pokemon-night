@@ -47,7 +47,13 @@ export function verdichte(map, rollen, ankuenfte = []) {
   const frei = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && BODEN.has(name(x, y)) && !belegt.has(`${x},${y}`);
   const innen_ = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2;
   // Deko-Baum mitten im Ort (nicht am Rand, nicht Teil eines Waldstücks am Rand): darf für ein Haus weichen
-  const dekoBaum = (x, y) => innen_(x, y) && ['tree', 'pine'].includes(name(x, y)) && !belegt.has(`${x},${y}`);
+  const einzeln = (x, y) => {                                       // Fels ohne Nachbar-Fels: Deko, keine Felswand
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && name(x + dx, y + dy) === 'rock') n++;
+    return n === 0;
+  };
+  const dekoBaum = (x, y) => innen_(x, y) && !belegt.has(`${x},${y}`)
+    && (['tree', 'pine'].includes(name(x, y)) || (name(x, y) === 'rock' && einzeln(x, y)));
   const begehbar = (x, y) => { const t = TILE_INFO[g[y]?.[x]]; return !!t && !t.solid && !t.requires; };
   const ringOk = (x, y) => (begehbar(x, y) || dekoBaum(x, y)) && !belegt.has(`${x},${y}`) && x > 0 && y > 0 && x < W - 1 && y < H - 1
     && name(x, y) !== 'tallgrass';
@@ -86,13 +92,35 @@ export function verdichte(map, rollen, ankuenfte = []) {
 
   // Kandidaten: alle freien Plätze, die nahe an einem Weg liegen (kurzer Weg zur Tür = schöner Ortsplan)
   // (nach jedem Haus neu gesucht: neue Häuser dürfen an die Wege der vorigen anschließen)
+  // Karten ganz ohne Wege (Schnee- und Klippenrouten): Abstand vom Eingang über begehbare Felder (Sprungkanten zählen als Wand)
+  const ohneWege = !g.some((r) => r.some((c) => TILE_INFO[c]?.name === 'path'));
+  const abstand = new Map();
+  if (ohneWege) {
+    const q = ankuenfte.map((k) => k.split(',').map(Number));
+    for (const [x, y] of q) abstand.set(`${x},${y}`, 0);
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) {
+        const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (abstand.has(k) || !begehbar(nx, ny) || TILE_INFO[g[ny][nx]].name === 'ledge') continue;
+        abstand.set(k, abstand.get(`${x},${y}`) + 1);
+        q.push([nx, ny]);
+      }
+    }
+  }
   const sucheKandidaten = () => {
     const liste = [];
     for (let y0 = 1; y0 + 4 < H - 1; y0++) for (let x0 = 1; x0 + 4 < W - 1; x0++) {
       if (!platzFrei(x0, y0)) continue;
+      if (ohneWege) {                                                 // Haus auf freiem Boden, sicher erreichbar, nicht direkt am Eingang
+        const d = abstand.get(`${x0 + 2},${y0 + 3}`);
+        if (d >= 6) liste.push({ x0, y0, weg: [], d });
+        continue;
+      }
       const weg = name(x0 + 2, y0 + 3) === 'path' ? [] : wegZurStrasse(x0 + 2, y0 + 3, x0, y0);
       if (weg && weg.length <= 8) liste.push({ x0, y0, weg });
     }
+    if (ohneWege) return liste.sort((a, b) => a.d - b.d || a.y0 - b.y0 || a.x0 - b.x0);
     return liste.sort((a, b) => a.weg.length - b.weg.length || a.y0 - b.y0 || a.x0 - b.x0);
   };
 
@@ -113,7 +141,7 @@ export function verdichte(map, rollen, ankuenfte = []) {
     for (let y = y0 - 1; y <= y0 + 3; y++) for (let x = x0 - 1; x <= x0 + 4; x++) if (dekoBaum(x, y)) g[y][x] = boden;   // Deko-Bäume weichen
     HAUS.forEach((row, dy) => [...row].forEach((c, dx) => { g[y0 + dy][x0 + dx] = c; }));
     const tx = x0 + 2, ty = y0 + 2;
-    for (const [x, y] of [[tx, ty + 1], ...k.weg]) if (name(x, y) !== 'path') g[y][x] = ',';
+    if (!ohneWege) for (const [x, y] of [[tx, ty + 1], ...k.weg]) if (name(x, y) !== 'path') g[y][x] = ',';
     const nr = innen.length;
     const id = `${map.id}_${rolle}${nr}`;
     const raum = baueHaus(rolle, { id, ort: ortName, back: { map: map.id, x: tx, y: ty + 1, dir: 'down' }, texte, nr: nr + rollen.length });
@@ -123,7 +151,8 @@ export function verdichte(map, rollen, ankuenfte = []) {
       if (frei(sx, ty + 1)) { g[ty + 1][sx] = 'S'; interact[`${sx},${ty + 1}`] = SCHILD[rolle](ortName); }
     }
     for (let y = y0 - 1; y <= y0 + 4; y++) for (let x = x0 - 1; x <= x0 + 4; x++) belegt.add(`${x},${y}`);
-    innen.push(raum);
+    innen.push(raum, ...(raum.extra ?? []));                         // Hinterhaus: der Garten gehört dazu
+    delete raum.extra;
     gebaut.push(rolle);
   }
   return { map: { ...map, rows: g.map((r) => r.join('')), warps, interact }, innen, gebaut };

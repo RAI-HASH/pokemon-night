@@ -14,6 +14,7 @@ import { ringOffen } from './platz.js';
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
 const RUN_SPEED = 8;      // mit B gehalten
+const SCHNEE_TEMPO = 0.55; // im Tiefschnee: etwas mehr als halbe Geschwindigkeit (auch beim Rennen)
 const TURN_DELAY = 0.1;   // kurz drehen, bevor man losläuft (Antippen = nur drehen)
 
 const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -198,12 +199,13 @@ export class World {
     while (budget > 0) {
       if (!p.moving && !this._tryStartStep(input)) break;
       if (p.jump) budget *= 0.65;                 // Sprung: zwei Felder, etwas gemächlicher
-      const need = 1 - p.progress;
+      const zaeh = this.tileAt(p.x, p.y)?.slow && !p.jump ? SCHNEE_TEMPO : 1;   // Tiefschnee: Schritte dauern länger
+      const need = (1 - p.progress) / zaeh;
       if (budget >= need) {
         budget -= need;
         if (this._finishStep()) break;      // z. B. wildes Monster aufgetaucht
       } else {
-        p.progress += budget;
+        p.progress += budget * zaeh;
         budget = 0;
       }
     }

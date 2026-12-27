@@ -89,3 +89,25 @@ test('Routen: Rasthäuser mit Bett zum Ausruhen, versteckte Funde auf den Wildni
     for (const f of h) { assert.ok(ITEMS[f.item], `${w}: ${f.item} gibt es nicht`); assert.ok(!ids.has(f.id)); ids.add(f.id); }
   }
 });
+
+test('Hinterhaus: Hintertür führt in einen Garten mit Fundstück, und vom Garten zurück ins Haus', () => {
+  const hh = Object.values(MAPS).filter((m) => /_hinterhaus\d+$/.test(m.id));
+  assert.ok(hh.length >= 2, `nur ${hh.length} Hinterhäuser`);
+  for (const h of hh) {
+    const hinten = Object.entries(h.warps).find(([, w]) => w.map.endsWith('_garten'));
+    assert.ok(hinten, `${h.id}: keine Hintertür`);
+    const garten = MAPS[hinten[1].map];
+    assert.ok(garten, `${h.id}: Garten fehlt`);
+    const zurueck = Object.values(garten.warps).find((w) => w.map === h.id);
+    assert.ok(zurueck && h.rows[zurueck.y][zurueck.x] !== 'X', `${garten.id}: Rückweg landet nicht vor der Hintertür`);
+    const fund = Object.values(garten.interact).find((e) => e.item);
+    assert.ok(fund && ITEMS[fund.item], `${garten.id}: kein Fundstück`);
+  }
+});
+
+test('Dörfer: fast jedes Dorf bekommt mindestens ein neues Haus', async () => {
+  const { DORFHAEUSER } = await import('../data/maps/stadthaeuser.js');
+  const doerfer = Object.keys(DORFHAEUSER);
+  const mit = doerfer.filter((d) => Object.keys(MAPS).some((k) => k.startsWith(`${d}_`) && /_(wohn|sammler)\d+$/.test(k)));
+  assert.ok(mit.length >= doerfer.length - 3, `nur ${mit.length} von ${doerfer.length} Dörfern`);
+});

@@ -80,7 +80,7 @@ export const TILE_INFO = {
   '=': { name: 'planks', solid: false },                       // Holzsteg (Nebelmoor)
   m: { name: 'moor', solid: false, encounter: true },          // Moorboden: wilde Monster
   i: { name: 'snow', solid: false },                           // festgetretener Schnee (Wege, Frostzinne)
-  e: { name: 'deepSnow', solid: false, encounter: true },      // Tiefschnee: wilde Monster
+  e: { name: 'deepSnow', solid: false, encounter: true, slow: true },   // Tiefschnee: wilde Monster, man kommt nur langsam voran
   a: { name: 'ash', solid: false, encounter: true },           // Asche (Aschendorf, Nachtgipfel)
   k: { name: 'ruinFloor', solid: false },                      // Ruinenboden (Aeternum)
   q: { name: 'ruinPillar', solid: true },                      // Ruinensäule

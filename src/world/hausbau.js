@@ -150,6 +150,34 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
     if (c === 'I') raum.interact[`${x},${y}`] = ['Es riecht nach Suppe.'];
   }));
 
+  if (rolle === 'hinterhaus') {                                         // Haus mit Hintertür in einen versteckten Garten
+    const hinten = WOHN[0].map((r, y) => (y === 2 ? r.slice(0, 8) + 'X' + r.slice(9) : r));   // Fußmatte an der Rückwand (Grundriss 1: dort ist Platz)
+    const gartenId = `${id}_garten`;
+    raum.rows = hinten;
+    raum.warps = { ...zurueck(back, matten(WOHN[0])), '8,2': { map: gartenId, x: 4, y: 6, dir: 'up' } };
+    raum.eingang = ankunft(WOHN[0]);
+    raum.interact = { '4,2': raum.interact['4,2'] ?? ['Im Fernsehen läuft eine Sendung über seltene Monster.'] };
+    raum.npcs = [{ x: 3, y: 3, dir: 'down', look: 'granny', text: ['Hinter meinem Haus liegt ein kleiner Garten.', 'Geh ruhig durch die Hintertür oben rechts!'] }];
+    const fund = wahl(['goldstein', 'mondstein', 'lebenssaft', 'hyperheiler'], id, 7);
+    raum.extra = [{
+      id: gartenId, name: 'Verborgener Garten', respawn: null,
+      rows: [
+        '############',
+        '#.f..f..f..#',
+        '#..ff..ff..#',
+        '#f...T...f.#',
+        '#..f....f..#',
+        '#.f......f.#',
+        '#..........#',
+        '##HHDHH#####',
+        '############',
+      ],
+      warps: { '4,7': { map: id, x: 8, y: 3, dir: 'down' } },
+      interact: { '5,3': { item: fund, n: 1, id: `${gartenId}_fund`, leave: '.' } },
+      npcs: [], events: [],
+    }];
+  }
+
   if (rolle === 'rast') {                                               // Rasthaus an der Route: im Bett ausruhen heilt das Team
     raum.name = `Rasthaus (${ort})`;
     raum.npcs = [{ x: 3, y: 3, dir: 'down', look: wahl(['granny', 'dame', 'bauer', 'wanderer'], id, 5),
