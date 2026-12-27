@@ -35,6 +35,8 @@ export function fehlerText(e) {
 export function ortKey(mapId, ich, freund) {
   if (mapId === 'heimatdorf') return `dorf:${ich}`;
   if (mapId === 'freundesdorf') return `dorf:${freund}`;
+  if (mapId === 'hausinnen') return `haus:${ich}`;                  // im Haus: genauso
+  if (mapId === 'freundeshaus') return `haus:${freund}`;
   return mapId;
 }
 

@@ -7,6 +7,7 @@
 // Saat:     wird = was man erntet, dauer = Minuten bis reif (wächst auch, wenn das Spiel zu ist)
 // Ware:     wert = Verkaufspreis in der Marktkiste
 import { FISCHE } from './natur.js';
+import { HERD_ITEMS, HERD_REZEPTE } from './moebel.js';
 
 export const BAUPLAENE = {
   feld: { name: 'Acker', preis: 20, b: 1, h: 1, feld: 'ä', gruppe: 'Farm', text: 'Hier pflanzt du Saat.' },
@@ -165,6 +166,7 @@ export const DORF_ITEMS = {
   pullover: { name: 'Wollpullover', kind: 'dorf', wert: 190, desc: 'Gestrickt in der Weberei.' },
   trueffelbrot: { name: 'Trüffelbrot', kind: 'dorf', wert: 280, desc: 'Das feinste Brot im Land.' },
   angel: { name: 'Angel', kind: 'dorf', desc: 'Damit angelst du am Teich, am See und am Meer.' },
+  ...HERD_ITEMS,
   ...Object.fromEntries(Object.entries(FISCHE).map(([id, f]) => [id, { name: f.name, kind: 'dorf', wert: f.wert, desc: f.muell ? 'Hat beim Angeln angebissen ...' : 'Frisch geangelt.' }])),
   honig: { name: 'Honig', kind: 'dorf', wert: 40, desc: 'Süß und golden, von deinen Bienen.' },
   leinen: { name: 'Leinen', kind: 'dorf', wert: 55, desc: 'Feiner Stoff aus der Weberei.' },
@@ -197,6 +199,7 @@ export const REZEPTE = {
   leinen: { ort: 'weberei', aus: { flachs: 3 }, macht: 'leinen', name: 'Leinen weben' },
   pullover: { ort: 'weberei', aus: { wolle: 3 }, macht: 'pullover', name: 'Pullover stricken' },
   trueffelbrot: { ort: 'baeckerei', aus: { brot: 1, trueffel: 1 }, macht: 'trueffelbrot', name: 'Trüffelbrot backen' },
+  ...HERD_REZEPTE,
 };
 
 /** Schwert-Stufen aus der Schmiede: Schaden pro Schlag. */

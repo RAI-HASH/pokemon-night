@@ -12,6 +12,8 @@ import {
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
+import { HausSpiel } from './haus-spiel.js';
+import { hausKarte, innenAnlegen } from './haus.js';
 import { projektStand, aktuellesProjekt, beitragen, projekteFreischalten, kannGiessen, giessen, hilfeGiessen, hilfeAnwenden, sitzPlatz } from './zusammen.js';
 import { saisonVon, saatJetzt, wasserOrt, fischFangen, fischGroesse, insSammelbuch, fischHinweis } from './natur.js';
 import { SAISONS, FISCHE, HAUSTIERE, FELL_NAMEN, ANGEL_WARTEN, ANGEL_BISS, ANGEL_PREIS } from '../../data/dorf/natur.js';
@@ -34,6 +36,7 @@ export class DorfSpiel {
     this.takt = 0;
     this.besuchDorf = null;     // Dorf des Freundes, das gerade besucht wird: { dorf, profil }
     this.leben = new DorfLeben(this);   // Bauer, Zwerg, Tiere, Rauch und Funken (dorfleben.js)
+    this.haus = new HausSpiel(this);    // Haus von innen (haus-spiel.js)
   }
 
   get dorf() { return this.g.flags.dorf; }
@@ -50,6 +53,7 @@ export class DorfSpiel {
     }
     this.g.flags.dorf.stufe ??= dorfStufe(this.g.flags.dorf);   // bestehende Dörfer starten gleich auf ihrer Stufe
     auftraegeAuffrischen(this.g.flags.dorf, dorfStufe(this.g.flags.dorf));
+    innenAnlegen(this.g.flags.dorf);               // alte Spielstände: das Haus bekommt seine Grundeinrichtung
     this.karteNeu();
   }
 
@@ -65,9 +69,11 @@ export class DorfSpiel {
   karteNeu({ frisch = null } = {}) {
     const now = Date.now();
     MAPS.heimatdorf = dorfKarte(this.dorf, this.g.flags.profil, { now });
+    MAPS.hausinnen = hausKarte(this.dorf, this.g.flags.profil);
     if (this.besuchDorf) MAPS.freundesdorf = dorfKarte(this.besuchDorf.dorf, this.besuchDorf.profil, { id: 'freundesdorf', besuch: true, now });
+    if (this.besuchDorf) MAPS.freundeshaus = hausKarte(this.besuchDorf.dorf, this.besuchDorf.profil, { id: 'freundeshaus', besuch: true });
     const w = this.g.world;
-    if (w && MAPS[w.map.id]?.dorf) {
+    if (w && (MAPS[w.map.id]?.dorf || MAPS[w.map.id]?.hausInnen)) {
       const p = { ...w.p };
       const alt = new Map(w.npcs.filter((n) => n.key).map((n) => [n.key, n]));
       w._loadMap(MAPS[w.map.id]);
@@ -84,7 +90,7 @@ export class DorfSpiel {
   /** Eine Welt: das Dorf des Freundes kam neu über die Online-Verbindung (er ist gerade selbst darin). */
   fernDorf(dorf) {
     if (!this.besuchDorf || !dorf?.objekte) return;
-    const form = (d) => JSON.stringify([d.objekte.map((o) => [o.id, o.art, o.x, o.y, o.anbau, o.stil, o.dach, o.wand]), Object.keys(d.arbeiter ?? {}).sort(), d.erz, d.haus, d.land]);
+    const form = (d) => JSON.stringify([d.objekte.map((o) => [o.id, o.art, o.x, o.y, o.anbau, o.stil, o.dach, o.wand]), Object.keys(d.arbeiter ?? {}).sort(), d.erz, d.haus, d.land, d.innen]);
     const umgebaut = form(this.besuchDorf.dorf) !== form(dorf);
     this.besuchDorf.dorf = dorf;
     if (umgebaut) this.karteNeu();                                    // gebaut, abgerissen, abgebaut, Land gekauft: Karte neu (Figuren bleiben, wo sie sind)
@@ -145,7 +151,8 @@ export class DorfSpiel {
     if (entry.portal) return this._portal();
     if (entry.besuch) return this._besuch(entry);
     switch (entry.dorf) {
-      case 'haus': return this._haus();
+      case 'haus': return this.haus.betreten(false);
+      case 'innen': return this.haus.interact(entry);
       case 'markt': return this._markt();
       case 'bauen': return this._bauMenue();
       case 'rohstoff': case 'erz': {
@@ -236,7 +243,8 @@ export class DorfSpiel {
       g.dialog.open(s < 0 ? `Ein leerer Acker von ${wer}.` : s === 3 ? `Hier ist ${name(SAATEN[o.saat].wird)} reif. ${wer} kann ernten!` : `Hier wächst ${name(SAATEN[o.saat].wird)} (noch ${restMinuten(o)} Min.).${o.gegossen ? ' Schon gegossen.' : ''}`);
       return;
     }
-    if (entry.dorf === 'haus') { g.dialog.open(`Das Haus von ${wer}. Die Tür ist zu.`); return; }
+    if (entry.dorf === 'haus') return this.haus.betreten(true);                // Haus des Freundes: reinschauen
+    if (entry.dorf === 'innen') return this.haus.interact(entry);
     if (entry.dorf === 'bauen') { g.online?.gaestebuch?.(); return; }
     if (entry.dorf === 'auftraege' && d) {
       const offen = (d.auftraege?.liste ?? []).filter((a) => !a.leer);
@@ -460,24 +468,6 @@ export class DorfSpiel {
       }
       this._projekt();
     }, `${p.text} Du hast ${zaehle(this.dorf.projekt)} Teile gegeben${mitName ? `, ${mitName} ${zaehle(fremd)}` : ''}.`);
-  }
-
-  _haus() {
-    const g = this.g;
-    this._menue('Dein Zuhause', [
-      { label: 'Ausruhen', was: 'ruhe' },
-      { label: `Sammelbuch (${Object.keys(this.dorf.fische ?? {}).length}/${Object.keys(FISCHE).length})`, was: 'buch', hinweis: 'Alle Fische, die du schon geangelt hast.' },
-      { label: 'Figur und Dorf ändern', was: 'profil' },
-    ], (row) => {
-      if (row.was === 'buch') this._sammelbuch();
-      if (row.was === 'ruhe') {
-        g.abenteuer?.heilen();
-        g.jingle?.();
-        g.dialog.open('Du ruhst dich aus. Deine Herzen sind wieder voll!');
-        g.save();
-      }
-      if (row.was === 'profil') g.profilAendern();
-    }, `${g.flags.profil?.name ?? ''} · ${g.money} ${MONEY_NAME}`);
   }
 
   _markt() {
@@ -787,6 +777,7 @@ export class DorfSpiel {
 
   /** Während des Bauens: Laufen geht weiter, A baut, B hört auf. */
   updatePlatz(dt, input) {
+    if (this.platz?.innen) { this.haus.updatePlatz(dt, input); return; }   // Einrichten im Haus
     const g = this.g;
     if (input.consume('b') || input.consume('start')) { this.platz = null; return; }
     if (input.consume('a')) {
@@ -843,7 +834,8 @@ export class DorfSpiel {
     const ton = SAISONS[this.saison()]?.ton;                           // Jahreszeit: ganz leichte Färbung über dem Dorf
     if (ton && w.map.dorf) { ctx.fillStyle = ton; ctx.fillRect(0, 0, W, H); }
     this.abendrotMalen(ctx, W, H);
-    if (this.platz && w.kamera && w.map.id === 'heimatdorf') {
+    if (this.platz?.innen) this.haus.renderPlatz(ctx, W, H, T);
+    else if (this.platz && w.kamera && w.map.id === 'heimatdorf') {
       const { camX, camY, T: t } = w.kamera;
       const z = this._ziel();
       const puls = 0.35 + 0.15 * Math.sin(performance.now() / 160);

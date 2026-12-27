@@ -34,6 +34,7 @@ function gezeichnet(n) {
 }
 
 const TIER_NAME = { huhn: 'Die Hühner', kuh: 'Die Kühe', schaf: 'Die Schafe', schwein: 'Die Schweine' };
+const DRAUSSEN = new Set(['schnee', 'blatt', 'bluete', 'rauch', 'funke', 'krume', 'tropfen']);   // gibt es nur im Freien
 const TIER_TON = { huhn: gack, kuh: muh, schaf: maeh, schwein: grunz };
 const RICHTUNG = { d: 'down', u: 'up', l: 'left', r: 'right' };
 /** So lange nach der letzten Nachricht vom Besitzer richten sich die Figuren noch nach ihm (Sekunden). */
@@ -69,6 +70,14 @@ export class DorfLeben {
   // ---------------- jedes Bild ----------------
 
   update(dt) {
+    if (this.w?.map?.hausInnen) {                                      // im Haus: nur Haustier, Herzen und Sprechblasen
+      if (this.teile.some((t) => DRAUSSEN.has(t.art))) this.teile = this.teile.filter((t) => !DRAUSSEN.has(t.art));   // kein Schnee im Zimmer
+      this._haustierTick(dt);
+      this._teile(dt);
+      for (const b of this.blasen) b.t += dt;
+      this.blasen = this.blasen.filter((b) => b.t < 1.6);
+      return;
+    }
     const d = this.hier();
     if (!d) { this.teile.length = 0; this.blasen.length = 0; return; }
     const w = this.w;
@@ -606,7 +615,7 @@ export class DorfLeben {
 
   /** Für die Welt (world.zusatz): Schmiede, Schornsteine, Glut, offene Truhe, Teilchen und Sprechblasen. */
   figuren(ctx, camX, camY, T) {
-    const d = this.hier();
+    const d = this.hier() ?? (this.w?.map?.hausInnen ? { objekte: [] } : null);   // im Haus: keine Dorf-Gebäude
     if (!d) return [];
     const out = [];
     const zeit = this.w.time;

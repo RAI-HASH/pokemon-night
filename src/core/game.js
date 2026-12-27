@@ -42,6 +42,7 @@ import { Auswahl } from '../ui/auswahl.js';
 import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
 import { DorfSpiel } from '../dorf/dorf-spiel.js';
 import { dorfKarte, neuesDorf, schwertBonus, truheAnzahl, DORF_TUER } from '../dorf/dorf.js';
+import { hausKarte } from '../dorf/haus.js';
 import { Online } from '../online/online.js';
 import { fotoMachen } from '../ui/foto.js';
 
@@ -95,7 +96,8 @@ export class Game {
   start() {
     const saved = loadGame();
     MAPS.heimatdorf = dorfKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // Heimatdorf (src/dorf/): Karte aus dem gespeicherten Dorf
-    const map = MAPS[saved?.player?.map] ?? (saved?.player?.map === 'freundesdorf' || !saved ? MAPS.heimatdorf : MAPS.startdorf);
+    MAPS.hausinnen = hausKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // dein Haus von innen (src/dorf/haus.js)
+    const map = MAPS[saved?.player?.map] ?? (['freundesdorf', 'freundeshaus'].includes(saved?.player?.map) || !saved ? MAPS.heimatdorf : MAPS.startdorf);
     const player = umrechnen(saved?.player, map) ?? map.spawn;
 
     // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
@@ -221,6 +223,7 @@ export class Game {
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
     w.fx.stil = (x, y) => w.map.stil?.[`${x},${y}`];   // Heimatdorf: umgefärbte Wände, Zäune, Fahnen ...
+    w.fx.innen = () => w.map.innen;                       // Haus von innen: Tapete, Boden, Regal, Fische
     w.fx.truhe = () => (w.map.dorf ? truheAnzahl(w.map.besuch ? this.dorf.besuchDorf?.dorf : this.flags.dorf) : 0);   // Farmtruhe: schaut Ernte raus?
     w.onHaltA = () => this.dorf.angelA();                     // Angeln: A holt ein
     w.onHaltEnde = () => this.dorf.angelEnde('Du hörst auf zu angeln.');

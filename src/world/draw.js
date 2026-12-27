@@ -4,6 +4,8 @@
 // Der Stil: dunkle Umrisse, drei Farbtöne pro Fläche (hell, mittel, dunkel), Licht kommt von oben links.
 
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
+import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
+import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
 
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
 const OUT = '#1d1a2e';   // gemeinsame Umrissfarbe
@@ -185,10 +187,39 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   };
 
   const floorTile = () => {
+    const B = BOEDEN[fx.innen?.()?.boden];                        // Haus im Heimatdorf: selbst gewählter Boden
+    if (B?.muster) { bodenMuster(B); return; }
     const light = (tx + ty) % 2 === 0;
     r(0, 0, 16, 16, light ? '#ece2cc' : '#ddd0b6');
     r(0, 15, 16, 1, 'rgba(0,0,0,0.08)');
     r(15, 0, 1, 16, 'rgba(0,0,0,0.08)');
+  };
+  const bodenMuster = ({ muster, farben: [a, b, c] }) => {
+    if (muster === 'dielen') {                                     // lange Bretter mit versetzten Fugen
+      r(0, 0, 16, 16, a);
+      for (let y = 0; y < 16; y += 4) { r(0, y + 3, 16, 1, c); r((tx * 7 + ty * 3 + y * 5) % 16, y, 1, 3, c); if ((y / 4 + tx) % 2) r(0, y, 16, 1, b); }
+    } else if (muster === 'parkett') {                             // Fischgrät: abwechselnd längs und quer
+      for (let q = 0; q < 4; q++) {
+        const qx = (q % 2) * 8, qy = Math.floor(q / 2) * 8;
+        r(qx, qy, 8, 8, (q + tx + ty) % 2 ? a : b);
+        if ((q + tx + ty) % 2) { r(qx + 3, qy, 1, 8, c); r(qx + 7, qy, 1, 8, c); } else { r(qx, qy + 3, 8, 1, c); r(qx, qy + 7, 8, 1, c); }
+      }
+    } else if (muster === 'fliesen') {
+      r(0, 0, 16, 16, (tx + ty) % 2 ? a : b);
+      r(0, 15, 16, 1, c); r(15, 0, 1, 16, c);
+      if ((tx + ty) % 2) r(1, 1, 5, 1, '#ffffff');
+    } else if (muster === 'stein') {
+      r(0, 0, 16, 16, a);
+      r(0, 7, 16, 1, c); r(0, 15, 16, 1, c); r((ty % 2) * 6 + 4, 0, 1, 7, c); r(((ty + 1) % 2) * 6 + 7, 8, 1, 7, c);
+      r(pick(10, 3) + 1, pick(5, 7) + 1, 3, 2, b);
+    } else if (muster === 'flausch') {
+      r(0, 0, 16, 16, a);
+      for (let i = 0; i < 6; i++) r(pick(15, i * 3), pick(15, i * 3 + 9), 1, 1, i % 2 ? b : c);
+    } else {                                                       // Marmor: helle Platten mit feinen Adern
+      r(0, 0, 16, 16, a);
+      for (let i = 0; i < 8; i++) r((i * 2 + tx * 5) % 16, (i + ty * 3) % 16, 2, 1, b);
+      r(0, 15, 16, 1, c); r(15, 0, 1, 16, c);
+    }
   };
 
   // ---- Bäume: kein Quadrat mehr. Boden wie in der Umgebung, Krone mit Umriss.
@@ -302,6 +333,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
   };
 
+  if (MOEBEL_BILDER.has(name)) {                                   // Möbel im eigenen Haus: src/dorf/moebelbild.js
+    zeichneMoebel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
   if (DEKO_BILDER.has(name)) {                                     // Dorf-Deko: eigene Bilder in src/dorf/dekobild.js
     zeichneDeko(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, ground, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
     return;
@@ -643,15 +678,24 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       floorTile();
       break;
 
-    case 'innerWall':
-      r(0, 0, 16, 16, ty % 2 ? '#e8d4b0' : '#dcc29a');
+    case 'innerWall': {
+      const tap = TAPETEN[fx.innen?.()?.tapete] ?? TAPETEN.creme;     // Haus im Heimatdorf: selbst gewählte Tapete
+      const [oben, unten, leiste, kante, akzent] = tap.farben;
+      r(0, 0, 16, 16, ty % 2 ? unten : oben);
+      const hoehe = ty % 2 ? 12 : 16;
+      if (tap.muster === 'streifen') for (let x = 1; x < 16; x += 5) r(x, 0, 2, hoehe, akzent);
+      if (tap.muster === 'holz') for (let x = (ty % 2) * 2; x < 16; x += 5) { r(x, 0, 1, hoehe, leiste); r(x + 1, 0, 1, hoehe, akzent); }
+      if (tap.muster === 'ziegel') for (let y = 0; y < hoehe; y += 4) { r(0, y + 3, 16, 1, akzent); r(((y / 4 + ty) % 2) * 4 + 3, y, 1, 3, akzent); r(((y / 4 + ty) % 2) * 4 + 11, y, 1, 3, akzent); }
+      if (tap.muster === 'herzen') { const hx = (tx % 2) * 8 + 3, hy = ty % 2 ? 4 : 8; r(hx, hy, 2, 1, akzent); r(hx + 3, hy, 2, 1, akzent); r(hx, hy + 1, 5, 1, akzent); r(hx + 1, hy + 2, 3, 1, akzent); r(hx + 2, hy + 3, 1, 1, akzent); }
+      if (tap.muster === 'sterne') { r(pick(14, 3) + 1, pick(hoehe - 2, 7) + 1, 1, 1, akzent); r(pick(14, 11) + 1, pick(hoehe - 2, 15) + 1, 1, 1, '#ffffff'); if ((tx + ty) % 3 === 0) { r(7, 4, 1, 3, akzent); r(6, 5, 3, 1, akzent); } }
       if (ty % 2) {
-        r(0, 12, 16, 4, '#9a6a3e');                                  // Fußleiste
-        r(0, 12, 16, 1, '#c08a58');
+        r(0, 12, 16, 4, leiste);                                     // Fußleiste
+        r(0, 12, 16, 1, kante);
       } else {
         r(0, 0, 16, 1, 'rgba(255,255,255,0.35)');
       }
       break;
+    }
 
     case 'counter':
       floorTile();
