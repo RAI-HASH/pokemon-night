@@ -11,7 +11,9 @@ import {
   anbauNachruesten, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
 } from './dorf.js';
-import { DorfLeben } from './dorfleben.js';
+import { DorfLeben, heute } from './dorfleben.js';
+import { projektStand, aktuellesProjekt, beitragen, projekteFreischalten, kannGiessen, giessen, hilfeGiessen, hilfeAnwenden, sitzPlatz } from './zusammen.js';
+import { GESCHENK_MENGEN, GESCHENK_MUENZEN, ZUSAMMEN_SEKUNDEN, ZUSAMMEN_ANSEHEN } from '../../data/dorf/zusammen.js';
 import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
 
@@ -35,10 +37,11 @@ export class DorfSpiel {
   vorbereiten() {
     this.g.flags.dorf ??= neuesDorf();
     anbauNachruesten(this.g.flags.dorf);          // alte Spielstände: Farmtruhe und Amboss bekommen ihren Platz
-    const weg = tafelFreiraeumen(this.g.flags.dorf);   // alte Spielstände: Platz für die neue Auftragstafel
-    if (weg) {
+    for (let i = 0; i < 3; i++) {                  // alte Spielstände: Platz für Auftragstafel, Briefkasten und Projektplatz
+      const weg = tafelFreiraeumen(this.g.flags.dorf);
+      if (!weg) break;
       this.g.money += weg.geld;
-      this.hinweis = weg.geld ? `Für die neue Auftragstafel musste ${BAUPLAENE[weg.o.art].name} weichen (+${weg.geld} Münzen).` : `${BAUPLAENE[weg.o.art].name} wurde ein Stück verschoben, dort steht jetzt die Auftragstafel.`;
+      this.hinweis = weg.geld ? `Für die neuen Plätze in der oberen Reihe musste ${BAUPLAENE[weg.o.art].name} weichen (+${weg.geld} Münzen).` : `${BAUPLAENE[weg.o.art].name} wurde ein Stück verschoben. Oben im Dorf gibt es neue Plätze.`;
     }
     this.g.flags.dorf.stufe ??= dorfStufe(this.g.flags.dorf);   // bestehende Dörfer starten gleich auf ihrer Stufe
     auftraegeAuffrischen(this.g.flags.dorf, dorfStufe(this.g.flags.dorf));
@@ -93,7 +96,7 @@ export class DorfSpiel {
   /** Für das Zeichnen der Äcker (draw.js): Saat und Wachstum. */
   feldAn(mapId, x, y) {
     const o = this.felder?.get(`${mapId}:${x},${y}`);
-    return o ? { saat: o.saat, stufe: stufe(o) } : null;
+    return o ? { saat: o.saat, stufe: stufe(o), gegossen: !!o.gegossen } : null;
   }
 
   meldung(text) {
@@ -104,6 +107,7 @@ export class DorfSpiel {
   /** Läuft jedes Bild: Leben im Dorf; jede Sekunde: Arbeiter arbeiten, nachgewachsenes Erz erscheint. */
   update(dt) {
     this.leben.update(dt);
+    this._zusammen(dt);
     for (const m of this.meldungen) m.t += dt;
     this.meldungen = this.meldungen.filter((m) => m.t < 2.6);
     this.takt += dt;
@@ -119,6 +123,8 @@ export class DorfSpiel {
       if (wieder) this.karteNeu();
     }
     if (auftraegeAuffrischen(this.dorf, dorfStufe(this.dorf)) && w.map.id === 'heimatdorf') this.meldung('Neuer Auftrag an der Tafel!');
+    const projektNeu = projekteFreischalten(this.dorf, this.g.online?.partner?.dorf?.projekt);   // der andere hat das Projekt fertig gemacht
+    if (projektNeu.length) { this.meldung(`Projekt geschafft: ${projektNeu.map((p) => p.name).join(', ')}!`); if (w.map.dorf) this.leben.konfetti?.(); this.g.save(); }
     if (w.map.id === 'heimatdorf' && !this.g.dialog.active && !this.g.auswahl.active) {
       const st = stufePruefen(this.dorf);
       if (st) this._aufstieg(st);
@@ -147,6 +153,9 @@ export class DorfSpiel {
       }
       case 'auftraege': return this._auftraege();
       case 'land': return this._land(entry.zone);
+      case 'post': return this._post();
+      case 'projekt': return this._projekt();
+      case 'sitz': return this._sitzen(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'feld': return this._feld(this.dorf.objekte.find((o) => o.id === entry.id));
       case 'farmtruhe': return this._truhe();
       case 'amboss': {
@@ -198,10 +207,23 @@ export class DorfSpiel {
     const g = this.g;
     const d = this.besuchDorf?.dorf;
     const wer = this.besuchDorf?.profil?.name ?? 'deinem Freund';
+    if (entry.dorf === 'post') return this._post(wer);
+    if (entry.dorf === 'projekt') return this._projekt();
+    if (entry.dorf === 'sitz' && d) return this._sitzen(d.objekte.find((o) => o.id === entry.id));
     if (entry.dorf === 'feld' && d) {
       const o = d.objekte.find((f) => f.id === entry.id);
+      if (kannGiessen(o) && g.online?.partner) {                       // Hilfe: der Besitzer bekommt sie, sobald er online ist
+        const h = hilfeGiessen(o);
+        giessen(o);
+        g.online.hilfe(h);
+        this.leben.giessenFx?.(o);
+        g.ton?.('gras');
+        this._felderIndex();
+        g.dialog.open([`Du gießt den Acker von ${wer}. ${name(SAATEN[o.saat].wird)} wächst jetzt schneller!`, `Noch ${restMinuten(o)} Min.`]);
+        return;
+      }
       const s = stufe(o);
-      g.dialog.open(s < 0 ? `Ein leerer Acker von ${wer}.` : s === 3 ? `Hier ist ${name(SAATEN[o.saat].wird)} reif. ${wer} kann ernten!` : `Hier wächst ${name(SAATEN[o.saat].wird)} (noch ${restMinuten(o)} Min.).`);
+      g.dialog.open(s < 0 ? `Ein leerer Acker von ${wer}.` : s === 3 ? `Hier ist ${name(SAATEN[o.saat].wird)} reif. ${wer} kann ernten!` : `Hier wächst ${name(SAATEN[o.saat].wird)} (noch ${restMinuten(o)} Min.).${o.gegossen ? ' Schon gegossen.' : ''}`);
       return;
     }
     if (entry.dorf === 'haus') { g.dialog.open(`Das Haus von ${wer}. Die Tür ist zu.`); return; }
@@ -213,6 +235,116 @@ export class DorfSpiel {
     }
     if (entry.dorf === 'land') { g.dialog.open(`${LAND[entry.zone].name}: Dieses Land kann ${wer} kaufen.`); return; }
     g.dialog.open(`Das gehört ${wer}.`);
+  }
+
+  // ---------------- Zusammen spielen ----------------
+
+  /** Hinsetzen (Bank, Strohballen, Decke, ans Lagerfeuer). Richtung oder A: wieder aufstehen. */
+  _sitzen(o) {
+    const w = this.g.world;
+    const platz = o && sitzPlatz(o, w.p);
+    if (!platz) return;
+    w.p.sitz = platz;
+    this.zusammenZeit = 0;
+    this.meldung('Du setzt dich hin. Zum Aufstehen: Richtung oder A.');
+  }
+
+  /** Jedes Bild: sitzt ihr beide nebeneinander? Dann Herzen, Abendrot und einmal am Tag Ansehen. */
+  _zusammen(dt) {
+    const zus = !!this.g.online?.zusammenSitzen?.();
+    this.abendrot = Math.max(0, Math.min(1, (this.abendrot ?? 0) + (zus ? 0.5 : -0.8) * dt));
+    if (!zus) { this.zusammenZeit = 0; return; }
+    this.zusammenZeit = (this.zusammenZeit ?? 0) + dt;
+    this.herzT = (this.herzT ?? 0) + dt;
+    const a = this.g.world.p.sitz, b = this.g.online.andere?.s;
+    if (this.herzT > 0.7 && a && b) {
+      this.herzT = 0;
+      this.leben.teile.push({ art: 'herz', x: (a.x + b[0]) / 2 + 0.5 + (Math.random() - 0.5) * 0.6, y: (a.y + b[1]) / 2 - 0.2, vx: (Math.random() - 0.5) * 0.3, vy: -0.9, t: 0, dauer: 1.6 });
+    }
+    if (this.zusammenZeit >= ZUSAMMEN_SEKUNDEN && this.dorf.zusammenTag !== heute()) {
+      this.dorf.zusammenTag = heute();
+      this.dorf.ruhm = (this.dorf.ruhm ?? 0) + ZUSAMMEN_ANSEHEN;
+      this.g.jingle?.();
+      this.meldung(`Schöne Zeit zusammen! +${ZUSAMMEN_ANSEHEN} Ansehen`);
+      this.g.save();
+    }
+  }
+
+  /** Briefkasten: Geschenk schicken, Brief schreiben, Post holen. */
+  _post(besuchBei = null) {
+    const g = this.g;
+    const o = g.online;
+    const freund = o?.freund?.();
+    if (!freund) { g.dialog.open(['Mit dem Briefkasten schickst du Geschenke und Briefe an deinen Mitspieler.', 'Verbinde dich erst: Pause-Menü, „Zusammen spielen“.']); return; }
+    this._menue(besuchBei ? `Briefkasten von ${besuchBei}` : 'Briefkasten', [
+      { label: 'Geschenk schicken', was: 'geschenk', hinweis: `${freund.name} bekommt es, sobald das Spiel bei ${freund.name} offen ist.` },
+      { label: 'Brief schreiben', was: 'brief', hinweis: 'Landet im Gästebuch.' },
+      ...(besuchBei ? [] : [{ label: 'Post holen', was: 'holen', hinweis: 'Schaut nach neuen Briefen und Geschenken.' }]),
+    ], (row) => {
+      if (row.was === 'geschenk') this._geschenk();
+      if (row.was === 'brief') o.gaestebuch();
+      if (row.was === 'holen') o.postHolen();
+    }, `An: ${freund.name}`);
+  }
+
+  _geschenk() {
+    const g = this.g;
+    const freund = g.online.freund().name;
+    const waren = Object.entries(DORF_ITEMS).filter(([id, it]) => it.kind === 'dorf' && (g.items[id] ?? 0) > 0);
+    const rows = [
+      ...waren.map(([id]) => ({ label: name(id), right: `×${g.items[id]}`, id })),
+      { label: MONEY_NAME, right: `${g.money}`, id: 'muenzen', disabled: g.money < GESCHENK_MUENZEN[0], grund: 'Du hast zu wenig Münzen.' },
+    ];
+    this._menue(`Geschenk für ${freund}`, rows, (row) => {
+      const hat = row.id === 'muenzen' ? g.money : g.items[row.id];
+      const mengen = row.id === 'muenzen' ? GESCHENK_MUENZEN.filter((n) => n <= hat) : [...GESCHENK_MENGEN.filter((n) => n < hat), hat];
+      this._menue(`${row.id === 'muenzen' ? MONEY_NAME : name(row.id)} verschenken`, mengen.map((n) => ({ label: n === hat && row.id !== 'muenzen' ? `Alle (${n})` : `${n}`, n })), async (m) => {
+        const ok = await g.online.geschenk({ [row.id]: m.n });
+        if (!ok) { g.dialog.open('Das Geschenk konnte nicht abgeschickt werden. Bist du im Internet?'); return; }
+        g.jingle?.();
+        g.dialog.open([`Dein Geschenk ist unterwegs: ${m.n} ${row.id === 'muenzen' ? MONEY_NAME : name(row.id)}!`, `${freund} bekommt es beim nächsten Öffnen des Spiels (oder gleich, wenn ${freund} gerade spielt).`]);
+      }, 'Wie viel?');
+    }, 'Was möchtest du verschenken?');
+  }
+
+  /** Hilfe vom Freund ist angekommen (gegossen, gestreichelt). Gibt { gegossen, gestreichelt } zurück. */
+  hilfeBekommen(hilfe) {
+    if (!this.dorf) return { gegossen: 0, gestreichelt: 0 };
+    const r = hilfeAnwenden(this.dorf, hilfe);
+    if (r.gegossen || r.gestreichelt) { this._felderIndex(); this.g.save(); }
+    return r;
+  }
+
+  /** Projektplatz: beide legen Waren dazu, bis das Projekt fertig ist. */
+  _projekt() {
+    const g = this.g;
+    const partner = g.online?.partner;
+    const fremd = partner?.dorf?.projekt ?? {};
+    const mitName = g.online?.freund?.()?.name;
+    const p = aktuellesProjekt(this.dorf.projekt, fremd);
+    if (!p) { g.dialog.open(['Alle gemeinsamen Projekte sind fertig!', 'Herzbank, Festbaum und Freundschaftsbaum findet ihr auf der Bautafel unter „Besonderes“.']); return; }
+    const st = projektStand(p.id, this.dorf.projekt, fremd);
+    const zaehle = (q) => Object.values(q?.[p.id] ?? {}).reduce((a, b) => a + b, 0);
+    const rows = Object.entries(p.braucht).map(([id, n]) => ({
+      label: `${name(id)}: ${st.hat[id]}/${n}`, right: st.hat[id] >= n ? '✓' : `du: ${g.items[id] ?? 0}`, id,
+      disabled: st.hat[id] >= n || !(g.items[id] > 0), grund: st.hat[id] >= n ? 'Davon ist genug da.' : `Du hast kein ${name(id)}.`,
+    }));
+    this._menue(`Gemeinsames Projekt: ${p.name}`, rows, (row) => {
+      const n = beitragen(this.dorf, g.items, p.id, row.id, Infinity, fremd);
+      if (!n) return;
+      g.ton?.('fund');
+      this.meldung(`-${n} ${name(row.id)} fürs Projekt`);
+      g.online?.projektSenden?.();
+      const neu = projekteFreischalten(this.dorf, fremd);
+      g.save();
+      if (neu.length) {
+        this.leben.konfetti?.();
+        g.jingle?.();
+        g.dialog.open([`Geschafft! Euer Projekt „${p.name}“ ist fertig!`, `Ihr bekommt beide den Bauplan ${p.name}. Ihr findet ihn auf der Bautafel unter „Besonderes“.`]);
+        return;
+      }
+      this._projekt();
+    }, `${p.text} Du hast ${zaehle(this.dorf.projekt)} Teile gegeben${mitName ? `, ${mitName} ${zaehle(fremd)}` : ''}.`);
   }
 
   _haus() {
@@ -373,7 +505,7 @@ export class DorfSpiel {
         return {
           label: keinPlan ? `${b.name} (?)` : b.name, right: zuFrueh ? `Stufe ${b.stufe}` : b.plan ? 'Plan' : `${b.preis} ${M}`, art,
           disabled: !!fehlt || schon || zuFrueh || keinPlan,
-          grund: keinPlan ? 'Diesen Bauplan bekommst du als Belohnung an der Auftragstafel.' : zuFrueh ? `Ab Stufe ${b.stufe} (${DORFSTUFEN[b.stufe - 1].name}).` : schon ? `Du hast schon eine ${b.name}.` : `Dir fehlt: ${fehlt}`,
+          grund: keinPlan ? (b.projekt ? 'Diesen Bauplan bekommt ihr für euer gemeinsames Projekt (Projektplatz oben im Dorf).' : 'Diesen Bauplan bekommst du als Belohnung an der Auftragstafel.') : zuFrueh ? `Ab Stufe ${b.stufe} (${DORFSTUFEN[b.stufe - 1].name}).` : schon ? `Du hast schon eine ${b.name}.` : `Dir fehlt: ${fehlt}`,
           hinweis: [b.text, b.kosten ? `Braucht auch: ${kostenText(b.kosten)}` : ''].filter(Boolean).join(' ') || undefined,
         };
       });
@@ -558,8 +690,20 @@ export class DorfSpiel {
     g.world.update(dt, input);
   }
 
+  /** Zusammen sitzen: warmes Abendlicht über dem Dorf (auch auf dem Foto). */
+  abendrotMalen(ctx, W, H) {
+    if (!(this.abendrot > 0) || !this.g.world.map.dorf) return;
+    const v = ctx.createLinearGradient(0, 0, 0, H);
+    v.addColorStop(0, `rgba(255,120,80,${0.32 * this.abendrot})`);
+    v.addColorStop(0.6, `rgba(255,170,110,${0.16 * this.abendrot})`);
+    v.addColorStop(1, `rgba(200,80,140,${0.28 * this.abendrot})`);
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, W, H);
+  }
+
   render(ctx, W, H, T) {
     const w = this.g.world;
+    this.abendrotMalen(ctx, W, H);
     if (this.platz && w.kamera && w.map.id === 'heimatdorf') {
       const { camX, camY, T: t } = w.kamera;
       const z = this._ziel();

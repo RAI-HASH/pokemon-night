@@ -1112,9 +1112,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'acker': {                                                  // Acker: Erde mit Furchen, darauf wächst die Saat
       ground();
       r(0, 1, 16, 15, '#5a3a22');
-      r(1, 2, 14, 13, '#7a5232');
-      for (let y = 4; y < 15; y += 4) { r(1, y, 14, 1, '#5e3c20'); r(1, y + 1, 14, 1, '#8e6440'); }
       const f = fx.feld?.(tx, ty);
+      r(1, 2, 14, 13, f?.gegossen && f.stufe < 3 ? '#5e3c24' : '#7a5232');   // gegossen: dunkle, nasse Erde
+      for (let y = 4; y < 15; y += 4) { r(1, y, 14, 1, '#5e3c20'); r(1, y + 1, 14, 1, f?.gegossen && f.stufe < 3 ? '#6e4a2e' : '#8e6440'); }
       if (f && f.stufe >= 0) {
         const wachs = f.stufe;                                       // 0 klein, 1 mittel, 2 groß, 3 reif
         const pflanzen = [[4, 6], [11, 6], [4, 12], [11, 12]];
@@ -1386,6 +1386,25 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false) 
     rect(5, 0, 6, 2, L.hat);
     if (dir === 'down') rect(4, 2, 8, 1, L.hat);
     if (side) rect(fx(3, 3), 2, 3, 1, L.hat);
+  }
+}
+
+/** Sitzende Figur (Bank, Strohballen, Picknickdecke, am Lagerfeuer): Oberkörper wie sonst, die Beine angewinkelt. */
+export function drawSitzend(ctx, ox, oy, T, dir, look) {
+  const u = T / 16;
+  const L = LOOKS[look] ?? LOOKS.player;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ox - 2 * u, oy - 4 * u, 20 * u, 15 * u);
+  ctx.clip();
+  drawPerson(ctx, ox, oy, T, dir, look, 0, false);
+  ctx.restore();
+  const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+  if (dir === 'down') {
+    rect(4, 11, 8, 3, OUT); rect(5, 11, 2, 2, L.bottom); rect(9, 11, 2, 2, L.bottom); rect(5, 13, 2, 1, L.shoe); rect(9, 13, 2, 1, L.shoe);
+  } else if (dir === 'left' || dir === 'right') {
+    const x = dir === 'left' ? 3 : 8;
+    rect(x, 10, 5, 3, OUT); rect(x + 1, 11, 3, 1, L.bottom); rect(dir === 'left' ? x : x + 4, 11, 1, 1, L.shoe);
   }
 }
 

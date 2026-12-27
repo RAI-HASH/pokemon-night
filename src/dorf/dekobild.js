@@ -10,6 +10,7 @@ export const DEKO_BILDER = new Set([
   'springbrunnen', 'vogelbad', 'felsen', 'steinmauer', 'seerose', 'bruecke', 'gartentor',
   'muehleBau', 'glashausBau', 'auftragstafel', 'landSchild', 'holzstamm', 'baumstumpf', 'muschel', 'muschelLeer', 'kristall', 'kristallLeer',
   'goldstatue', 'herzbrunnen', 'sternlaterne', 'regenbogen', 'kristallbaum', 'palme',
+  'projektplatz', 'herzbank', 'maibaum', 'freundschaftsbaum',
 ]);
 const REGENBOGEN = ['#e0394a', '#f08a30', '#f0c030', '#3fae4a', '#4a7ad8', '#a45ac8'];
 
@@ -518,6 +519,56 @@ export function zeichneDeko(name, k) {
         for (let i = 0; i < l; i++) r(8 + dx * i + w, 3 + dy * (i > 2 ? 1 : 0) + Math.floor(i * i / 12), 2, 2, i % 2 ? '#3fae4a' : '#2a8a38');
       }
       r(6 + w, 3, 4, 3, '#2a8a38'); r(7, 5, 2, 2, '#7a4a22');
+      break;
+    }
+    // ---------- Zusammen spielen ----------
+    case 'projektplatz': {                                        // Baustelle für das gemeinsame Projekt
+      k.ground();
+      schatten(1, 14, 14);
+      r(2, 10, 12, 4, OUT); r(3, 10, 10, 3, '#c89858'); r(3, 10, 10, 1, '#e8b878');   // Bretterstapel
+      r(4, 12, 8, 1, '#9a6232');
+      r(7, 4, 2, 7, OUT); r(7, 4, 1, 6, '#8a5a2e');
+      r(1, 0, 14, 7, OUT); r(2, 1, 12, 5, '#f4e8c8'); r(2, 1, 12, 1, '#fff8e0');
+      r(5, 2, 2, 1, '#e0507a'); r(9, 2, 2, 1, '#e0507a'); r(4, 3, 8, 1, '#e0507a'); r(5, 4, 6, 1, '#e0507a'); r(7, 5, 2, 1, '#e0507a');
+      if (Math.sin(time * 3) > 0.4) r(6, 3, 1, 1, '#ffc0dc');
+      break;
+    }
+    case 'herzbank': {                                            // Bank für zwei mit Herz in der Lehne
+      k.ground();
+      r(1, 12, 14, 2, 'rgba(0,0,0,0.22)');
+      r(1, 3, 14, 5, OUT); r(2, 4, 12, 3, '#f0a0c0'); r(2, 4, 12, 1, '#ffd0e0');
+      r(6, 3, 2, 1, OUT); r(9, 3, 2, 1, OUT);
+      r(6, 4, 2, 1, '#e0507a'); r(9, 4, 2, 1, '#e0507a'); r(6, 5, 5, 1, '#e0507a'); r(7, 6, 3, 1, '#e0507a');
+      r(1, 8, 14, 3, OUT); r(2, 8, 12, 2, '#d07898');
+      r(2, 10, 2, 3, OUT); r(12, 10, 2, 3, OUT);
+      break;
+    }
+    case 'maibaum': {                                             // Festbaum: Stange mit Kranz und flatternden Bändern
+      k.ground();
+      schatten(4, 14, 8);
+      r(7, 1, 2, 14, OUT); r(7, 1, 1, 13, '#e8d8b0');
+      r(4, 1, 8, 3, OUT); r(5, 1, 6, 2, '#3fae4a'); r(6, 1, 1, 1, '#e0394a'); r(9, 2, 1, 1, '#f0c030');
+      const farben = ['#e0394a', '#f0c030', '#4a7ad8', '#a45ac8', '#3fae4a'];
+      farben.forEach((f, i) => {
+        const seite = i % 2 ? 1 : -1;
+        for (let j = 0; j < 6; j++) {
+          const w = Math.round(Math.sin(time * 4 + i + j * 0.6) * 0.8);
+          r(8 + seite * (1 + j) + (seite < 0 ? -1 : 0), 3 + j + i * 0.4 + w, 1, 1, f);
+        }
+      });
+      if (nacht) leuchten(8, 3, 9, '255,200,140', 0.15);
+      break;
+    }
+    case 'freundschaftsbaum': {                                   // Baum mit Herzen statt Blättern
+      k.ground();
+      schatten(3, 14, 10);
+      r(6, 9, 4, 6, OUT); r(7, 9, 2, 6, '#8a5a2e'); r(7, 9, 1, 6, '#a87448');
+      r(1, 1, 14, 9, OUT); r(2, 0, 12, 1, OUT);
+      r(2, 1, 12, 8, '#f090b8'); r(3, 0, 10, 1, '#f090b8'); r(3, 1, 6, 2, '#ffc0dc');
+      for (const [x, y] of [[3, 3], [8, 2], [11, 5], [5, 6], [9, 7]]) { r(x, y, 1, 1, '#e0507a'); r(x + 2, y, 1, 1, '#e0507a'); r(x, y + 1, 3, 1, '#e0507a'); r(x + 1, y + 2, 1, 1, '#e0507a'); }
+      const fall = (time * 0.6 + tx * 0.37) % 1;
+      r(3 + Math.sin(time * 2 + ty) * 2 + fall * 2, 9 + fall * 6, 2, 1, '#ff8ac0');
+      if (nacht) leuchten(8, 5, 9, '255,150,200', 0.16);
       break;
     }
     default:

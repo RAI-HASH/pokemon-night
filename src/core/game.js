@@ -43,6 +43,7 @@ import { zeigeProfil, profilAnwenden } from '../ui/profil.js';
 import { DorfSpiel } from '../dorf/dorf-spiel.js';
 import { dorfKarte, neuesDorf, schwertBonus, truheAnzahl, DORF_TUER } from '../dorf/dorf.js';
 import { Online } from '../online/online.js';
+import { fotoMachen } from '../ui/foto.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
 const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
@@ -165,6 +166,7 @@ export class Game {
       onNeuBetreten: () => this._neuBetreten(),
       onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
       onZusammen: () => this.online.menue(),
+      onFoto: () => fotoMachen(this),
       getPlaytime: () => this.playtime,
       getParty: () => this.party,
       getItems: () => this.items,

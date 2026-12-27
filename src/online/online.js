@@ -6,7 +6,10 @@
 
 import { SUPABASE, HOCHLADEN_ALLE, POSITION_ALLE } from '../../data/online.js';
 import { formular } from '../ui/formular.js';
-import { drawPerson, LOOKS } from '../world/draw.js';
+import { drawPerson, drawSitzend, LOOKS } from '../world/draw.js';
+import { geschenkAnnehmen, zusammenSitzen } from '../dorf/zusammen.js';
+import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
+import { MONEY_NAME } from '../../data/items/items.js';
 import { lookAusProfil } from '../ui/profil.js';
 import { DORF_ANKUNFT } from '../dorf/dorf.js';
 import { saveGame } from '../core/save.js';
@@ -275,17 +278,102 @@ export class Online {
     g.dialog.open('Deine Nachricht ist im Gästebuch!');
   }
 
+  /** Hilfe im Dorf des anderen (gegossen, gestreichelt): reist als Nachricht und wird bei ihm angewendet. */
+  async hilfe(h) {
+    if (!this.partner || !this.welt) return false;
+    const { error } = await this.sb.from('nachrichten').insert({ welt_id: this.welt.id, von: this.ich, an: this.partner.user_id, text: 'Hilfe', daten: { hilfe: [h] } });
+    if (!error) this.kanal?.send({ type: 'broadcast', event: 'post', payload: {} });
+    return !error;
+  }
+
+  /** Geschenk schicken ({ item: menge } oder { muenzen: n }): erst abziehen, bei einem Fehler zurückgeben. */
+  async geschenk(geschenk) {
+    const g = this.g;
+    if (!this.partner || !this.welt) return false;
+    const [id, n] = Object.entries(geschenk)[0];
+    const hat = id === 'muenzen' ? g.money : (g.items[id] ?? 0);
+    if (!(n > 0) || n > hat) return false;
+    const ab = (m) => { if (id === 'muenzen') g.money -= m; else g.items[id] -= m; };
+    ab(n);
+    try {
+      const { error } = await this.sb.from('nachrichten').insert({ welt_id: this.welt.id, von: this.ich, an: this.partner.user_id, text: 'Geschenk', daten: { geschenk } });
+      if (error) throw error;
+    } catch {
+      ab(-n);
+      return false;
+    }
+    g.save();
+    this.hochladen().catch(() => {});
+    this.kanal?.send({ type: 'broadcast', event: 'post', payload: {} });
+    return true;
+  }
+
+  /** Briefkasten: "Post holen". */
+  async postHolen() {
+    try {
+      if (!(await this._nachrichtenPruefen())) this.g.dialog.open('Keine neue Post.');
+    } catch (e) { this.g.dialog.open(fehlerText(e)); }
+  }
+
+  /**
+   * Neue Post: Briefe zeigen, Geschenke in den Beutel, Hilfe im eigenen Dorf anwenden.
+   * Erst als gelesen markieren (nur Zeilen, die noch ungelesen waren): so kommt nichts doppelt an, auch nicht auf zwei Geräten.
+   */
   async _nachrichtenPruefen() {
-    const { data } = await this.sb.from('nachrichten').select('id, text, erstellt_am').eq('an', this.ich).eq('gelesen', false).order('erstellt_am');
-    if (!data?.length) return;
-    const von = this.freund()?.name ?? 'Deinem Mitspieler';
+    const { data: offen } = await this.sb.from('nachrichten').select('id').eq('an', this.ich).eq('gelesen', false);
+    if (!offen?.length) return false;
+    const { data } = await this.sb.from('nachrichten').update({ gelesen: true }).in('id', offen.map((n) => n.id)).eq('gelesen', false).select('id, text, daten, erstellt_am');
+    if (!data?.length) return false;
+    data.sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am)));
+    const g = this.g;
+    const von = this.freund()?.name ?? 'Dein Mitspieler';
+    const zeilen = [];
+    const briefe = data.filter((n) => !n.daten);
+    if (briefe.length) zeilen.push(`Post im Gästebuch von ${von}!`, ...briefe.map((n) => `„${n.text}“`));
+    const geschenke = [];
+    let muenzen = 0;
+    for (const n of data) {
+      if (!n.daten?.geschenk) continue;
+      const vorher = g.money;
+      geschenke.push(...geschenkAnnehmen(g, n.daten.geschenk));
+      muenzen += g.money - vorher;
+    }
+    if (geschenke.length || muenzen) zeilen.push(`Ein Geschenk von ${von}: ${[...geschenke.map((e) => `${e.n} ${DORF_ITEMS[e.id]?.name ?? e.id}`), ...(muenzen ? [`${muenzen} ${MONEY_NAME}`] : [])].join(', ')}!`);
+    const hilfe = data.flatMap((n) => n.daten?.hilfe ?? []);
+    if (hilfe.length) {
+      const r = g.dorf.hilfeBekommen(hilfe);
+      const teile = [r.gegossen ? `${r.gegossen} ${r.gegossen === 1 ? 'Acker' : 'Äcker'} gegossen` : '', r.gestreichelt ? `${r.gestreichelt} ${r.gestreichelt === 1 ? 'Stall' : 'Ställe'} gestreichelt (Extra beim Abholen)` : ''].filter(Boolean);
+      if (teile.length) zeilen.push(`${von} hat dir im Dorf geholfen: ${teile.join(' und ')}.`);
+    }
+    g.save();
+    if (!zeilen.length) return true;
     const zeigen = () => {
-      if (this.g.dialog.active || this.g.profilOffen) { setTimeout(zeigen, 1500); return; }
-      this.g.jingle?.();
-      this.g.dialog.open([`Post im Gästebuch von ${von}!`, ...data.map((n) => `„${n.text}“`)]);
+      if (g.dialog.active || g.auswahl.active || g.profilOffen) { setTimeout(zeigen, 1500); return; }
+      g.jingle?.();
+      g.dialog.open(zeilen);
     };
     zeigen();
-    await this.sb.from('nachrichten').update({ gelesen: true }).in('id', data.map((n) => n.id));
+    return true;
+  }
+
+  /** Gemeinsames Projekt: meine Beiträge sofort an den anderen (und bald auch online gesichert). */
+  projektSenden() {
+    this.kanal?.send({ type: 'broadcast', event: 'projekt', payload: { projekt: this.g.flags.dorf?.projekt ?? {} } });
+    this.seitHoch = Math.max(this.seitHoch, HOCHLADEN_ALLE - 2);
+  }
+
+  /** Ist der andere gerade am selben Ort wie ich (fürs Foto)? */
+  zusammenHier() {
+    const a = this.andere;
+    return !!a && this.partnerOnline && performance.now() - a.t < 6000 && a.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id);
+  }
+
+  /** Sitzen wir beide nebeneinander (am selben Ort, beide online)? */
+  zusammenSitzen() {
+    const a = this.andere;
+    if (!a?.s || !this.partnerOnline || performance.now() - a.t > 6000) return false;
+    const m = ortKey(this.g.world.map.id, this.ich, this.partner?.user_id);
+    return zusammenSitzen({ m, sitz: this.g.world.p.sitz }, { m: a.m, sitz: { x: a.s[0], y: a.s[1] } });
   }
 
   // ---------------- Live: den anderen sehen ----------------
@@ -299,7 +387,8 @@ export class Online {
       const a = this.andere;
       this.andere = { ...payload, t: performance.now(), sx: a && a.m === payload.m ? a.sx : payload.x, sy: a && a.m === payload.m ? a.sy : payload.y };
     });
-    k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen());
+    k.on('broadcast', { event: 'post' }, () => this._nachrichtenPruefen().catch(() => {}));
+    k.on('broadcast', { event: 'projekt' }, ({ payload }) => { if (this.partner) this.partner.dorf = { ...(this.partner.dorf ?? {}), projekt: payload.projekt ?? {} }; });
     // Eine Welt: im Dorf des anderen sieht man genau dasselbe wie er (Figuren, Felder, Truhe, angetippte Tiere)
     k.on('broadcast', { event: 'dorfnpc' }, ({ payload }) => { if (this.g.world.map.id === 'freundesdorf') this.g.dorf.leben.fernFiguren(payload.n ?? []); });
     k.on('broadcast', { event: 'dorf' }, ({ payload }) => this.g.dorf.fernDorf(payload.dorf));
@@ -329,6 +418,7 @@ export class Online {
     this.seitPos += dt;
     const p = this.g.world.p;
     const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir, w: !!p.moving };
+    if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];   // sitzt gerade (Bank, Lagerfeuer ...)
     const s = JSON.stringify(pos);
     if (this.seitPos >= (s === this.letztePos ? 2 : POSITION_ALLE)) {      // still stehen: nur alle 2 Sekunden
       this.seitPos = 0;
@@ -382,12 +472,15 @@ export class Online {
     a.sx += (a.x - a.sx) * 0.25;                                       // weich hinterhergleiten
     a.sy += (a.y - a.sy) * 0.25;
     if (Math.hypot(a.x - a.sx, a.y - a.sy) > 4) { a.sx = a.x; a.sy = a.y; }
-    const x = Math.round(a.sx * T - camX), y = Math.round(a.sy * T - camY);
+    const sitz = a.s;
+    const x = Math.round((sitz ? sitz[0] : a.sx) * T - camX), y = Math.round((sitz ? sitz[1] - (sitz[3] ? 0.3 : 0) : a.sy) * T - camY);
     const name = this.freund()?.name ?? '';
+    const look = LOOKS.freund ? 'freund' : 'player';
     return [{
-      y: a.sy,
+      y: sitz ? sitz[1] + 0.05 : a.sy,
       draw: () => {
-        drawPerson(ctx, x, y, T, a.d ?? 'down', LOOKS.freund ? 'freund' : 'player', Math.floor(performance.now() / 160), a.w);
+        if (sitz) drawSitzend(ctx, x, y, T, sitz[2] ?? 'down', look);
+        else drawPerson(ctx, x, y, T, a.d ?? 'down', look, Math.floor(performance.now() / 160), a.w);
         ctx.font = `bold ${Math.round(T * 0.3)}px "Trebuchet MS", Arial, sans-serif`;
         const b = ctx.measureText(name).width + T * 0.3;
         pill(ctx, x + T / 2 - b / 2, y - T * 0.5, name, { size: Math.round(T * 0.3), bg: '#c0407a' });

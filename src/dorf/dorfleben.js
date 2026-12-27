@@ -381,7 +381,16 @@ export class DorfLeben {
     (n.tier === 'kuh' ? muh : gack)();
     const pos = gezeichnet(n);
     for (let i = 0; i < 3; i++) this.teile.push({ art: 'herz', x: pos.x + 0.5 + zufall(-0.35, 0.35), y: pos.y + 0.1, vx: zufall(-0.3, 0.3), vy: -zufall(0.8, 1.3), t: -i * 0.15, dauer: 1.1 });
-    if (this.w.map.besuch || fern) return;
+    if (fern) return;
+    if (this.w.map.besuch) {                                           // im Dorf des Freundes: Streicheln ist Hilfe, er bekommt das Extra-Stück
+      const fremd = this.s.besuchDorf?.dorf?.objekte.find((o) => o.id === n.stall);
+      if (!fremd || !g.online?.partner || !streicheln(fremd, heute())) return;
+      g.online.hilfe({ art: 'streicheln', id: fremd.id, tag: heute() });
+      g.jingle?.();
+      for (let i = 0; i < 5; i++) this.teile.push({ art: 'herz', x: pos.x + 0.5 + zufall(-0.6, 0.6), y: pos.y, vx: zufall(-0.5, 0.5), vy: -zufall(1, 1.6), t: -0.3 - i * 0.12, dauer: 1.3 });
+      this.s.meldung(`Gestreichelt! ${this.s.besuchDorf?.profil?.name ?? 'Dein Freund'} bekommt 1 ${name(TIERE[fremd.art].ware)} extra.`);
+      return;
+    }
     const stall = this.s.dorf.objekte.find((o) => o.id === n.stall);
     if (stall && streicheln(stall, heute())) {                        // einmal am Tag: Extra-Stück beim nächsten Abholen
       g.jingle?.();
@@ -437,11 +446,16 @@ export class DorfLeben {
       if (t.t < 0) continue;
       t.x += t.vx * dt;
       t.y += t.vy * dt;
-      if (t.art === 'funke' || t.art === 'krume') t.vy += 9 * dt;
+      if (t.art === 'funke' || t.art === 'krume' || t.art === 'tropfen') t.vy += 9 * dt;
       if (t.art === 'konfetti') { t.vy += 3 * dt; t.vx *= 0.98; }
       if (t.art === 'herz') t.vx *= 0.97;
     }
     this.teile = this.teile.filter((t) => t.t < t.dauer);
+  }
+
+  /** Gießen im Dorf des Freundes: Wassertropfen über dem Acker. */
+  giessenFx(o) {
+    for (let i = 0; i < 14; i++) this.teile.push({ art: 'tropfen', x: o.x + zufall(0.1, 0.9), y: o.y - zufall(0.2, 0.6), vx: zufall(-0.2, 0.2), vy: zufall(0, 1), t: -i * 0.05, dauer: 0.55 });
   }
 
   /** Kleines Fest (neue Dorfstufe, Land gekauft): bunte Schnipsel rund um die Figur. */
@@ -505,6 +519,7 @@ export class DorfLeben {
           const a = Math.max(0, 1 - t.t / t.dauer);
           const x = t.x * T - camX, y = t.y * T - camY;
           if (t.art === 'funke') { ctx.fillStyle = a > 0.5 ? '#ffe070' : '#ff8a30'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u)); }
+          if (t.art === 'tropfen') { ctx.fillStyle = '#6ab8f0'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u * 2)); }
           if (t.art === 'krume') { ctx.fillStyle = '#7a5232'; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u)); }
           if (t.art === 'glitzer') { ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0'; ctx.fillRect(Math.round(x), Math.round(y - u), Math.ceil(u), Math.ceil(u * 3)); ctx.fillRect(Math.round(x - u), Math.round(y), Math.ceil(u * 3), Math.ceil(u)); ctx.globalAlpha = 1; }
           if (t.art === 'rauch') {

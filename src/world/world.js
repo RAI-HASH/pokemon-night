@@ -4,7 +4,7 @@
 // weich von einem Feld zum nächsten ("progress" geht von 0 bis 1).
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
-import { drawTile, drawPlayer, drawPerson, drawPlate, MIT_KRONE } from './draw.js';
+import { drawTile, drawPlayer, drawPerson, drawSitzend, drawPlate, MIT_KRONE } from './draw.js';
 import { jetActive, forcedDir } from './movement.js';
 import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
@@ -190,6 +190,11 @@ export class World {
     if (p.turnTimer > 0) p.turnTimer -= dt;
     if (this.hintCooldown > 0) this.hintCooldown -= dt;
 
+    if (p.sitz) {                                                      // sitzt: Richtung oder A = aufstehen
+      if (input.dir || input.consume('a')) { p.sitz = null; this.onAufstehen?.(); }
+      return;
+    }
+
     // A = mit dem Feld vor dir interagieren (im Abenteuer auch im Laufen)
     if ((this.abenteuer ? !p.sprung && !p.rutsch : !p.moving) && input.consume('a')) {
       const [fx, fy] = this.vorne();
@@ -333,7 +338,7 @@ export class World {
 
   /** Setzt die Figur sofort auf ein Feld (z. B. zurück zum Start nach einer Niederlage). */
   teleport({ x, y, dir }) {
-    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null, fx: x, fy: y, sprung: null, rutsch: null, jump: false, sicher: { x, y } });
+    Object.assign(this.p, { x, y, dir, fromX: x, fromY: y, moving: false, progress: 0, turnTimer: 0, forced: null, fx: x, fy: y, sprung: null, rutsch: null, jump: false, sicher: { x, y }, sitz: null });
   }
 
   /** Was gespeichert werden muss. */
@@ -421,7 +426,8 @@ export class World {
     }
     if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
     if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
-    if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
+    if (p.sitz) people.push({ y: p.sitz.y + 0.05, draw: () => drawSitzend(ctx, Math.round(p.sitz.x * T - camX), Math.round((p.sitz.y - (p.sitz.auf ? 0.3 : 0)) * T - camY), T, p.sitz.dir, 'player') });   // sitzt (Heimatdorf)
+    else if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, p.dir, p.stepCount, p.moving) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     if (this.env && isOutdoor(this.map)) {

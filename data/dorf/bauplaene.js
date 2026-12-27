@@ -69,6 +69,9 @@ export const BAUPLAENE = {
   palme: { name: 'Palme', preis: 50, stufe: 3, b: 1, h: 1, feld: 'ɋ', gruppe: 'Wasser & Stein', text: 'Für das Strandgefühl.' },
 
   // Besonderes: nur als Belohnung von der Auftragstafel (plan: true)
+  herzbank: { name: 'Herzbank', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'ɏ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Setzt euch zu zweit drauf!' },
+  maibaum: { name: 'Festbaum', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'Ɍ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Die Bänder flattern im Wind.' },
+  freundschaftsbaum: { name: 'Freundschaftsbaum', preis: 0, plan: true, projekt: true, b: 1, h: 1, feld: 'ɍ', gruppe: 'Besonderes', text: 'Euer gemeinsames Projekt. Trägt Herzen statt Blätter.' },
   goldstatue: { name: 'Goldene Statue', preis: 0, plan: true, b: 1, h: 1, feld: 'Ɇ', gruppe: 'Besonderes', text: 'Glänzt in der Sonne.' },
   herzbrunnen: { name: 'Herzbrunnen', preis: 0, plan: true, b: 1, h: 1, feld: 'ɇ', gruppe: 'Besonderes', text: 'Ein Brunnen in Herzform, aus dem rosa Wasser sprudelt.' },
   sternlaterne: { name: 'Sternenlaterne', preis: 0, plan: true, b: 1, h: 1, feld: 'Ɉ', gruppe: 'Besonderes', text: 'Leuchtet nachts in allen Farben.' },

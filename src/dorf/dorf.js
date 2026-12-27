@@ -16,6 +16,7 @@
 
 import { BAUPLAENE, EINMALIG, SAATEN, TIERE, REZEPTE, ARBEITER, DORF_START, SCHWERTER, DACH_ALLE, WANDFARBEN, BEETE, DORFSTUFEN } from '../../data/dorf/bauplaene.js';
 import { WALD, STRAND, BERG, LAND, ROHSTOFFE } from '../../data/dorf/land.js';
+import { SITZE } from '../../data/dorf/zusammen.js';
 
 import { TILE_INFO } from '../../data/maps/tiles.js';
 
@@ -28,7 +29,7 @@ const GRUND = [
   '#............................#',
   '#.YYYY...........f.....f.....#',
   '#.yyyy.......................#',
-  '#.HHÐHκ....S..ȩ....Ω.........#',
+  '#.HHÐHκ.ǽ..S..ȩ....Ω..Ɏ......#',
   '#...,,,,,,,,,,,,,,,,,,.......#',
   '#....................,.......#',
   '#...f................,....f..#',
@@ -56,6 +57,10 @@ export const DORF_KISTE = { x: 6, y: 4 };
 export const DORF_TAFEL = { x: 11, y: 4 };
 export const DORF_ANKUNFT = { x: 19, y: 5, dir: 'down' };   // hier kommt man aus dem Portal
 export const DORF_AUFTRAEGE = { x: 14, y: 4 };      // Auftragstafel
+export const DORF_POST = { x: 8, y: 4 };            // Briefkasten: Geschenke und Briefe
+export const DORF_PROJEKT = { x: 22, y: 4 };        // Platz für das gemeinsame Projekt
+/** Feste Plätze in der oberen Reihe, die alte Spielstände freiräumen müssen. */
+const NEUE_PLAETZE = [DORF_AUFTRAEGE, DORF_POST, DORF_PROJEKT];
 export const DORF_BREITE = 44;
 export const DORF_HOEHE = 34;
 
@@ -131,7 +136,7 @@ export function anbauWunsch(art, x, y) {
   return a ? { x: x + a.felder[0][0], y: y + a.felder[0][1] } : null;
 }
 
-const SCHLUESSEL_WEGE = () => [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, DORF_AUFTRAEGE].map((k) => `${k.x},${k.y + 1}`);
+const SCHLUESSEL_WEGE = () => [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, ...NEUE_PLAETZE].map((k) => `${k.x},${k.y + 1}`);
 
 /** Wo steht der Anbau? Gespeicherter Platz, sonst der erste freie der möglichen Plätze (für alte Spielstände). */
 export function anbauOrt(dorf, o) {
@@ -201,7 +206,7 @@ export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne 
     const vor = grund(dorf)[t.y + 1]?.[t.x];
     if (!vor || vor === '#' || besetzt.has(`${t.x},${t.y + 1}`)) return 'Vor der Tür muss Platz sein.';
   }
-  for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, DORF_AUFTRAEGE]) {   // Wege vor Haus, Portal, Kiste und Tafeln bleiben frei
+  for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, ...NEUE_PLAETZE]) {   // Wege vor Haus, Portal, Kiste und Tafeln bleiben frei
     if ([...flaeche(art, x, y), ...(anbau ? [[anbau.x, anbau.y]] : [])].some(([fx, fy]) => fx === k.x && fy === k.y + 1)) return 'Dieser Weg muss frei bleiben.';
   }
   return null;
@@ -311,6 +316,7 @@ export function pflanze(o, saat, now = Date.now(), tempo = 1) {
   o.saat = saat;
   o.seit = now;
   if (tempo !== 1) o.tempo = tempo; else delete o.tempo;
+  delete o.gegossen;                                             // neue Aussaat: darf wieder gegossen werden
 }
 
 /** Liegt ein Gebäude dieser Art höchstens "weit" Felder entfernt? */
@@ -337,6 +343,7 @@ export function ernte(o, now = Date.now()) {
   const s = SAATEN[o.saat];
   delete o.saat;
   delete o.seit;
+  delete o.gegossen;
   return { item: s.wird, menge: s.menge };
 }
 
@@ -505,7 +512,7 @@ export function kaufeLand(dorf, zone) {
  * (passt es nirgends hin, wird es abgerissen). Gibt { o, geld } zurück oder null.
  */
 export function tafelFreiraeumen(dorf) {
-  const o = objektAuf(dorf, DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y);
+  const o = NEUE_PLAETZE.map((p) => objektAuf(dorf, p.x, p.y)).find(Boolean);
   if (!o) return null;
   const plaetze = [];
   for (let y = 1; y < 23; y++) for (let x = 1; x < 29; x++) plaetze.push([x, y]);
@@ -605,6 +612,8 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
   interact[k(DORF_TAFEL.x, DORF_TAFEL.y)] = { dorf: 'bauen', besuch };
   interact[k(DORF_PORTAL.x, DORF_PORTAL.y)] = { portal: true };
   interact[k(DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y)] = { dorf: 'auftraege', besuch };
+  interact[k(DORF_POST.x, DORF_POST.y)] = { dorf: 'post', besuch };
+  interact[k(DORF_PROJEKT.x, DORF_PROJEKT.y)] = { dorf: 'projekt', besuch };
   for (const [zone, l] of Object.entries(LAND)) for (const sch of l.schild) if (rows[sch.y][sch.x] === 'ɀ') interact[k(sch.x, sch.y)] = { dorf: 'land', zone, besuch };
 
   for (let y = 0; y < rows.length; y++) {                       // Rohstoffe: abgebaut sind sie Geröll, Baumstumpf, leerer Sand ...
@@ -641,6 +650,7 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
       rows[o.y][o.x] = b.feld;
       if (o.stil) stil[k(o.x, o.y)] = o.stil;
       if (o.art === 'feld') interact[k(o.x, o.y)] = { dorf: 'feld', id: o.id, besuch };
+      if (SITZE[o.art]) interact[k(o.x, o.y)] = { dorf: 'sitz', id: o.id, besuch };   // hinsetzen (auch zu zweit)
     }
   }
 
