@@ -13,6 +13,7 @@ export function fotoBild(g) {
   welt.height = H;
   g.world.render(welt.getContext('2d'), W, H, g.weltT);
   zeichneStimmung(welt.getContext('2d'), W, H, g.world.map, g.world.time, g.world.fx?.phase, g.world.kamera);   // wie im Spiel
+  g.world.zeichneOben?.(welt.getContext('2d'));                     // Meister-Moment: Zauber über der Stimmung
   g.dorf?.abendrotMalen?.(welt.getContext('2d'), W, H);            // zusammen sitzen: das Abendrot kommt mit aufs Bild
   const rand = Math.round(W * 0.04), unten = Math.round(W * 0.2);
   const bild = document.createElement('canvas');

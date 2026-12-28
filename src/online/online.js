@@ -432,7 +432,8 @@ export class Online {
     if (p.m !== ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) return;
     const ab = this.g.abenteuer;
     if (!ab) return;
-    if (p.a === 'treffer') ab.trefferFern(this.g.world, p.id, p.s);
+    if (p.a === 'treffer' && Array.isArray(p.l)) for (let i = 0; i + 1 < Math.min(p.l.length, 400); i += 2) ab.trefferFern(this.g.world, p.l[i], p.l[i + 1]);   // gesammelte Treffer
+    else if (p.a === 'treffer') ab.trefferFern(this.g.world, p.id, p.s);   // einzelner Treffer (ältere Fassung)
     else if (p.a === 'lage') ab.lageEmpfangen(this.g.world, p.l);
     else if (p.a === 'kugeln') ab.kugelnFern(p.l);
     else if (p.a === 'felder') ab.felderFern(p.l);

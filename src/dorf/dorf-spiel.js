@@ -3,6 +3,10 @@
 
 import { OUTFITS, OUTFIT_TEILE, outfitVon, outfitTeile } from '../../data/abenteuer/outfits.js';
 import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN, SAMMELWAFFEN, SELTENHEIT } from '../../data/abenteuer/waffen.js';
+import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
+
+/** Meisterkunst einer Waffe für Menüs: „Meisterkunst: Phönixflug – …“. */
+const kunstText = (id, lang = false) => { const k = WAFFEN_KUNST[id]?.kunst; return k ? `Meisterkunst: ${k.name}${lang ? ` – ${k.text}` : ''}` : ''; };
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';
@@ -454,7 +458,7 @@ export class DorfSpiel {
         const zeilen = liste.map((id) => {
           const w = WAFFEN[id], hat = !!g.flags.waffen?.[id], plus = g.flags.waffenPlus?.[id] ?? 0;
           const wo = w.selten >= 4 ? 'im Dungeon der zehn Kammern' : 'in Truhen draußen und bei Bossen';
-          return hat ? { label: `${w.name}${plus ? ` +${plus}` : ''}`, right: w.klasse === 'magier' ? 'Magier' : 'Krieger', hinweis: waffenText(w, plus), info: true }
+          return hat ? { label: `${w.name}${plus ? ` +${plus}` : ''}`, right: w.klasse === 'magier' ? 'Magier' : 'Krieger', hinweis: `${kunstText(id)} · ${waffenText(w, plus)}. ${WAFFEN_KUNST[id]?.kunst?.text ?? ''}`, info: true }   // Name zuerst: der Hinweis hat höchstens 3 Zeilen
             : { label: '???', right: SELTENHEIT[w.selten]?.name ?? ['', 'gewöhnlich', 'selten', 'sehr selten'][w.selten] ?? '', hinweis: `Noch nicht gefunden. Zu finden ${wo}.`, info: true };
         });
         this._menue('Sammelbuch', zeilen, () => {}, `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length} von ${SAMMELWAFFEN.length} Waffen gefunden.`, () => this._waffenhaus());
@@ -479,7 +483,7 @@ export class DorfSpiel {
       const w = WAFFEN[id];
       const an = ausgeruestet(g.flags, w.klasse) === id;
       const plus = g.flags.waffenPlus?.[id] ?? 0;
-      return { label: `${an ? '▶ ' : ''}${w.name}${plus ? ` +${plus}` : ''}`, id, right: `${w.klasse === 'magier' ? 'Magier' : 'Krieger'} +${w.bonus + plus}`, hinweis: `${waffenText(w, plus)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
+      return { label: `${an ? '▶ ' : ''}${w.name}${plus ? ` +${plus}` : ''}`, id, right: `${w.klasse === 'magier' ? 'Magier' : 'Krieger'} +${w.bonus + plus}`, hinweis: `${kunstText(id)} · ${waffenText(w, plus)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
     });
     this._menue('Waffen', zeilen, (row) => {
       const w = WAFFEN[row.id];

@@ -448,7 +448,9 @@ export class World {
     if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
     if (p.sitz) people.push({ y: p.sitz.y + 0.05, draw: () => drawSitzend(ctx, Math.round(p.sitz.x * T - camX), Math.round((p.sitz.y - (p.sitz.auf ? 0.3 : 0)) * T - camY), T, p.sitz.dir, 'player') });   // sitzt (Heimatdorf)
     else if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, this.abenteuer && p.dir8?.includes(p.dir) ? p.dir8 : p.dir, p.stepCount, p.moving, this.fx.outfit?.()) });   // Abenteuer: 8 Blickrichtungen
-    people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+    const oben = this.abenteuer?.ueberDemLicht?.() ? people.filter((o) => o.y >= 998) : [];   // Meister-Moment: Abdunkeln und Zauber erst über Tageszeit, Wetter und Stimmung (zeichneOben)
+    (oben.length ? people.filter((o) => o.y < 998) : people).sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+    this._oben = oben.length ? { liste: oben.sort((a, b) => a.y - b.y), zoom, W, H } : null;
 
     if (this.env && isOutdoor(this.map)) {
       if (!this.fx.duester) {                                          // im düsteren Wald: Motten und Krähen statt Schmetterlinge und Vögel (stimmung.js)
@@ -470,5 +472,15 @@ export class World {
       ctx.fillRect(0, 0, W, H);
     }
     if (zoom > 0.002) ctx.restore();
+  }
+
+  /** Meister-Moment: was render() zurückgehalten hat, über Tageszeit, Wetter und Stimmung malen (game.js nach zeichneStimmung). */
+  zeichneOben(ctx) {
+    const o = this._oben;
+    this._oben = null;
+    if (!o) return;
+    if (o.zoom > 0.002) { ctx.save(); ctx.translate(o.W / 2, o.H / 2); ctx.scale(1 + o.zoom, 1 + o.zoom); ctx.translate(-o.W / 2, -o.H / 2); }
+    for (const x of o.liste) x.draw();
+    if (o.zoom > 0.002) ctx.restore();
   }
 }

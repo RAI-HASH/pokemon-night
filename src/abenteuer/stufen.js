@@ -35,10 +35,10 @@ export function rangFarben(rang, basis, time) {
 // ---------------- Meister bereit? ----------------
 
 export function meisterBereit(a, id) { return a.kraft(id) >= 20 && a.time >= (a._meisterT?.[id] ?? 0); }
-export function meisterNutzen(a, id) {
+export function meisterNutzen(a, id, name = null) {
   a._meisterT ??= {};
   a._meisterT[id] = a.time + MEISTER_PAUSE[id];
-  a.banner = { text: (FAEHIGKEITEN[id]?.meister ?? '').toUpperCase(), t: 0 };   // Schriftzug mit dem Namen des Angriffs
+  a.banner = { text: (name ?? FAEHIGKEITEN[id]?.meister ?? '').toUpperCase(), t: 0 };   // Waffen-Meisterkunst: eigener Name   // Schriftzug mit dem Namen des Angriffs
   a.grau = 0.95;                                                         // kurzer Zeitstillstand: die Welt wird grau, nur der Zauber leuchtet
   a.zoom = Math.max(a.zoom ?? 0, 0.06);
 }
@@ -98,6 +98,8 @@ function schneiden(a, world, x, y, r) {
 }
 
 export function blitzlicht(a, n) { a.blitzlicht = Math.max(a.blitzlicht ?? 0, n); }
+/** Bildblitz verglüht – auch im Trefferstopp; starke Blitze schneller: kurz und hell statt lange milchig. */
+export function blitzAbklingen(a, dt) { a.blitzlicht = Math.max(0, (a.blitzlicht ?? 0) - dt * (2.4 + 5 * (a.blitzlicht ?? 0))); }
 export function abdunkeln(a, n, dauer, x = null, y = null) {
   a.dunkel = Math.max(a.dunkel ?? 0, n); a.dunkelT = Math.max(a.dunkelT ?? 0, dauer);
   if (x != null) a.dunkelOrt = [x, y];                                   // Lichtkegel auf den Zauber, der Rest wird dunkel
@@ -342,7 +344,7 @@ export function felsEinschlag(a, k) {
 
 // ---------------- Effekte laufen lassen ----------------
 
-const TICK = {
+export const TICK = {
   himmel(a, world, e) {
     if (e.knall || e.t < e.fall) return;
     e.knall = true;
@@ -495,14 +497,24 @@ const TICK = {
 
 /** Jedes Bild: Effekte wirken lassen, Bildschirm-Blitz und Abdunkeln abklingen, Teilchen begrenzen, Meister-Aura. */
 export function effekteTick(a, world, dt) {
-  a.blitzlicht = Math.max(0, (a.blitzlicht ?? 0) - dt * 2.4);
+  blitzAbklingen(a, dt);
   a.grau = Math.max(0, (a.grau ?? 0) - dt * 3.2);
   a.zoom = Math.max(0, (a.zoom ?? 0) - dt * 0.25);
   a.sterneT = Math.max(0, (a.sterneT ?? 0) - dt);
   a.himmelRiss = Math.max(0, (a.himmelRiss ?? 0) - dt);
+  if (a.kunstHimmel && (a.kunstHimmel.t += dt) > a.kunstHimmel.dauer) a.kunstHimmel = null;
   if (a.banner && (a.banner.t += dt) > 1.1) a.banner = null;
   if ((a.dunkelT ?? 0) > 0) a.dunkelT -= dt; else a.dunkel = Math.max(0, (a.dunkel ?? 0) - dt * 1.4);
-  for (const e of a.effekte) { e.t += dt; if (e.t >= 0) TICK[e.art]?.(a, world, e, dt); }
+  for (const e of a.effekte) {
+    e.t += dt;
+    if (e.t < 0) continue;
+    try { TICK[e.art]?.(a, world, e, dt); }
+    catch (err) {                                                          // ein kaputter Effekt verschwindet, statt jedes Bild erneut abzustürzen
+      e.weg = true;
+      if (typeof document === 'undefined') throw err;                      // in den Tests (Node) soll der Fehler auffallen
+      console.error(`Effekt ${e.art}:`, err);
+    }
+  }
   a.effekte = a.effekte.filter((e) => e.t < e.dauer && !e.weg);
   meisterAura(a, dt);
   if (a.teilchen.length > TEILCHEN_MAX) a.teilchen.splice(0, a.teilchen.length - TEILCHEN_MAX);

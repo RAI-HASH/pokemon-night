@@ -4,13 +4,19 @@
 
 const DUNKEL = '#1d1a2e';
 const GLOW = new Map();
+let glowNeu = 0, glowNeuT = -1e9;                                          // wie viele Leuchtbilder zuletzt neu gemalt wurden
 
 /** Weiches Leuchtbild einer Farbe (64 px), einmal gemalt und wiederverwendet. */
 function glowBild(farbe) {
   if (typeof document === 'undefined') return null;
   let c = GLOW.get(farbe);
-  if (c) return c;
-  if (GLOW.size > 96) return null;
+  if (c) { if (GLOW.size > 80) { GLOW.delete(farbe); GLOW.set(farbe, c); } return c; }   // wird es eng: zuletzt benutzte Farbe nach hinten
+  if (GLOW.size >= 96) {                                                   // voll (viele Waffen gewechselt): die am längsten unbenutzte Farbe fliegt raus
+    const t = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (t - glowNeuT > 500) { glowNeuT = t; glowNeu = 0; }
+    if (++glowNeu > 12) return null;                                       // höchstens 12 neue Leuchtbilder je halbe Sekunde: nie ein Dauer-Neumalen
+    GLOW.delete(GLOW.keys().next().value);
+  }
   c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -27,7 +33,7 @@ function glowBild(farbe) {
 
 /** Leuchtfleck (Radius r in Bildpunkten), additiv. */
 export function glow(ctx, x, y, r, farbe, alpha = 1) {
-  if (r <= 0 || alpha <= 0) return;
+  if (!(r > 0) || !(alpha > 0)) return;                                    // auch NaN: nichts malen
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = Math.min(1, alpha);
@@ -316,9 +322,23 @@ export function zeichneEffekt(ctx, e, T, camX, camY, time) {
       ctx.globalAlpha = 1;
       break;
     }
-    default:
+    default: {                                                             // Meisterkünste der Waffen (waffenkunstbild.js)
+      const bild = EFFEKT_BILDER[e.art];
+      if (!bild) break;
+      ctx.save();
+      try { bild(ctx, e, T, camX, camY, time); }
+      catch (err) {                                                        // ein kaputtes Bild darf nie das ganze Spiel anhalten
+        e.weg = true;                                                      // Effekt verschwindet, der Rest läuft weiter
+        if (typeof document === 'undefined') throw err;                    // in den Tests (Node) soll der Fehler auffallen
+        if (!BILD_FEHLER.has(e.art)) { BILD_FEHLER.add(e.art); console.error(`Effektbild ${e.art}:`, err); }
+      } finally { ctx.restore(); }
+    }
   }
 }
+const BILD_FEHLER = new Set();
+
+/** Weitere Effekt-Bilder, die andere Dateien eintragen (art → Zeichenfunktion). */
+export const EFFEKT_BILDER = {};
 
 /** Abdunkeln (Meister-Angriff baut sich auf) über der Welt, unter den Effekten. */
 let vignette = null;
@@ -392,8 +412,23 @@ export function zeichneAbdunkeln(ctx, a) {
     ctx.beginPath(); ctx.ellipse(sx, h * 1.2, b * (0.25 + f * 0.45), h * 0.45, 0.12, 0, Math.PI * 2); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
+  const kh = a.kunstHimmel;
+  if (kh) {                                                                // Meisterkunst: der Himmel glüht in der Farbe der Waffe
+    const f = Math.min(1, kh.t / 0.25) * Math.min(1, (kh.dauer - kh.t) / 0.4);
+    const v = ctx.createLinearGradient(0, 0, 0, H * 0.42);                 // nur oben am Himmel: ein Schleier bis zur Mitte machte den Zauber milchig
+    v.addColorStop(0, kh.farbe || '#ffe27a'); v.addColorStop(1, 'rgba(0,0,0,0)');   // ohne Farbe würde addColorStop einen Fehler werfen
+    ctx.globalAlpha = 0.42 * Math.max(0, f);
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H * 0.42);
+  }
+  if (a.blitzlicht > 0.01 && a.ueberDemLicht?.()) {                        // Meister-Moment: der Blitz liegt hinter dem Zauber (Einschlagsbild), oben nur ein Hauch
+    ctx.globalAlpha = blitzStaerke(a);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  }
   ctx.restore();
 }
+
+/** Wie hell der Bildblitz gerade ist (klingt steil ab: kein langer Schleier). */
+function blitzStaerke(a) { return Math.min(0.8, a.blitzlicht * (0.5 + 0.5 * Math.min(1, a.blitzlicht))); }
 
 /** Schriftzug mit dem Namen des Meister-Angriffs (Pixelschrift, gold mit dunklem Rand). */
 export function zeichneBanner(ctx, a, W, H, T) {
@@ -420,8 +455,8 @@ export function zeichneBlitzlicht(ctx, a) {
   if (!(a.blitzlicht > 0.01)) return;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = Math.min(0.8, a.blitzlicht);
-  ctx.fillStyle = '#fffbe8';
+  ctx.globalAlpha = blitzStaerke(a) * (a.ueberDemLicht?.() ? 0.3 : 1);   // Meister-Moment: der volle Blitz liegt schon hinter dem Zauber (zeichneAbdunkeln)
+  ctx.fillStyle = '#ffffff';                                                // reines Weiß (warmes Weiß wirkte beige)
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.restore();
 }

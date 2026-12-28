@@ -29,7 +29,7 @@ export const FAEHIGKEITEN = {
     jede: 'Lädt schneller und trifft weiter.',
     stufen: { 1: 'Ein Wirbel rund um dich herum.', 3: 'Lädt schneller und trifft weiter.', 5: 'Doppelwirbel mit Flammenring (+1).',
       10: 'Der Flammenring rollt als Feuerwelle nach außen.', 15: 'Dreifachwirbel, die Feuerwelle wird zur Feuersbrunst.',
-      20: 'MEISTERSTUFE – Klingensturm: Acht Geisterschwerter kreisen um dich, ziehen Gegner heran und zerschneiden alles.' },
+      20: 'MEISTERSTUFE – Meisterkunst: Lange halten entfesselt die eigene Meisterkunst deiner Waffe. Jede Waffe hat eine andere (Übungsschwert: Klingensturm).' },
   },
   sprint: {
     klasse: 'krieger', name: 'Sprintschlag', taste: 'Laufen und 2× schnell A', stein: 'edel_smaragd', meister: 'Kometensturz',
@@ -58,7 +58,7 @@ export const FAEHIGKEITEN = {
     jede: 'Größere Einschläge und mehr Schaden.',
     stufen: { 1: 'Ein Felsbrocken mit Einschlag.', 3: 'Größerer Einschlag (+1).', 5: 'Meteorhagel: drei Brocken auf einmal.',
       10: 'Fünf Meteore, sie hinterlassen glühende Krater.', 15: 'Die Meteore zersplittern in Flammensplitter.',
-      20: 'MEISTERSTUFE – Weltenbrecher: Der Himmel verdunkelt sich, ein gigantischer Meteor schlägt ein und erschüttert die Welt.' },
+      20: 'MEISTERSTUFE – Meisterkunst: Lange halten entfesselt die eigene Meisterkunst deines Stabs. Jeder Stab hat eine andere (Holzstab: Weltenbrecher).' },
   },
   sprung: {
     klasse: 'magier', name: 'Arkansprung', taste: 'Laufen und 2× schnell A', stein: 'edel_amethyst', meister: 'Riss der Welten',

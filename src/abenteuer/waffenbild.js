@@ -3,6 +3,16 @@
 
 import { glow } from './stufenbild.js';
 import { rangVon, rangFarben } from './stufen.js';
+import { klingeForm, stabKopf, stabSchaft, geschossForm, spurBild } from './waffenkunstbild.js';
+import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
+
+/** Waffe mit eigener Form (auch wenn sie ohne kunstForm übergeben wurde). */
+const mitForm = (w) => (w && !w.kunstForm && WAFFEN_KUNST[w.id] ? { ...w, kunstForm: WAFFEN_KUNST[w.id].form } : w);
+/** Spur der Waffe: [Form, Farbe 1, Farbe 2] (Flammen, Schneeflocken, Münzen …). */
+const spurVon = (w) => w?.spur ?? WAFFEN_KUNST[w?.id]?.spur ?? ['funke', '#ffffff', '#bfe8ff'];
+/** Hauptfarbe der Waffe für Schwertspur und Leuchten: Klingenfarbe, bei schwarzen Klingen der Edelstein. */
+const hellWert = (hex) => { const n = parseInt(String(hex).slice(1, 7), 16); return Number.isNaN(n) ? 1 : ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
+const hauptFarbe = (w) => (!w?.farben || mitForm(w)?.kunstForm === 'kurz' ? '#bfe8ff' : hellWert(w.farben[0]) < 0.25 ? w.farben[3] : w.farben[0]);
 
 const DUNKEL = '#1d1a2e';
 const GLUT = { feuer: 'rgba(255,120,40,0.45)', eis: 'rgba(150,220,255,0.45)', blitz: 'rgba(255,240,110,0.5)', stern: 'rgba(255,150,240,0.45)', wucht: 'rgba(240,210,80,0.35)' };
@@ -16,6 +26,14 @@ export function zeichneKlinge(ctx, cx, cy, T, a, w, len = T * 0.95) {
   ctx.translate(cx, cy);
   ctx.rotate(a);
   const d = Math.max(2, Math.round(T * 0.13));
+  w = mitForm(w);
+  if (GLUT[w?.element] && w.kunstForm && !['kurz', 'hammer', 'keule', 'sense'].includes(w.kunstForm)) {   // Element: weiches Leuchten entlang der Klinge (statt Kasten)
+    const p = (0.75 + 0.25 * Math.sin(performance.now() / 160)) * ctx.globalAlpha, al = ctx.globalAlpha;   // Nachbilder bleiben durchsichtig
+    glow(ctx, len * 0.45, 0, d * 2.6, hauptFarbe(w), 0.45 * p);
+    glow(ctx, len * 0.8, 0, d * 2.6, hauptFarbe(w), 0.45 * p);
+    ctx.globalAlpha = al;
+  }
+  if (klingeForm(ctx, T, len, d, w)) { ctx.restore(); return; }        // eigene Form der Waffe (waffenkunstbild.js)
   if (w?.form === 'hammer') {
     ctx.fillStyle = DUNKEL;
     ctx.fillRect(T * 0.1, -d / 2 - 1, len - T * 0.2, d + 2);
@@ -27,6 +45,11 @@ export function zeichneKlinge(ctx, cx, cy, T, a, w, len = T * 0.95) {
     ctx.fillStyle = klinge; ctx.fillRect(kx, -kh / 2, kb, kh);
     ctx.fillStyle = glanz; ctx.fillRect(kx, -kh / 2, kb, Math.max(1, kh * 0.18));
     ctx.fillStyle = schmuck; ctx.fillRect(kx + kb * 0.35, -kh * 0.18, kb * 0.3, kh * 0.36);
+    if (w.element === 'wucht' && w.id === 'donnerhammer') {             // Donnerhammer: Blitzrune auf dem Kopf, zuckt
+      ctx.strokeStyle = '#fff070'; ctx.lineWidth = Math.max(1, T * 0.04);
+      ctx.beginPath(); ctx.moveTo(kx + kb * 0.6, -kh * 0.45); ctx.lineTo(kx + kb * 0.3, -kh * 0.05); ctx.lineTo(kx + kb * 0.65, kh * 0.05); ctx.lineTo(kx + kb * 0.35, kh * 0.45); ctx.stroke();
+      if (Math.sin(performance.now() / 50) > 0.6) glow(ctx, kx + kb / 2, 0, kh, '#fff070', 0.6);
+    }
     ctx.restore();
     return;
   }
@@ -56,7 +79,8 @@ export function zeichneHieb(ctx, cx, cy, T, a, k, w, s, bogen = 1.25) {
   const jetzt = von + (bis - von) * e;
   const stufe = s?.stufe ?? 1, rang = rangVon(stufe);
   const r = T * (1.15 + (dritter ? 0.2 : 0) + (w?.reich ?? 0) * 0.6 + (stufe - 1) * 0.018);
-  const [f0, f1] = rangFarben(rang, [GLUT[w?.element] ? w.farben[0] : '#bfe8ff', w?.farben?.[1] ?? '#ffffff'], (s?.t ?? 0) + stufe);
+  const f0 = hauptFarbe(w);                                                 // Spur in der Farbe der Waffe (auch auf Rang 4: der Regenbogen kommt nur an den Rand)
+  const f1 = rangFarben(rang, [f0, w?.farben?.[1] ?? '#ffffff'], (s?.t ?? 0) + stufe)[1];
   const sichel = (rAus, rIn, a0, a1, farbe, alpha) => {                     // Sichel: außen rund, innen hohl, läuft spitz aus
     if (Math.abs(a1 - a0) < 0.01) return;
     ctx.globalAlpha = alpha;
@@ -74,6 +98,12 @@ export function zeichneHieb(ctx, cx, cy, T, a, k, w, s, bogen = 1.25) {
   sichel(r, r * 0.62, ab, jetzt, f0, (dritter ? 0.7 : 0.5) * (1 - k));       // Elementfarbe
   sichel(r * 0.96, r * 0.8, von + (jetzt - von) * 0.35, jetzt, rang >= 1 ? '#ffffff' : f1, 0.85 * (1 - k));   // heller Kern
   if (rang >= 3) sichel(r * 1.14, r * 1.02, von + (jetzt - von) * 0.5, jetzt, f1, 0.8 * (1 - k));   // goldener Rand
+  const spur = spurVon(w), n = dritter ? 5 : 4, g = Math.max(2, Math.round(T * 0.12)) * (1 + rang * 0.08);
+  for (let i = 0; i < n; i++) {                                             // Zier der Waffe entlang der Schneide: Flammenzungen, Eiskristalle, Münzen, Seelen …
+    const f = 0.3 + (0.65 * i) / (n - 1), wi = ab + (jetzt - ab) * f, rr = r * (0.98 + 0.06 * Math.sin(i * 2.3 + k * 9));
+    ctx.globalAlpha = Math.max(0, (1 - k) * (0.45 + 0.55 * f));
+    spurBild(ctx, spur, cx + Math.cos(wi) * rr, cy + Math.sin(wi) * rr, g, i % 2 ? spur[1] : spur[2], k * 0.5 + i * 0.07, i * 1.7 + k * 5, -Math.sin(wi) * seite, Math.cos(wi) * seite);
+  }
   ctx.globalAlpha = 1;
   for (const nach of [0.3, 0.15]) {                                         // Nachbilder der Klinge
     const wn = jetzt - (jetzt - von) * nach * 1.4;
@@ -102,11 +132,17 @@ export function zeichneWirbel(ctx, cx, cy, T, a0, k, w, reichweite = 1.55, s = n
   ctx.beginPath();
   ctx.arc(cx, cy, T * reichweite * 0.8, Math.max(a0, a - Math.PI * 2), a);
   ctx.stroke();
-  ctx.strokeStyle = w?.farben?.[0] ?? '#ffffff';
+  ctx.strokeStyle = hauptFarbe(w);
   ctx.lineWidth = Math.max(2, T * 0.08);
   ctx.beginPath();
   ctx.arc(cx, cy, T * reichweite * 0.92, Math.max(a0, a - Math.PI * 2), a);
   ctx.stroke();
+  const spur = spurVon(w), n = 6 + rang, g = Math.max(2, Math.round(T * 0.12)) * (1 + rang * 0.08);
+  for (let i = 0; i < n; i++) {                                             // Zier der Waffe wirbelt im Ring mit (Flammen, Eissterne, Seelen …)
+    const wi = a - (i * Math.min(Math.PI * 1.8, a - a0)) / n, rr = T * reichweite * (0.86 + 0.08 * Math.sin(i * 1.9 + k * 12));
+    ctx.globalAlpha = Math.max(0, (1 - k * 0.7) * (1 - i / n));
+    spurBild(ctx, spur, cx + Math.cos(wi) * rr, cy + Math.sin(wi) * rr, g, i % 2 ? spur[1] : spur[2], k + i * 0.05, i * 1.3 + k * 6, -Math.sin(wi), Math.cos(wi));
+  }
   ctx.globalAlpha = 1;
   zeichneKlinge(ctx, cx, cy, T, a, w, T * 1.05);
 }
@@ -122,6 +158,12 @@ export function zeichneLaden(ctx, cx, cy, T, a, bereit, time, w, meister = false
     ctx.globalAlpha = 1;
     stern(ctx, sx, sy, T * (0.3 + 0.1 * Math.sin(time * 30)), '#ffe27a', '#ffffff');
     return;
+  }
+  glow(ctx, sx, sy, T * (0.55 + 0.1 * Math.sin(time * 12)), hauptFarbe(w), 0.75);   // Spitze leuchtet in der Farbe der Waffe
+  const spur = spurVon(w), g = Math.max(2, Math.round(T * 0.1));
+  for (let i = 0; i < 3; i++) {                                              // drei Zierteilchen der Waffe kreisen um die Spitze
+    const w2 = time * 6 + (i * Math.PI * 2) / 3;
+    spurBild(ctx, spur, sx + Math.cos(w2) * T * 0.32, sy + Math.sin(w2) * T * 0.22, g, i % 2 ? spur[1] : spur[2], time % 1, w2, -Math.sin(w2), Math.cos(w2));
   }
   stern(ctx, sx, sy, T * (0.2 + 0.08 * Math.sin(time * 30)), '#ffffff', w?.farben?.[1] ?? '#bfe8ff');
 }
@@ -158,20 +200,28 @@ export function zeichneStab(ctx, cx, cy, T, a, w, o = {}) {
   ctx.fillRect(-T * 0.34, -d / 2, len - 1, 1);
   ctx.fillStyle = stein;                                                    // Fassung
   ctx.fillRect(len - T * 0.42, -d, T * 0.08, d * 2);
+  stabSchaft(ctx, T, -T * 0.3, len - T * 0.45, d, mitForm(w), o.time ?? 0);   // eigener Schaft-Schmuck je Stab
   ctx.restore();
   const kx = hx + Math.cos(sa) * (len - T * 0.3), ky = hy + Math.sin(sa) * (len - T * 0.3);
-  const puls = 0.5 + 0.5 * Math.sin((o.time ?? 0) * 6);
   const r = T * (0.13 + (w?.reich ?? 0) * 0.08);
-  ctx.fillStyle = kugel;
-  ctx.globalAlpha = 0.25 + 0.2 * puls + (zaubert ? 0.4 * (1 - o.wurf) : 0);
-  ctx.beginPath(); ctx.arc(kx, ky, r * (2 + (zaubert ? 1.5 * (1 - o.wurf) : 0)), 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = DUNKEL;
-  ctx.beginPath(); ctx.arc(kx, ky, r + 1.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = kugel;
-  ctx.beginPath(); ctx.arc(kx, ky, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = glanz;
-  ctx.fillRect(Math.round(kx - r * 0.5), Math.round(ky - r * 0.5), Math.max(1, Math.round(r * 0.5)), Math.max(1, Math.round(r * 0.5)));
+  stabKopf(ctx, kx, ky, T, mitForm(w), r, zaubert ? 1 - o.wurf : o.laden ? Math.min(1, o.laden.t / (o.ladeZeit ?? 0.65)) : 0, o.time ?? 0, sa + Math.PI / 2);   // eigener Kopf je Stab, sitzt in Stabrichtung
+  const spur = spurVon(w), sg = Math.max(2, Math.round(T * 0.11));
+  if (zaubert) {                                                            // Zauber: Zierteilchen der Waffe sprühen aus dem Kopf (Flammen, Federn, Fledermäuse …)
+    const f = Math.min(1, o.wurf), n = o.gross ? 8 : 5, kopfX = kx + Math.cos(sa) * T * 0.2, kopfY = ky + Math.sin(sa) * T * 0.2;
+    ctx.globalAlpha = Math.max(0, 1 - f);
+    for (let i = 0; i < n; i++) {
+      const w2 = sa + (i - (n - 1) / 2) * (o.gross ? 0.75 : 0.5), rr = T * (0.1 + f * (o.gross ? 0.9 : 0.6));
+      spurBild(ctx, spur, kopfX + Math.cos(w2) * rr, kopfY + Math.sin(w2) * rr, sg, i % 2 ? spur[1] : spur[2], f * 0.4, i * 1.9, Math.cos(w2), Math.sin(w2));
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (o.laden) {                                                            // Aufladen: Zierteilchen der Waffe kreisen um den Kopf und ziehen sich zusammen
+    const f = Math.min(1, o.laden.t / (o.ladeZeit ?? 0.65)), n = o.laden.bereit ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const w2 = (o.time ?? 0) * (5 + f * 6) + (i * Math.PI * 2) / n, rr = T * (0.55 - f * 0.3);
+      spurBild(ctx, spur, kx + Math.cos(w2) * rr, ky + Math.sin(w2) * rr * 0.8, sg, i % 2 ? spur[1] : spur[2], ((o.time ?? 0) + i * 0.3) % 1, w2, -Math.sin(w2), Math.cos(w2));
+    }
+  }
   if (zaubert && !o.gross) {                                                // Kugel: Stabspitze blitzt auf, ab Rang 2 mit Sternkreuz
     const rg = o.rang ?? 0, f = 1 - o.wurf;
     glow(ctx, kx, ky, T * (0.5 + rg * 0.15), glanz, f);
@@ -232,8 +282,34 @@ function felsBild(ctx, x, y, r, dreh, leuchten) {
   ctx.restore();
 }
 
-/** Arkankugel oder Felsbrocken (x, y in Feldern, Mitte). */
-export function zeichneGeschoss(ctx, k, T, camX, camY, time) {
+/**
+ * Je höher die Stufe, desto prächtiger die Kugel: ab Rang 1 umkreisen sie Zierteilchen des Stabs (mehr je Rang),
+ * ab Rang 3 ein drehender Doppelbogen in Gold, auf Rang 4 in Regenbogenfarben mit Sternkreuz.
+ */
+function rangSchmuck(ctx, x, y, r, k, T, time, rang, f1, viele = false) {
+  if (rang < 1) return;
+  const spur = k.spurForm ?? ['funke', k.farbe?.[0] ?? '#ffffff', k.farbe?.[1] ?? '#ffffff'], n = viele ? 1 : Math.min(3, rang + 1), g = Math.max(2, Math.round(T * 0.09));   // höchstens 3: bei 20 Kugeln im Flug sonst 100 Zierteilchen je Bild
+  for (let i = 0; i < n; i++) {
+    const w = time * 6 + (i * Math.PI * 2) / n, d = r * (1.9 + 0.2 * Math.sin(time * 9 + i));
+    spurBild(ctx, spur, x + Math.cos(w) * d, y + Math.sin(w) * d * 0.8, g, i % 2 ? spur[1] : spur[2], (time + i * 0.2) % 1, w, -Math.sin(w), Math.cos(w));
+  }
+  if (rang >= 3 && !viele) {
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = f1; ctx.lineWidth = Math.max(1, T * 0.045);
+    const d = r * 2.5, w = -time * 4;
+    ctx.beginPath(); ctx.arc(x, y, d, w, w + 1.2); ctx.moveTo(x + Math.cos(w + Math.PI) * d, y + Math.sin(w + Math.PI) * d); ctx.arc(x, y, d, w + Math.PI, w + Math.PI + 1.2); ctx.stroke();   // beide Bögen in einem Strich
+    ctx.globalAlpha = 1;
+  }
+  if (rang >= 4) {                                                          // Rang 4: vier funkelnde Strahlen außen um die Kugel
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, T * 0.05);
+    const l = r * (2 + 0.5 * Math.sin(time * 25)), w = time * 2;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const c = Math.cos(w + (i * Math.PI) / 2), s = Math.sin(w + (i * Math.PI) / 2); ctx.moveTo(x + c * r * 1.25, y + s * r * 1.25); ctx.lineTo(x + c * l, y + s * l); }
+    ctx.stroke();
+  }
+}
+
+/** Arkankugel oder Felsbrocken (x, y in Feldern, Mitte). viele = mehr als 10 Geschosse im Flug: schlichterer Schweif und Schmuck (iPhone). */
+export function zeichneGeschoss(ctx, k, T, camX, camY, time, viele = false) {
   const x = k.x * T - camX, y = k.y * T - camY;
   if (k.art === 'fels') {
     const zx = k.nachX * T - camX, zy = k.nachY * T - camY;                 // wo er landet
@@ -241,8 +317,9 @@ export function zeichneGeschoss(ctx, k, T, camX, camY, time) {
     ctx.lineWidth = 2;
     const rad = k.radius ?? 1.6;
     ctx.beginPath(); ctx.ellipse(zx, zy, T * rad * 0.8, T * rad * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+    if (k.t < 0 || k.hoch == null) return;                                  // Meteorhagel: noch nicht losgeflogen (Höhe fehlt) – nur das Ziel zeigen
     ctx.fillStyle = 'rgba(10,10,20,0.3)';
-    const sch = T * (0.25 + 0.15 * (1 - k.hoch / 1.7));
+    const sch = T * Math.max(0.08, 0.25 + 0.15 * (1 - (k.hoch ?? 0) / 1.7));   // hoher Meteor: kleiner Schatten, nie negativ
     ctx.beginPath(); ctx.ellipse(x, y + T * 0.2, sch, sch * 0.45, 0, 0, Math.PI * 2); ctx.fill();
     if (k.meteor) {                                                         // brennender Meteor mit Feuerschweif
       const mx = x, my = y - k.hoch * T;
@@ -253,16 +330,19 @@ export function zeichneGeschoss(ctx, k, T, camX, camY, time) {
     return;
   }
   const rang = k.rang ?? 0;
-  const [f0, f1] = rangFarben(rang, k.farbe, time);
+  const [f0, f1] = rangFarben(rang, k.farbe ?? ['#9a7cff', '#e8dcff'], time);
+  const eigen = !!k.form && k.form !== 'arkan';                             // Stab mit eigener Kugel: bleibt in seinen Farben, auch auf Rang 4
+  const w0 = eigen ? k.farbe[0] : f0, w1 = eigen ? k.farbe[1] : f1;
   const r = k.r * T * (1 + 0.12 * Math.sin(time * 40));
   if (k.spur && k.spur.length >= 4) {                                       // Kometenschweif
-    const n = k.spur.length / 2;
-    for (let i = 0; i < n - 1; i++) {
+    const n = k.spur.length / 2, schritt = viele ? 3 : n > 7 ? 2 : 1;                  // langer Schweif: nur jeder zweite Punkt (die Leuchtflecken überlappen ohnehin)
+    for (let i = (n - 2) % schritt, j = 0; i < n - 1; i += schritt, j++) {
       const f = (i + 1) / n;
-      glow(ctx, k.spur[i * 2] * T - camX, k.spur[i * 2 + 1] * T - camY, r * (1 + f * 1.4), i % 2 ? f0 : f1, 0.25 + f * 0.45);
+      glow(ctx, k.spur[i * 2] * T - camX, k.spur[i * 2 + 1] * T - camY, Math.min(r * (1 + f * 1.4), T * 1.4), j % 2 ? w0 : rang >= 4 ? f1 : w1, 0.25 + f * 0.45 + (schritt - 1) * 0.12);
     }
   }
-  if (rang >= 1) glow(ctx, x, y, r * (3 + rang * 0.6), f1, 0.7);
+  if (rang >= 1) glow(ctx, x, y, Math.min(r * (3 + rang * 0.6), T * (viele ? 2 : 3.2)), f1, 0.7);   // gedeckelt: große Kugeln (Kosmosstab) füllen sonst je Kugel fast den Bildschirm
+  if (geschossForm(ctx, x, y, r, k, time, w0, w1)) { rangSchmuck(ctx, x, y, r, k, T, time, rang, f1, viele); return; }   // Kugel in der Form des Stabs
   ctx.fillStyle = f0;
   ctx.globalAlpha = 0.3;
   ctx.beginPath(); ctx.arc(x, y, r * 1.9, 0, Math.PI * 2); ctx.fill();
@@ -312,10 +392,11 @@ export function zeichneTreffer(ctx, T, camX, camY, { ringe, blitze, zahlen }) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const z of zahlen) {
-    const pop = z.t < 0.12 ? 1 + (0.12 - z.t) * 7 : 1;
+    const pop = z.t < 0.12 ? 1 + (0.12 - z.t) * (z.klein ? 3 : 7) : 1;
     const zahl = typeof z.n === 'number';
-    const wucht = zahl ? 1 + Math.min(0.9, (z.n - 1) * 0.07) : 1;           // großer Schaden = große Zahl
-    const size = Math.round(T * (z.stark ? 0.55 : 0.42) * pop * wucht * (z.meister ? 1.6 : z.krit ? 1.4 : 1));
+    const wucht = zahl ? 1 + Math.min(z.klein ? 0.3 : 0.9, (z.n - 1) * 0.07) : 1;   // großer Schaden = große Zahl
+    const roh = T * (z.stark ? 0.55 : 0.42) * pop * wucht * (z.meister ? 1.6 : z.krit ? 1.4 : 1);
+    const size = Math.round(z.klein ? Math.max(T * 0.4, roh * 0.6) : roh);  // klein: während der Meisterkunst, damit die Bilder frei bleiben (nie unter 0,4 Feldern)
     ctx.font = `bold ${size}px "Trebuchet MS", Arial, sans-serif`;
     const zitter = z.krit && z.t < 0.3 ? Math.sin(z.t * 120) * T * 0.04 : 0;
     const x = z.x * T - camX + (z.vx ?? 0) * z.t * T + zitter;             // fliegt im Bogen zur Seite

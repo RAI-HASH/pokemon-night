@@ -113,6 +113,23 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   kombo: () => { beep(1047, 0.06); beep(1319, 0.06, 0.06); beep(1568, 0.12, 0.12); },
   meister: () => { klang(70, 440, 0.7, { typ: 'sawtooth', volume: 0.06 }); beep(523, 0.18, 0.08); beep(659, 0.18, 0.18); beep(784, 0.25, 0.28); beep(1047, 0.5, 0.4); },   // Meister-Angriff baut sich auf
   donner: () => { rumms(0.8, 420, 0.5); klang(90, 30, 0.9, { typ: 'sine', volume: 0.22 }); beep(60, 0.5, 0.04, 0.14); },   // gottgleicher Einschlag
+  // Meisterkünste der Krieger-Waffen: jede klingt anders
+  kAusholen: () => { klang(140, 900, 0.22, { typ: 'sawtooth', volume: 0.05, tief: 1800 }); rumms(0.22, 3200, 0.07); },   // Luft wird angesogen
+  kHieb: () => { klang(2200, 140, 0.3, { typ: 'sawtooth', volume: 0.07 }); rumms(0.35, 2600, 0.3); beep(70, 0.3, 0.02, 0.12); },   // Riesenhieb
+  kStahl: () => { beep(1760, 0.3, 0, 0.05); beep(2349, 0.4, 0.03, 0.04); beep(2637, 0.6, 0.06, 0.03); rumms(0.2, 4000, 0.12); },   // Stahl klirrt
+  kFeuer: () => { rumms(0.6, 900, 0.3); klang(300, 70, 0.6, { typ: 'sawtooth', volume: 0.06, tief: 700 }); },   // Fauchen
+  kEis: () => { beep(3136, 0.08, 0, 0.05); beep(2637, 0.1, 0.05, 0.05); beep(3520, 0.18, 0.1, 0.04); rumms(0.3, 5000, 0.12); },   // Eis knackt
+  kDrache: () => { klang(220, 70, 1.1, { typ: 'sawtooth', volume: 0.09, tief: 900 }); klang(330, 100, 0.9, { typ: 'square', volume: 0.04, tief: 700, delay: 0.05 }); rumms(0.9, 600, 0.2); },   // Gebrüll
+  kGruft: () => { klang(110, 55, 1.2, { typ: 'sine', volume: 0.14 }); klang(165, 80, 1.2, { typ: 'triangle', volume: 0.05, delay: 0.1 }); rumms(0.5, 400, 0.25); },   // Grabesglocke
+  kZisch: () => { rumms(0.5, 7000, 0.07); rumms(0.4, 6000, 0.06, 0.3); klang(500, 300, 0.4, { typ: 'sawtooth', volume: 0.02, tief: 2000 }); },   // Schlangen zischen
+  kBlut: () => { beep(55, 0.12, 0, 0.18); beep(50, 0.16, 0.18, 0.16); klang(400, 200, 0.9, { typ: 'sine', volume: 0.05, delay: 0.2 }); },   // Herzschlag
+  kGold: () => { for (let i = 0; i < 6; i++) beep(1568 + i * 220, 0.06, i * 0.05, 0.05); beep(2093, 0.3, 0.32, 0.05); },   // Münzen klimpern
+  kSturm: () => { rumms(0.7, 5000, 0.12); klang(80, 1200, 0.5, { typ: 'square', volume: 0.04 }); },   // Sturm lädt sich auf
+  kLava: () => { rumms(1.1, 300, 0.35); klang(60, 35, 1.2, { typ: 'sawtooth', volume: 0.07, tief: 300 }); },   // Erde reißt, Lava grollt
+  kSeele: () => { klang(880, 440, 0.9, { typ: 'sine', volume: 0.07 }); klang(1320, 660, 0.9, { typ: 'sine', volume: 0.04, delay: 0.12 }); rumms(0.4, 2500, 0.1); },   // Seelen heulen
+  kDaemon: () => { klang(70, 40, 1.3, { typ: 'sawtooth', volume: 0.1, tief: 500 }); klang(105, 55, 1.2, { typ: 'square', volume: 0.04, tief: 400, delay: 0.08 }); rumms(0.8, 500, 0.25); },   // Dämonengrollen
+  kFluegel: () => { rumms(0.28, 700, 0.16); rumms(0.22, 1100, 0.08, 0.12); },   // schwerer Flügelschlag
+  kKosmos: () => { klang(1200, 2400, 0.4, { typ: 'sine', volume: 0.05 }); klang(60, 40, 1, { typ: 'sine', volume: 0.15 }); beep(2637, 0.2, 0.1, 0.03); beep(3136, 0.3, 0.2, 0.03); },   // der Himmel reißt
 };
 const GEMEINSAM_GLUECK = 0.5;       // zu zweit: der andere bekommt die Hälfte deiner Münzen obendrauf (dir wird nichts abgezogen)
 const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
@@ -120,11 +137,25 @@ const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
 const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
 const START_MONEY = 300;
 
+/**
+ * Sicherheitsnetz: ein negativer Radius bei arc/ellipse/createRadialGradient wirft im Browser einen Fehler
+ * (so war der Felswurf eingefroren). Hier wird er auf 0 gesetzt; NaN bleibt NaN (malt einfach nichts).
+ */
+function kreiseAbsichern(ctx) {
+  if (!ctx || typeof ctx.arc !== 'function' || ctx._abgesichert) return ctx;
+  const arc = ctx.arc, ellipse = ctx.ellipse, radial = ctx.createRadialGradient;
+  ctx.arc = function (x, y, r, a0, a1, gegen) { return arc.call(this, x, y, r < 0 ? 0 : r, a0, a1, gegen); };
+  if (typeof ellipse === 'function') ctx.ellipse = function (x, y, rx, ry, d, a0, a1, gegen) { return ellipse.call(this, x, y, rx < 0 ? 0 : rx, ry < 0 ? 0 : ry, d, a0, a1, gegen); };
+  if (typeof radial === 'function') ctx.createRadialGradient = function (x0, y0, r0, x1, y1, r1) { return radial.call(this, x0, y0, r0 < 0 ? 0 : r0, x1, y1, r1 < 0 ? 0 : r1); };
+  ctx._abgesichert = true;
+  return ctx;
+}
+
 export class Game {
   constructor(canvas, screenEl, input) {
     this.canvas = canvas;
     this.screenEl = screenEl;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = kreiseAbsichern(canvas.getContext('2d'));
     this.input = input;
     this.mitMonstern = MIT_MONSTERN;   // Spielmodus (data/spielmodus.js): Monster-Kämpfe an oder aus
     if (!this.mitMonstern) {                                     // Abenteuer: Leute nur in Städten und Dörfern, sonst nur Monster
@@ -1186,14 +1217,35 @@ export class Game {
   }
 
   _frame(now) {
-    const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
+    requestAnimationFrame((t) => this._frame(t));                    // zuerst das nächste Bild bestellen: ein Fehler unten friert das Spiel nicht mehr ein
+    const roh = (now - this.lastFrame) / 1000;
+    const dt = roh > 0 ? Math.min(roh, 0.1) : 0;                       // nie negativ oder NaN (rAF-Zeit kann vor performance.now() liegen) – sonst laufen Effektzeiten rückwärts
     this.lastFrame = now;
-    if (!document.hidden) { this.input.tick?.(dt); this._update(dt); }
-    this._teilT = (this._teilT ?? 0) + dt;
-    if (this._teilT > 2 && this._teilPuffer?.muenzen) { this.online?.beuteSenden(this._teilPuffer); this._teilPuffer = null; this._teilT = 0; }
-    this._render();
-    this.input.endFrame();
-    requestAnimationFrame((t) => this._frame(t));
+    try {
+      if (!document.hidden) { this.input.tick?.(dt); this._update(dt); }
+      this._teilT = (this._teilT ?? 0) + dt;
+      if (this._teilT > 2 && this._teilPuffer?.muenzen) { this.online?.beuteSenden(this._teilPuffer); this._teilPuffer = null; this._teilT = 0; }
+    } catch (e) { this._fehler(e); }
+    try { this._render(); } catch (e) {
+      this._fehler(e);
+      const c = this.ctx;                                              // Zeichenzustand zurücksetzen (offene save()-Ebenen, Transparenz, Mischmodus)
+      try {
+        for (let i = 0; i < 32; i++) c.restore?.();                    // restore() ohne offene Ebene tut nichts
+        c.setTransform?.(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+        if ('filter' in c) c.filter = 'none';
+        c.beginPath?.();                                               // halbfertigen Pfad verwerfen
+      } catch { /* Zeichenfläche weg: nichts zu tun */ }
+    }
+    try { this.input.endFrame(); } catch (e) { this._fehler(e); }
+  }
+
+  /** Fehler in einem Bild: melden (einmal je Fehlerart, höchstens 20 verschiedene), das Spiel läuft weiter. */
+  _fehler(e) {
+    const text = String(e?.message ?? e).replace(/-?\d+(\.\d+)?(e[-+]?\d+)?/gi, '#');   // Zahlen raus: "radius (-3.2) is negative" zählt als eine Fehlerart
+    this._fehlerGesehen ??= new Set();
+    if (this._fehlerGesehen.has(text) || this._fehlerGesehen.size >= 20) return;
+    this._fehlerGesehen.add(text);
+    console.error(e);
   }
 
   _update(dt) {
@@ -1330,6 +1382,7 @@ export class Game {
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera, this.world);   // Düsterwald-Stimmung (src/world/stimmung.js)
     if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
+    this.world.zeichneOben?.(ctx);                                   // Meister-Moment: Zauber leuchten über Tageszeit und Stimmung
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
     if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
       ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
