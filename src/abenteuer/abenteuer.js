@@ -36,7 +36,11 @@ import { werte } from './ruestung.js';
 import { zeichneRunenkreis } from './runenbild.js';
 import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
 import { zauberWirken, zauberTick } from './zauberarten.js';
-import { weltVon, istSicher } from './welt.js';
+import { weltVon, istSicher, weltstufe } from './welt.js';
+import { gegnerLeben, gegnerSchaden, bossLeben } from './balance.js';
+import { materialWurf } from './material.js';
+import { MATERIALIEN } from '../../data/abenteuer/material.js';
+import { KAMMER_WS, HERZ_BIS_WS, RAUB_PAUSE, GIER_MAX } from '../../data/abenteuer/balance.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht, blitzAbklingen } from './stufen.js';
 import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
 import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
@@ -253,6 +257,7 @@ export class Abenteuer {
     this.schub = { x: 0, y: 0 };
     const m = world.map;
     this._stufe = m.dg ? m.dg.stufe ?? 1 : gefahr(m);
+    this._ws = m.dg ? KAMMER_WS(m.dg.kammer) : weltstufe(m.id, false, Math.min(6, gefahr(m) + 1));   // Weltstufe (Weltbuch 10c): Leben, Schaden, Münzen
     this._muenzFaktor = m.dg?.kammer ? 1 + m.dg.kammer * 0.5 : 1;        // Dungeon: Münzen sind mehr wert, tiefer noch mehr
     this._lageT = -9;
     this._rufZahl = 0;
@@ -273,7 +278,7 @@ export class Abenteuer {
         if (blockiert(world, x, y, true)) return;
         const e = this._neu(art ?? 'schatten', x, y, m.gegnerStufe ?? 1);
         e.id = `${m.id}:g${i}`;                                           // feste Nummer: beide Spieler meinen denselben Gegner
-        if (elite) { e.elite = true; e.kp = e.kpMax = Math.round(e.kp * 2.5); }
+        if (elite) { e.elite = true; e.kp = e.kpMax = gegnerLeben(e.art, e.ws, true); }
         this.gegner.push(e);
       });
       return;
@@ -310,9 +315,9 @@ export class Abenteuer {
       const [x, y] = felder.splice(Math.floor(rnd() * felder.length), 1)[0];
       const art = arten[Math.floor(rnd() * arten.length)];
       if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 6) continue;   // nicht direkt neben dir
-      const g = this._neu(art, x, y, stufe);
+      const g = this._neu(art, x, y, stufe, this._ws + (nacht ? 1 : 0));   // nachts eine Weltstufe mehr
       g.id = `${m.id}:${i}`;
-      if (rnd() < (0.06 + stufe * 0.02) * (nacht ? 2 : 1)) { g.elite = true; g.kp = g.kpMax = Math.round(g.kp * 2.5); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
+      if (rnd() < (0.06 + stufe * 0.02) * (nacht ? 2 : 1)) { g.elite = true; g.kp = g.kpMax = gegnerLeben(g.art, g.ws, true); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
       this.gegner.push(g);
     }
     if (z != null && m.encounters && !m.indoor && !this.flags.truhen?.[m.id]?.includes?.(z)) this._truheSetzen(world, gesaet(`truhe:${m.id}:${z}`), z, stufe);
@@ -347,15 +352,18 @@ export class Abenteuer {
     this._wolke(g.fx, g.fy, f2, 5);
   }
 
-  _neu(art, x, y, stufe = 1) {
+  _neu(art, x, y, stufe = 1, ws = this._ws ?? 1) {
     const a = GEGNER_ARTEN[art];
     const boss = art === 'boss' || !!a.boss;
-    const kp = boss ? a.kp : a.kp + (stufe - 1);
-    return { art, boss, fx: x, fy: y, vx: 0, vy: 0, kp, kpMax: kp, stufe, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0, id: `${art}${x}_${y}_${Math.floor(this.zufall() * 1e6)}` };
+    const kp = boss ? bossLeben(ws) : gegnerLeben(art, ws);              // Weltbuch 10c: wächst mit der Weltstufe
+    return { art, boss, fx: x, fy: y, vx: 0, vy: 0, kp, kpMax: kp, stufe, ws, aua: 0, benommen: 0, cool: 0.6 + this.zufall() * 1.2, dir: 'down', hoch: 0, zustand: 'ruhe', t: 0, id: `${art}${x}_${y}_${Math.floor(this.zufall() * 1e6)}` };
   }
 
   /** Schaden eines Gegners an dir (halbe Herzen): weiter draußen trifft es härter. */
-  _gegnerSchaden(g) { return GEGNER_ARTEN[g.art].schaden + ((g.stufe ?? 1) >= 4 ? 1 : 0) + ((g.stufe ?? 1) >= 6 && !g.boss ? 1 : 0); }
+  _gegnerSchaden(g) { return gegnerSchaden(g.art, g.ws ?? this._ws, { elite: g.elite, boss: g.boss }); }
+
+  /** Schaden einer feindlichen Zauberkugel (halbe Herzen), wächst mit der Weltstufe. */
+  _kugelSchaden() { return gegnerSchaden('spucker', this._ws); }
 
   /** A gedrückt und vor dir ist nichts zum Reden: Schwertschlag (Krieger) oder Arkankugel (Magier). */
   schwert(world) {
@@ -762,7 +770,7 @@ export class Abenteuer {
         this._blocken(k.fx + 0.5, k.fy + 0.6);
       } else if (this.unverwundbar <= 0 && !this.sprint && !p.sprung && Math.hypot(k.fx + 0.5 - px, k.fy + 0.6 - py) < 0.45) {
         k.weg = true;
-        if (this._autsch(k.fx + 0.5, k.fy + 0.6, 1)) return true;
+        if (this._autsch(k.fx + 0.5, k.fy + 0.6, this._kugelSchaden())) return true;
       }
     }
     this.kugeln = this.kugeln.filter((k) => !k.weg);
@@ -1197,7 +1205,7 @@ export class Abenteuer {
     }
     if (eigen) this._kombo();
     if (o.krit) { this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.3, gross: 1.4, farbe: '#ffd040' }); this.wackeln = Math.max(this.wackeln, 0.2); }
-    if (waffe?.raub && this.herzen.hp < this.herzen.max && this.zufall() < waffe.raub) { this.herzen.hp++; this._heilFunken(this._spieler); }   // Lebensraub
+    if (waffe?.raub && this.herzen.hp < this.herzen.max && (this.time ?? 0) >= (this._raubT ?? -9) && this.zufall() < waffe.raub) { this.herzen.hp++; this._raubT = (this.time ?? 0) + RAUB_PAUSE; this._heilFunken(this._spieler); }   // Lebensraub, höchstens einmal je Sekunde
     if (!o.nach) {
       const l = Math.hypot(rx, ry) || 1;
       const wucht = (g.boss ? 2.5 : 9) * (o.stark ? 1.4 : 1) * (o.element === 'wucht' ? 1.8 : 1) * (o.sanft ? 0.4 : 1);   // Rundumschlag: nur ein kleines Stück zurück
@@ -1251,9 +1259,10 @@ export class Abenteuer {
       const [f1, f2] = ZERFALL[g.art] ?? ['#5a4a7a', '#5a4a7a'];       // Skelett zerfällt in Knochen, Magier in Funken
       this._wolke(g.fx, g.fy, f1, 7);
       this._wolke(g.fx, g.fy, f2, 5);
-      this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, 0.45);
+      this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, g.elite ? 1 : 0.3, g.elite ? 10 : 0);   // Weltbuch 10b: 30 % Münzen, Elite sicher
       if (g.elite) { this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'truhe', z: null, stufe: this._stufe ?? 1, sorte: this.zufall() < 0.25 ? 'gold' : 'silber', t: 0 }); this.ton('bereit'); }
-      this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art);
+      this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art, g.elite);
+      this._material(Math.round(g.fx), Math.round(g.fy), g, world.map.id);
       this.ton('weg');
     }
   }
@@ -1377,7 +1386,7 @@ export class Abenteuer {
       this.ringe.push({ x: f.x, y: f.y, t: 0, dauer: 0.35, gross: f.r * 1.4, farbe: '#ff3a5a' }, { x: f.x, y: f.y, t: -0.05, dauer: 0.3, gross: f.r, farbe: '#ffd0e0' });
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.teilchen.push({ x: f.x, y: f.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 - 2, farbe: i % 2 ? '#ff3a5a' : '#c060ff', t: 0, dauer: 0.45, fall: 0.6 }); }
       this.ton('krach');
-      if (!world.p.sprung && !this.sprint && Math.hypot(px - f.x, py - f.y) < f.r && this._autsch(f.x, f.y, 2)) return true;
+      if (!world.p.sprung && !this.sprint && Math.hypot(px - f.x, py - f.y) < f.r && this._autsch(f.x, f.y, gegnerSchaden('boss', this._ws, { boss: true }))) return true;
     }
     this.felder = this.felder.filter((f) => f.t < f.dauer + 0.3);
     return false;
@@ -1496,9 +1505,17 @@ export class Abenteuer {
   }
 
   /** Mit Glück liegt ein Edelstein da (fürs Heimatdorf, data/dorf/schaetze.js). Er rollt ein Stück neben die anderen Funde. */
-  _edelstein(x, y, art) {
-    const id = edelsteinWurf(art, this.zufall, 1 + 0.12 * ((this.flags.dorf?.schwert ?? 1) - 1));   // Schwert-Glück: +12 % pro Stufe
+  _edelstein(x, y, art, elite = false) {
+    let id = edelsteinWurf(art, this.zufall, 1 + 0.12 * ((this.flags.dorf?.schwert ?? 1) - 1));   // Schwert-Glück: +12 % pro Stufe
+    if (!id && elite) id = ['edel_topas', 'edel_rubin', 'edel_smaragd', 'edel_saphir', 'edel_amethyst'][Math.floor(this.zufall() * 5)];   // Elite: sicher einer
     if (id) this.edelsteinAblegen(x + (this.funde.some((f) => f.x === x && f.y === y) ? 1 : 0), y, id);
+  }
+
+  /** Material fällt (Weltbuch 10b): 35 % Familienmaterial, Elite zwei und 25 % Gebietsmaterial. Wird wie ein Edelstein aufgehoben. */
+  _material(x, y, g, mapId) {
+    this._matMerk ??= { letzte: [] };
+    materialWurf(g.art, { elite: g.elite, mapId, zufall: this.zufall, merk: this._matMerk })
+      .forEach((id, i) => this.edelsteinAblegen(x + ((i + 1) % 2 ? -1 : 1) * 0.6, y + 0.4 * i, id));
   }
 
   /** Einen Edelstein auf den Boden legen (auch für die Beute des Bosses). */
@@ -1507,12 +1524,17 @@ export class Abenteuer {
   }
 
   /** Mit etwas Glück liegt danach ein Herz oder Münzen da. */
-  _fallenLassen(x, y, herzChance, muenzChance) {
+  _fallenLassen(x, y, herzChance, muenzChance, fest = 0) {
     const r = this.zufall();
-    const f = this._muenzFaktor ?? 1, gier = this._w.gier ?? 0;
+    const f = this._muenzFaktor ?? 1, gier = Math.min(GIER_MAX, this._w.gier ?? 0);
+    if ((this._ws ?? 1) > HERZ_BIS_WS) herzChance = 0;                  // Weltbuch 6b: später heilt man nur an Feuern, mit Tränken und Proviant
+    if (fest) {                                                          // Elite: sicher Münzen (10 × Weltstufe)
+      this.funde.push({ x, y, art: 'muenze', wert: Math.round(fest * (this._ws ?? 1) * f * (1 + gier) * this.serieBonus()), t: 0 });
+      return;
+    }
     if (r < herzChance) this.funde.push({ x, y, art: 'herz', t: 0 });
     else if (r < herzChance + Math.min(0.95, muenzChance * (f > 1 ? 1.8 : 1) * (1 + gier))) {
-      const st = this._stufe ?? 1;                                       // weiter draußen sind Münzen mehr wert
+      const st = this._ws ?? this._stufe ?? 1;                           // weiter draußen sind Münzen mehr wert (3 × Weltstufe)
       const wert = Math.round((this.zufall() < 0.2 ? 8 * st : 3 * st + Math.floor(this.zufall() * 3)) * f * (1 + gier) * this.serieBonus());
       if (f > 1) {                                                        // Dungeon: ein kleiner Münzregen (drei Münzen)
         for (let i = 0; i < 3; i++) this.funde.push({ x: x + (i - 1) * 0.45, y: y + (i === 1 ? -0.3 : 0.1), art: 'muenze', wert: Math.max(1, Math.round(wert / 3)), t: 0 });
@@ -1971,7 +1993,7 @@ function zeichneFund(ctx, f, ox, oy, T, time) {
     zeichneHerz(ctx, Math.round(ox + 8 * u - 4.5 * s), Math.round(oy + 3 * u + hop), s, 0, 1);
     if (Math.floor(time * 3 + f.x) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ox + 12 * u), Math.round(oy + 2 * u + hop), Math.max(1, Math.round(u)), Math.max(1, Math.round(u))); }
   } else if (f.art === 'edelstein') {                                 // Edelstein: geschliffene Raute mit Glanz
-    const e = EDELSTEINE[f.id] ?? EDELSTEINE.edel_topas;
+    const e = EDELSTEINE[f.id] ?? MATERIALIEN[f.id] ?? EDELSTEINE.edel_topas;
     const cx = ox + 8 * u, cy = oy + 7 * u + hop;
     const p = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(cx + x * u), Math.round(cy + y * u), Math.ceil(w * u), Math.ceil(h * u)); };
     ctx.fillStyle = `rgba(255,255,255,${0.12 + 0.1 * Math.sin(time * 5 + f.x)})`;

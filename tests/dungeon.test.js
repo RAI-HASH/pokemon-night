@@ -72,8 +72,8 @@ test('Kammern werden schwerer; 5 und 10 sind Bosskammern', () => {
   assert.equal(KARTEN[kammerId(1)].warps['8,14'].map, VORRAUM);
 });
 
-test('20 Dungeon-Waffen (episch, legendär, exotisch), draußen nicht zu finden', () => {
-  assert.equal(DUNGEON_WAFFEN.length, 20);
+test('22 Dungeon-Waffen (episch, legendär, exotisch), draußen nicht zu finden', () => {
+  assert.equal(DUNGEON_WAFFEN.length, 22);
   for (const id of DUNGEON_WAFFEN) {
     assert.ok([4, 5, 6].includes(WAFFEN[id].selten), id);
     assert.ok(!FUNDWAFFEN.includes(id), `${id} darf nicht in Welt-Truhen liegen`);

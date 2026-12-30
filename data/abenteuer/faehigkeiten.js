@@ -1,3 +1,4 @@
+import { FAEHIGKEIT_MUENZEN } from './balance.js';
 // Fähigkeiten der beiden Klassen, je 20 Stufen (Stufe 20 = Meisterstufe). Krieger wertet beim Schmied auf, Magier beim Zauberer.
 // Logik: src/abenteuer/abenteuer.js (kraft(id)), Bilder: src/abenteuer/waffenbild.js, Menüs: src/dorf/dorf-spiel.js.
 //
@@ -75,14 +76,14 @@ export function stufenText(id, stufe) {
   return f?.stufen[stufe] ?? f?.jede ?? '';
 }
 
-/** Was die nächste Stufe kostet (2 bis 20): Münzen (höchstens 1000), Edelsteine, ab Stufe 10 Sternsplitter. */
+/** Was die nächste Stufe kostet (2 bis 20): Münzen nach Weltbuch 10c (150 bis 4000), Edelsteine, ab Stufe 10 Sternsplitter. */
 export function aufwertKosten(id, stufe) {
   const f = FAEHIGKEITEN[id];
   if (!f || stufe < 2 || stufe > MAX_STUFE) return null;
   const items = { [f.stein]: 1 + Math.floor((stufe - 1) / 4) };
   const splitter = { 10: 1, 15: 1, 20: 3 }[stufe];
   if (splitter) items.edel_sternsplitter = splitter;
-  return { muenzen: Math.min(1000, 100 + (stufe - 2) * 50), items };
+  return { muenzen: FAEHIGKEIT_MUENZEN[stufe], items };
 }
 
 /** Alte Spielstände hatten Stufen 1–3: Stufe 2 und 3 entsprechen jetzt Stufe 3 und 5 (dieselben Effekte). */

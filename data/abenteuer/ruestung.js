@@ -25,7 +25,7 @@ export const RUESTUNG = {
   goldenes_auge: { name: 'Goldenes Auge', platz: 'amulett', selten: 4, gier: 0.5, text: 'viel mehr Münzen' },
   lebensstein: { name: 'Lebensstein', platz: 'amulett', selten: 5, heil: 12, text: 'heilt langsam von selbst' },
   sturmfeder: { name: 'Sturmfeder', platz: 'amulett', selten: 5, tempo: 0.2, text: 'viel schneller laufen' },
-  herz_des_fuersten: { name: 'Herz des Fürsten', platz: 'amulett', selten: 6, heil: 6, staerke: 2, herzen: 2, text: 'heilt schnell, +2 Schaden, +1 Herz' },
+  herz_des_fuersten: { name: 'Herz des Fürsten', platz: 'amulett', selten: 6, heil: 10, staerke: 2, herzen: 2, text: 'heilt schnell, +2 Schaden, +1 Herz' },
 };
 
 export const PLAETZE = { kopf: 'Kopf', brust: 'Brust', amulett: 'Amulett' };

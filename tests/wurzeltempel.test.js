@@ -100,8 +100,8 @@ test('Boss: viele Treffer, dann offen und ein Herzcontainer (+1 Herz)', () => {
   a.neueKarte(w);
   const b = a.gegner.find((g) => g.boss);
   assert.ok(b, 'Boss ist da');
-  assert.equal(b.kp, BOSS_KP);
-  for (let i = 0; i < BOSS_KP; i++) a._gegnerGetroffen(w, b, 1, 0, -1);
+  assert.ok(b.kp >= 100 && b.kp === b.kpMax, `Boss-Leben nach Weltstufe (${b.kp})`);   // Weltbuch 10c: etwa 50 Treffer
+  for (let i = 0, n = b.kp; i < n; i++) a._gegnerGetroffen(w, b, 1, 0, -1);
   assert.equal(boss, 1);
   assert.equal(flags.set[m.boss.flag], true);
   assert.equal(w.charAt(14, 0), 'A', 'Ausgang offen');

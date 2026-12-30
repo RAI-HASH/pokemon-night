@@ -3,6 +3,7 @@
 
 import { EDELSTEINE, FUNDSTUECKE } from '../../data/dorf/schaetze.js';
 import { zufallsWaffe } from './waffenwahl.js';
+import { GEBIET_MATERIAL, GEBIET_WAFFEN, BEUTE_CHANCEN } from '../../data/abenteuer/material.js';
 
 /** So oft gibt es auf jeder Karte draußen eine neue Truhe (an einem neuen Platz). */
 export const TRUHEN_TAKT_MIN = 20;
@@ -42,7 +43,7 @@ export function truheSorte(stufe, zufall = Math.random) {
  * Was in einer Truhe liegt. stufe = Gefahr der Gegend (1..5): weiter draußen ist mehr drin. sorte: holz, silber, gold.
  * Gibt { muenzen, items: { id: n }, waffe } zurück.
  */
-export function truheBeute(stufe, flags, zufall = Math.random, sorte = 'holz') {
+export function truheBeute(stufe, flags, zufall = Math.random, sorte = 'holz', region = null) {
   const s = TRUHEN[sorte] ?? TRUHEN.holz;
   const muenzen = Math.round((40 * stufe + zufall() * 25 * stufe) * s.faktor);
   const items = {};
@@ -60,7 +61,17 @@ export function truheBeute(stufe, flags, zufall = Math.random, sorte = 'holz') {
     const id = topf[Math.floor(zufall() * topf.length)];
     items[id] = (items[id] ?? 0) + 1;
   }
-  const waffe = zufall() < 0.1 + stufe * 0.03 + s.waffe ? zufallsWaffe(flags, zufall, sorte === 'gold' || stufe >= 4 ? 3 : sorte === 'silber' || stufe >= 2 ? 2 : 1) : null;
+  const mat = GEBIET_MATERIAL[region];                                 // Weltbuch 10b: 1–3 Gebietsmaterialien
+  if (mat) items[mat] = (items[mat] ?? 0) + ({ holz: 1, silber: 2, gold: 3 }[sorte] ?? 1);
+  const gebiet = region && GEBIET_WAFFEN[region] ? GEBIET_WAFFEN[region] : null;
+  const schutz = sorte !== 'holz' && (flags.ohneWaffe ?? 0) + 1 >= BEUTE_CHANCEN.waffenSchutz;   // Waffen-Schutz: nach 6 Silber-/Goldtruhen sicher eine
+  let waffe = null;
+  if ((schutz || zufall() < 0.1 + stufe * 0.03 + s.waffe) && !(gebiet && !gebiet.length)) {
+    const alle = gebiet && gebiet.every((id) => flags.waffen?.[id]);   // ganzer Topf gefunden: Waffenessenz statt Waffe
+    if (alle) items.waffenessenz = (items.waffenessenz ?? 0) + 1;
+    else waffe = zufallsWaffe(flags, zufall, sorte === 'gold' || stufe >= 4 ? 3 : sorte === 'silber' || stufe >= 2 ? 2 : 1, { gebiet, klasse: flags.klasse ?? null, eigen: BEUTE_CHANCEN.eigeneKlasse });
+  }
+  if (sorte !== 'holz') flags.ohneWaffe = waffe || items.waffenessenz ? 0 : (flags.ohneWaffe ?? 0) + 1;
   return { muenzen, items, waffe };
 }
 

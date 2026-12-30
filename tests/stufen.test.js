@@ -28,14 +28,17 @@ const gegner = (a, x, y, o = {}) => {
 const lauf = (w, sek, input = eingabe()) => { for (let t = 0; t < sek - 1e-9; t += 0.02) w.update(0.02, input); };
 const verlust = (g, start = 999) => start - g.kp;
 
-test('Kosten: Stufe 2 bis 20, höchstens 1000 Münzen, Sternsplitter ab 10, nichts über 20', () => {
+test('Kosten: Stufe 2 bis 20 nach Weltbuch (150 bis 4000 Münzen, zusammen 23 900), Sternsplitter ab 10, nichts über 20', () => {
   for (const id of Object.keys(FAEHIGKEITEN)) {
     for (let s = 2; s <= MAX_STUFE; s++) {
       const k = aufwertKosten(id, s);
-      assert.ok(k && k.muenzen > 0 && k.muenzen <= 1000, `${id} ${s}`);
+      assert.ok(k && k.muenzen >= 150 && k.muenzen <= 4000, `${id} ${s}`);
+      if (s > 2) assert.ok(k.muenzen > aufwertKosten(id, s - 1).muenzen, `${id} ${s} teurer als davor`);
       assert.equal(!!k.items.edel_sternsplitter, [10, 15, 20].includes(s), `${id} ${s} Splitter`);
     }
     assert.equal(aufwertKosten(id, 21), null);
+    let summe = 0; for (let s = 2; s <= 20; s++) summe += aufwertKosten(id, s).muenzen;
+    assert.equal(summe, 23900);
     assert.ok(stufenText(id, 20).startsWith('MEISTERSTUFE'));
     assert.ok(stufenText(id, 7).length > 5, 'Zwischenstufe hat einen Text');
   }

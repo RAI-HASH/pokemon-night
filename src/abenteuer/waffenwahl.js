@@ -48,14 +48,22 @@ export function waffeFinden(flags, id, items = null, zufall = Math.random) {
   return zeilen;
 }
 
-/** Zufällige Fundwaffe: je seltener, desto weniger oft. ohne = schon gefundene meiden, wenn es noch andere gibt. */
-export function zufallsWaffe(flags, zufall = Math.random, maxSelten = 3) {
-  const gewicht = { 1: 6, 2: 3, 3: 1 };
-  let topf = FUNDWAFFEN.filter((id) => WAFFEN[id].selten <= maxSelten);
+/**
+ * Zufällige Fundwaffe: je seltener, desto weniger oft. Schon gefundene meiden, wenn es noch andere gibt.
+ * gebiet: Gebietstopf der Region (Weltbuch 10b), sonst der allgemeine Fundtopf. klasse: 80 % Waffen der eigenen Klasse.
+ */
+export function zufallsWaffe(flags, zufall = Math.random, maxSelten = 3, { gebiet = null, klasse = null, eigen = 0.8 } = {}) {
+  const gewicht = (id) => ({ 1: 6, 2: 3, 3: 1 })[WAFFEN[id].selten] ?? 1;
+  let topf = gebiet ? gebiet.filter((id) => WAFFEN[id]) : FUNDWAFFEN.filter((id) => WAFFEN[id].selten <= maxSelten);
   const offen = topf.filter((id) => !flags.waffen?.[id]);
   if (offen.length) topf = offen;
-  const summe = topf.reduce((s, id) => s + gewicht[WAFFEN[id].selten], 0);
+  if (klasse) {                                                         // eigene Klasse zuerst
+    const mein = topf.filter((id) => WAFFEN[id].klasse === klasse);
+    const fremd = topf.filter((id) => WAFFEN[id].klasse !== klasse);
+    if (mein.length && (!fremd.length || zufall() < eigen)) topf = mein; else if (fremd.length) topf = fremd;
+  }
+  const summe = topf.reduce((s, id) => s + gewicht(id), 0);
   let r = zufall() * summe;
-  for (const id of topf) { r -= gewicht[WAFFEN[id].selten]; if (r < 0) return id; }
+  for (const id of topf) { r -= gewicht(id); if (r < 0) return id; }
   return topf[topf.length - 1] ?? null;
 }

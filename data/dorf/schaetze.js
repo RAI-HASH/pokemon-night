@@ -11,11 +11,11 @@ export const EDELSTEINE = {
   edel_sternsplitter: { name: 'Sternsplitter', farbe: '#d8d0ff', hell: '#ffffff', wert: 600, desc: 'Ein Stück von einem Stern. Sehr, sehr selten.' },
 };
 
-/** Wer was fallen lässt: chance pro besiegtem Gegner (gras = abgeschnittenes Gras oder Busch). */
+/** Wer was fallen lässt: chance pro besiegtem Gegner (gras = abgeschnittenes Gras oder Busch). Weltbuch 10b: etwa 5 %, Elite sicher einer. */
 export const BEUTE = {
-  schatten: { chance: 0.13, steine: ['edel_topas', 'edel_rubin'] },
-  hopser: { chance: 0.13, steine: ['edel_topas', 'edel_smaragd'] },
-  spucker: { chance: 0.18, steine: ['edel_saphir', 'edel_amethyst'] },
+  schatten: { chance: 0.05, steine: ['edel_topas', 'edel_rubin'] },
+  hopser: { chance: 0.05, steine: ['edel_topas', 'edel_smaragd'] },
+  spucker: { chance: 0.07, steine: ['edel_saphir', 'edel_amethyst'] },
   gras: { chance: 0.02, steine: ['edel_topas', 'edel_smaragd'] },
 };
 export const STERNSPLITTER_CHANCE = 0.04;   // so oft ist ein Edelstein von einem Gegner stattdessen ein Sternsplitter

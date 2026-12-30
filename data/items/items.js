@@ -8,9 +8,10 @@
 // price:        Preis im Laden (in Münzen)
 
 import { DORF_ITEMS } from '../dorf/bauplaene.js';
+import { MATERIALIEN } from '../abenteuer/material.js';
 
 export const ITEMS = {
-  heiltrank: { name: 'Heiltrank', kind: 'heal', heal: 20, price: 30, desc: 'Gibt 20 KP zurück.' },
+  heiltrank: { name: 'Heiltrank', kind: 'heal', heal: 20, price: 40, desc: 'Gibt 20 KP zurück.' },
   kraftelixier: { name: 'Kraftelixier', kind: 'heal', heal: 60, price: 300, desc: 'Gibt 60 KP zurück.' },
   lebenssaft: { name: 'Lebenssaft', kind: 'heal', heal: 200, price: 700, desc: 'Gibt 200 KP zurück.' },
   fangstein: { name: 'Fangstein', kind: 'ball', catchBonus: 1, price: 200, desc: 'Fängt wilde Monster.' },
@@ -37,5 +38,6 @@ export const ITEMS = {
 };
 
 Object.assign(ITEMS, DORF_ITEMS);   // Saat, Ernte, Erz ... aus dem Heimatdorf (data/dorf/bauplaene.js)
+for (const [id, m] of Object.entries(MATERIALIEN)) ITEMS[id] ??= { name: m.name, kind: 'material', wert: m.wert, desc: `${m.desc} Für: ${m.zweck}.` };   // Abenteuer-Material (Weltbuch 10b)
 
 export const MONEY_NAME = 'Münzen';

@@ -37,8 +37,8 @@ test('Teilen 50/50: gerade Mengen halb-halb, ungerade wechseln sich ab, Waffen b
   assert.equal(ich, 5); assert.equal(du, 5);
 });
 
-test('Zehn Waffen zum Finden, je fünf pro Klasse; bessere werden gleich ausgerüstet', () => {
-  assert.equal(FUNDWAFFEN.length, 10);
+test('Acht Waffen zum Finden, drei Klingen und fünf Stäbe (Donnerhammer und Drachenzahn sind jetzt legendär); bessere werden gleich ausgerüstet', () => {
+  assert.equal(FUNDWAFFEN.length, 8);
   assert.equal(FUNDWAFFEN.filter((id) => WAFFEN[id].klasse === 'magier').length, 5);
   const flags = {};
   waffeFinden(flags, 'eisenklinge');

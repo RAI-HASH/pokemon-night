@@ -9,6 +9,7 @@ import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
 const kunstText = (id, lang = false) => { const k = WAFFEN_KUNST[id]?.kunst, z = WAFFEN_KUNST[id]?.zauber; return (z ? `Zauber: ${z.name} · ` : '') + (k ? `Meisterkunst: ${k.name}${lang ? ` – ${k.text}` : ''}` : ''); };   // Stäbe mit eigener Zauberart: Name vorneweg
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
+import { faehigkeitDeckel } from '../abenteuer/balance.js';
 import { MAPS } from '../../data/maps/index.js';
 import { BAUPLAENE, EINMALIG, SAATEN, DORF_ITEMS, REZEPTE, ARBEITER, TIERE, DORF_START, BAU_GRUPPEN, DORFSTUFEN, SCHMIEDEKISTE_ERZ_MAX } from '../../data/dorf/bauplaene.js';
 import { STUFEN_GESCHENK } from '../../data/dorf/schritte.js';
@@ -502,6 +503,8 @@ export class DorfSpiel {
     const zeilen = Object.entries(FAEHIGKEITEN).filter(([, f]) => f.klasse === klasse).map(([id, f]) => {
       const s = st(id);
       if (s >= MAX_STUFE) return { label: `${f.name}  ★ MEISTER ★`, right: '20/20', info: true, hinweis: f.stufen[20] };
+      const deckel = faehigkeitDeckel(g.flags);                           // Weltbuch 10c: nur bis zur Stufe des aktuellen Akts
+      if (s >= deckel) return { label: `${f.name}  ${s}/20 ${rang(s)}`, right: 'später', info: true, hinweis: `Mehr lehre ich dich erst, wenn du weiter in der Welt warst. Jetzt geht es bis Stufe ${deckel}.` };
       const k = aufwertKosten(id, s + 1);
       const fehlt = this._fehlt({ preis: k.muenzen, kosten: k.items });
       const neu = f.stufen[s + 1] ? `NEU: ${f.stufen[s + 1]}` : `${f.jede} Nächster Meilenstein: Stufe ${MEILENSTEINE.find((m) => m > s + 1)}.`;
@@ -520,7 +523,7 @@ export class DorfSpiel {
       g.aufwertSzene?.(f.name, neuSt, klasse);                              // große Szene mit Strahlenkranz (game.js)
       g.dialog.open([neuSt >= MAX_STUFE ? `${f.name}: MEISTERSTUFE erreicht! ${f.meister} gehört dir.` : `${f.name} ist jetzt auf Stufe ${neuSt} (${rang(neuSt)})!`, stufenText(row.id, neuSt), `So geht's: ${f.taste}.`]);
       g.save();
-    }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Bis Stufe 20. Ab Stufe 10 kostet es auch Sternsplitter, Stufe 20 ist die Meisterstufe.', zurueck);
+    }, klasse === 'magier' && g.flags.klasse !== 'magier' ? 'Du bist gerade Krieger. Die Zauber wirken, wenn du Magier bist.' : klasse === 'krieger' && g.flags.klasse === 'magier' ? 'Du bist gerade Magier. Die Technik wirkt als Krieger.' : 'Bis Stufe 20, aber nur so weit, wie du in der Welt schon gekommen bist. Ab Stufe 10 kostet es auch Sternsplitter.', zurueck);
   }
 
   /** Outfit der Klasse wählen: 5 Looks, und jedes Teil (Helm/Kapuze, Rüstung/Robe, Umhang) einzeln an oder aus. */

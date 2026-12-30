@@ -7,7 +7,8 @@
 
 import { kraftUmstellen, rang, FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
 import { AufwertSzene } from '../ui/aufwertszene.js';
-import { kopfgeldZaehlen, pechZaehlen, pechVorbei } from '../abenteuer/kopfgeld.js';
+import { kopfgeldZaehlen, pechVorbei } from '../abenteuer/kopfgeld.js';
+import { splitterPech, istMaterial, regionVon } from '../abenteuer/material.js';
 import { ORTE } from '../../data/maps/orte.js';
 import { outfitVon } from '../../data/abenteuer/outfits.js';
 import { zyklus, truheBeute, teilen, TRUHEN_TAKT_MIN } from '../abenteuer/beute.js';
@@ -247,7 +248,10 @@ export class Game {
         this.dorf.meldung(`+1 ${ITEMS[id]?.name ?? id}`);
         const t = this._teilen({ items: { [id]: 1 } });
         if (t?.items[id]) this.dorf.meldung(`${ITEMS[id]?.name ?? id} geht an ${this.online.freund()?.name ?? 'deinen Mitspieler'} (fair geteilt)`);
-        if (!this.flags.edelsteinInfo) {
+        if (istMaterial(id) && !this.flags.materialInfo) {
+          this.flags.materialInfo = true;
+          this.dialog.open([`${ITEMS[id]?.name ?? 'Material'}!`, 'Gegner lassen Material fallen. Du brauchst es für Waffen, Rüstung und Tränke. Wofür genau, steht im Beutel.']);
+        } else if (!istMaterial(id) && !this.flags.edelsteinInfo) {
           this.flags.edelsteinInfo = true;
           this.dialog.open([`Ein ${ITEMS[id]?.name ?? 'Edelstein'}!`, 'Edelsteine brauchst du im Heimatdorf: für bessere Schwerter und das Herzamulett in der Schmiede, für seltene Baupläne und besondere Möbel.']);
         }
@@ -268,7 +272,7 @@ export class Game {
       this.abenteuer.onBesiegt = (gg) => {                          // Kopfgelder zählen, Pech-Schutz für Sternsplitter
         this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'gegner'));
         if (gg.elite) this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'elite'));
-        if (!this.world.map.dorf && pechZaehlen(this.flags)) {
+        if (!this.world.map.dorf && splitterPech(this.flags, gg.elite)) {   // Weltbuch 10b: nach 120 Punkten (Elite 5)
           this.items.edel_sternsplitter = (this.items.edel_sternsplitter ?? 0) + 1;
           this.dorf.meldung('Glück nach Pech: +1 Sternsplitter!');
         }
@@ -277,7 +281,7 @@ export class Game {
       this.abenteuer.zuZweit = () => !!this.online?.zusammenHier?.() && !this.world.map.dorf;   // zu zweit: umfallen, statt gleich heimzumüssen
       this.abenteuer.onBeleben = () => { this.online?.belebenSenden?.(); this.dorf.meldung('Du hilfst deinem Freund auf!'); };
       this.abenteuer.onTruhe = (stufe, sorte = 'holz') => {       // Welt-Truhe geöffnet: Beute (zu zweit 50/50)
-        const b = truheBeute(stufe, this.flags, Math.random, sorte);
+        const b = truheBeute(stufe, this.flags, Math.random, sorte, regionVon(this.world.map.id));   // Gebietstopf und Gebietsmaterial (Weltbuch 10b)
         if (b.items.edel_sternsplitter) pechVorbei(this.flags);
         setTimeout(() => this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'truhe')), 0);
         this.money += b.muenzen;
