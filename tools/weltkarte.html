@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Runenhain – Weltkarte zum Planen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1320; color: #e8ecf8; font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+  #welt { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; touch-action: none; cursor: grab; display: block; }
+  #welt.ziehen { cursor: grabbing; }
+  .leiste { position: fixed; left: 8px; top: 8px; right: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; pointer-events: none; }
+  .leiste > * { pointer-events: auto; }
+  button, input, select { font: inherit; color: inherit; background: #1d2338ee; border: 1px solid #3a4470; border-radius: 8px; padding: 6px 10px; }
+  button:active { background: #2c3660; }
+  button.an { background: #3d5bd9; border-color: #6d86ff; }
+  #suche { width: 150px; }
+  h1 { font-size: 15px; margin: 0; padding: 6px 10px; background: #1d2338ee; border-radius: 8px; border: 1px solid #3a4470; }
+  #legende { position: fixed; left: 8px; bottom: 8px; background: #1d2338e6; border: 1px solid #3a4470; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  #legende span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: -1px; }
+  #legende span:first-child { margin-left: 0; }
+  #tafel { position: fixed; right: 8px; top: 56px; bottom: 8px; width: min(380px, calc(100% - 16px)); background: #171c2fee; border: 1px solid #3a4470; border-radius: 10px; padding: 12px 14px; overflow: auto; display: none; }
+  #tafel.offen { display: block; }
+  #tafel h2 { margin: 0 0 2px; font-size: 18px; }
+  #tafel .art { font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #111; font-weight: 600; }
+  #tafel .meta { color: #9aa3c4; font-size: 13px; margin: 6px 0; }
+  #tafel h3 { font-size: 13px; margin: 12px 0 4px; color: #b9c4ee; text-transform: uppercase; letter-spacing: .04em; }
+  #tafel ul { margin: 0; padding-left: 18px; }
+  #tafel a { color: #9fc1ff; cursor: pointer; }
+  #tafel textarea { width: 100%; min-height: 110px; background: #0f1320; color: #e8ecf8; border: 1px solid #3a4470; border-radius: 8px; padding: 8px; font: inherit; }
+  #tafel canvas { image-rendering: pixelated; width: 100%; height: auto; border-radius: 6px; border: 1px solid #3a4470; margin-top: 6px; }
+  #zu { float: right; }
+  #hinweis { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #3d5bd9; padding: 6px 12px; border-radius: 8px; display: none; }
+  @media (max-width: 640px) { #tafel { top: auto; height: 58%; width: calc(100% - 16px); } #legende { display: none; }
+    button, input, h1 { font-size: 12px; padding: 4px 7px; } #suche { width: 108px; } .leiste { gap: 4px; left: 6px; right: 6px; top: 6px; } }
+</style>
+</head>
+<body>
+<canvas id="welt"></canvas>
+<div class="leiste">
+  <h1>Weltkarte</h1>
+  <input id="suche" list="namen" placeholder="Ort suchen …">
+  <datalist id="namen"></datalist>
+  <button id="ganz" title="Ganze Welt zeigen">Ganze Welt</button>
+  <button id="weg" title="Reiseweg der Geschichte einblenden">Reiseweg</button>
+  <button id="linien" class="an" title="Verbindungen zwischen den Karten">Verbindungen</button>
+  <button id="schieben" title="Karten mit dem Finger verschieben">Verschieben</button>
+  <button id="export" title="Eigene Lage und Notizen als Datei speichern">Plan speichern</button>
+  <button id="bild" title="Ganze Welt als PNG-Bild speichern">Als Bild</button>
+  <button id="reset" title="Verschobene Karten zurücksetzen">Zurücksetzen</button>
+</div>
+<div id="legende"></div>
+<div id="hinweis"></div>
+<aside id="tafel"></aside>
+
+<script type="module">
+import { MAPS } from '../data/maps/index.js';
+import { ORTE } from '../data/maps/orte.js';
+import { TILE_INFO } from '../data/maps/tiles.js';
+import { TRAINERS } from '../data/trainers/trainers.js';
+import { MONSTERS } from '../src/monsters/registry.js';
+import { drawTile } from '../src/world/draw.js';
+import { auslegen, verbindungen, artVon, ARTEN, ueberlappungen } from './weltkarte-aufbau.js';
+
+const SPEICHER = 'runenhain:weltplan';                                   // eigene Lage + Notizen (nur in diesem Browser)
+const K = 8;                                                             // Pixel je Feld in den Kartenbildern
+// Reiseweg der Geschichte (wie in tools/welt-galerie.html)
+const WEG = ['startdorf', 'fluesterwald', 'kristallhoehle', 'kristallstadt', 'route2', 'salzbucht', 'floszroute', 'voltburg', 'route3', 'felsheim', 'bergwerk',
+  'route4', 'windkamm', 'route5', 'nebelmoor', 'geisterturm', 'geisterturm_2', 'route6', 'aschendorf', 'perlinsel', 'frostpfad', 'frostzinne', 'windkamm_ruine', 'aeternum', 'nachtgipfel'];
+
+const draussen = Object.values(MAPS).filter((m) => !m.indoor);
+const kanten = verbindungen(MAPS);
+const grund = auslegen(MAPS);
+let plan = { lage: {}, notizen: {} };
+try { plan = { lage: {}, notizen: {}, ...JSON.parse(localStorage.getItem(SPEICHER) || '{}') }; } catch {}
+const pos = {};
+const lageNeu = () => { for (const id of Object.keys(grund)) pos[id] = { ...grund[id], ...(plan.lage[id] ?? {}) }; };
+lageNeu();
+const sichern = () => localStorage.setItem(SPEICHER, JSON.stringify(plan));
+
+// ---------- Kartenbilder (einmal gemalt) ----------
+function male(m, T, time = 0) {
+  const w = m.rows[0].length, h = m.rows.length;
+  const c = document.createElement('canvas');
+  c.width = w * T; c.height = h * T;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const at = (x, y) => TILE_INFO[m.rows[y]?.[x]]?.name ?? null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    try { drawTile(ctx, at(x, y), x * T, y * T, T, x, y, time, { abilities: {} }, (dx, dy) => at(x + dx, y + dy)); } catch {}
+  }
+  if (m.cave) { ctx.fillStyle = 'rgba(10,6,30,0.3)'; ctx.fillRect(0, 0, c.width, c.height); }
+  return c;
+}
+const bilder = {};
+const art = {};
+for (const m of draussen) art[m.id] = artVon(m, ORTE);
+
+// ---------- Ansicht ----------
+const cv = document.getElementById('welt'), ctx = cv.getContext('2d');
+let sicht = { x: 0, y: 0, z: 0.5 };                                     // z = Bildschirmpixel je Bildpixel
+let gewaehlt = null, zeigeWeg = false, zeigeLinien = true, schiebeModus = false;
+const groesse = () => { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); zeichne(); };
+addEventListener('resize', groesse);
+
+function ganzeWelt() {
+  const v = Object.values(pos);
+  const W = Math.max(...v.map((p) => p.x + p.w)) * K, H = Math.max(...v.map((p) => p.y + p.h)) * K;
+  const oben = document.querySelector('.leiste').getBoundingClientRect().bottom + 8;   // unter der Knopfleiste
+  sicht.z = Math.min(innerWidth / (W + 40), (innerHeight - oben - 10) / (H + 40));
+  sicht.x = (innerWidth - W * sicht.z) / 2; sicht.y = oben + (innerHeight - oben - 10 - H * sicht.z) / 2;
+  zeichne();
+}
+function zeigeAuf(id, zoom = null) {
+  const p = pos[id];
+  if (zoom) sicht.z = zoom;
+  const offen = document.getElementById('tafel').classList.contains('offen');
+  const breit = innerWidth > 640 && offen ? innerWidth - 400 : innerWidth, hoch = innerWidth <= 640 && offen ? innerHeight * 0.42 : innerHeight;
+  sicht.x = breit / 2 - (p.x + p.w / 2) * K * sicht.z;
+  sicht.y = hoch / 2 - (p.y + p.h / 2) * K * sicht.z;
+  zeichne();
+}
+
+let geplant = false;
+function zeichne() { if (!geplant) { geplant = true; requestAnimationFrame(() => { geplant = false; malen(); }); } }
+function malen() {
+  ctx.fillStyle = '#0f1320'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.save();
+  ctx.translate(sicht.x, sicht.y); ctx.scale(sicht.z, sicht.z);
+  ctx.imageSmoothingEnabled = sicht.z < 1;
+  const s = sicht.z;
+  // Verbindungen
+  if (zeigeLinien) {
+    ctx.lineWidth = 2 / s; ctx.setLineDash([6 / s, 5 / s]);
+    for (const k of kanten) {
+      const a = pos[k.von], b = pos[k.nach];
+      if (!a || !b || k.von > k.nach && kanten.some((x) => x.von === k.nach && x.nach === k.von)) continue;
+      const x1 = (a.x + k.x + 0.5) * K, y1 = (a.y + k.y + 0.5) * K, x2 = (b.x + k.zx + 0.5) * K, y2 = (b.y + k.zy + 0.5) * K;
+      ctx.strokeStyle = (gewaehlt && (k.von === gewaehlt || k.nach === gewaehlt)) ? '#ffe066' : 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  // Karten
+  for (const m of draussen) {
+    const p = pos[m.id];
+    const bx = sicht.x + p.x * K * s, by = sicht.y + p.y * K * s;
+    if (bx > innerWidth || by > innerHeight || bx + p.w * K * s < 0 || by + p.h * K * s < 0) continue;   // außerhalb: nicht malen
+    bilder[m.id] ??= male(m, K);
+    ctx.drawImage(bilder[m.id], p.x * K, p.y * K);
+    ctx.lineWidth = (m.id === gewaehlt ? 4 : 2) / s;
+    ctx.strokeStyle = m.id === gewaehlt ? '#ffffff' : ARTEN[art[m.id]].farbe;
+    ctx.strokeRect(p.x * K, p.y * K, p.w * K, p.h * K);
+  }
+  // Reiseweg
+  if (zeigeWeg) {
+    // Reiseweg: durchgehend, wo zwei Stationen direkt verbunden sind; gestrichelt, wo dazwischen gereist wird (Schnellreise, Umweg)
+    const mitte = (id) => [(pos[id].x + pos[id].w / 2) * K, (pos[id].y + pos[id].h / 2) * K];
+    const weg = WEG.filter((id) => pos[id]);
+    for (let i = 1; i < weg.length; i++) {
+      const a = weg[i - 1], b = weg[i], direkt = kanten.some((k) => (k.von === a && k.nach === b) || (k.von === b && k.nach === a));
+      ctx.lineWidth = (direkt ? 5 : 3) / s; ctx.strokeStyle = direkt ? 'rgba(255,90,90,0.9)' : 'rgba(255,90,90,0.5)';
+      ctx.setLineDash(direkt ? [] : [10 / s, 8 / s]);
+      ctx.beginPath(); ctx.moveTo(...mitte(a)); ctx.lineTo(...mitte(b)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+  // Namen (in Bildschirmgröße, damit sie immer lesbar sind)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const rang = (m) => (art[m.id] === 'stadt' ? 2 : art[m.id] === 'dorf' ? 1 : 0);   // Städte zuletzt, damit sie oben liegen
+  for (const m of [...draussen].sort((x, y) => rang(x) - rang(y))) {
+    const p = pos[m.id], a = art[m.id];
+    const breite = p.w * K * s;
+    const gross = a === 'stadt' ? 1 : a === 'dorf' ? 0.85 : 0.78;
+    const aufWeg = zeigeWeg && WEG.includes(m.id);
+    if (breite < (aufWeg ? 14 : 30) && a !== 'stadt') continue;                   // kleine Karten erst beim Hineinzoomen beschriften
+    const fs = Math.max(10, Math.min(18, 9 + s * 14)) * gross;
+    ctx.font = `600 ${fs}px system-ui, sans-serif`;
+    const x = sicht.x + (p.x + p.w / 2) * K * s, y = sicht.y + (p.y + p.h / 2) * K * s;
+    let text = m.name ?? m.id;
+    const nr = zeigeWeg ? WEG.indexOf(m.id) : -1;
+    if (nr >= 0) text = `${nr + 1}. ${text}`;
+    if (plan.notizen[m.id]) text += ' ✎';
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(10,12,24,0.78)'; ctx.fillRect(x - tw / 2 - 5, y - fs * 0.7, tw + 10, fs * 1.4);
+    ctx.fillStyle = ARTEN[a].farbe; ctx.fillText(text, x, y);
+  }
+}
+
+// ---------- Infotafel ----------
+const tafel = document.getElementById('tafel');
+const monsterName = (id) => MONSTERS[id]?.name ?? id;
+function gebaeude(m) {
+  const liste = [];
+  for (const z of Object.values(m.warps ?? {})) {
+    const ziel = MAPS[z.map];
+    if (!ziel?.indoor || liste.some((x) => x.id === ziel.id)) continue;
+    const chef = (ziel.npcs ?? []).map((n) => TRAINERS[n.trainer]).find((t) => t?.badge);
+    liste.push({ id: ziel.id, name: ziel.name ?? ziel.id, chef });
+  }
+  return liste;
+}
+function oeffne(id) {
+  const m = MAPS[id];
+  gewaehlt = id;
+  const a = art[id], p = pos[id];
+  const nach = [...new Set(kanten.filter((k) => k.von === id).map((k) => k.nach))];
+  const trainer = (m.npcs ?? []).filter((n) => n.trainer).length;
+  const begegnung = [...new Map((m.encounters ?? []).map((e) => [e.species, e])).values()];
+  const haeuser = gebaeude(m);
+  const arena = haeuser.find((h) => h.chef);
+  tafel.innerHTML = `<button id="zu">✕</button>
+    <h2>${m.name ?? id}</h2>
+    <span class="art" style="background:${ARTEN[a].farbe}">${ARTEN[a].name}</span>
+    <div class="meta">${p.w} × ${p.h} Felder · ${trainer} Trainer${m.fly ? ' · Schnellreise' : ''}${m.healer ? ' · Heilstelle' : ''}${m.climate ? ` · Klima: ${m.climate}` : ''}${arena ? ` · Arena: ${arena.chef.name} (${arena.chef.badge})` : ''}</div>
+    <h3>Verbunden mit</h3>
+    <ul>${nach.map((n) => `<li><a data-ziel="${n}">${MAPS[n].name ?? n}</a> <small style="color:#9aa3c4">(${ARTEN[art[n]].name})</small></li>`).join('') || '<li>–</li>'}</ul>
+    ${haeuser.length ? `<h3>Gebäude (${haeuser.length})</h3><ul>${haeuser.map((h) => `<li>${h.name}${h.chef ? ` – ${h.chef.name} (${h.chef.badge})` : ''}</li>`).join('')}</ul>` : ''}
+    ${begegnung.length ? `<h3>Wilde Monster</h3><div>${begegnung.map((e) => `${monsterName(e.species)} <small style="color:#9aa3c4">Lv ${e.min}–${e.max}</small>`).join(', ')}</div>` : ''}
+    <h3>Meine Notizen zum Umgestalten</h3>
+    <textarea id="notiz" placeholder="z. B. Hier einen See einbauen, Route länger machen, neuen Laden …">${(plan.notizen[id] ?? '').replace(/</g, '&lt;')}</textarea>
+    <h3>Großansicht</h3>
+    <div style="color:#9aa3c4;font-size:12px">Karten-ID: <code>${id}</code> · Datei meist <code>data/maps/${id}.js</code></div>`;
+  const gross = male(m, 16);
+  tafel.appendChild(gross);
+  tafel.classList.add('offen');
+  tafel.querySelector('#zu').onclick = () => { tafel.classList.remove('offen'); gewaehlt = null; zeichne(); };
+  tafel.querySelectorAll('[data-ziel]').forEach((el) => el.onclick = () => { oeffne(el.dataset.ziel); zeigeAuf(el.dataset.ziel); });
+  tafel.querySelector('#notiz').oninput = (e) => { const t = e.target.value.trim(); if (t) plan.notizen[id] = e.target.value; else delete plan.notizen[id]; sichern(); zeichne(); };
+  zeichne();
+}
+
+// ---------- Bedienung: ziehen, zoomen, antippen, Karten verschieben ----------
+const zeiger = new Map();
+let start = null, schiebe = null, bewegt = 0;
+const welt = (cx, cy) => ({ x: (cx - sicht.x) / sicht.z / K, y: (cy - sicht.y) / sicht.z / K });
+const karteBei = (cx, cy) => { const w = welt(cx, cy); return draussen.slice().reverse().find((m) => { const p = pos[m.id]; return w.x >= p.x && w.x < p.x + p.w && w.y >= p.y && w.y < p.y + p.h; })?.id ?? null; };
+cv.addEventListener('pointerdown', (e) => {
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  bewegt = 0;
+  if (zeiger.size === 1) {
+    start = { x: e.clientX, y: e.clientY, sx: sicht.x, sy: sicht.y };
+    const id = schiebeModus ? karteBei(e.clientX, e.clientY) : null;
+    schiebe = id ? { id, x: pos[id].x, y: pos[id].y } : null;
+  } else start = null;
+  cv.classList.add('ziehen');
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!zeiger.has(e.pointerId)) return;
+  const alt = zeiger.get(e.pointerId);
+  zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (zeiger.size === 2) {                                               // zwei Finger: zoomen
+    const [a, b] = [...zeiger.values()];
+    const andere = [...zeiger.entries()].find(([k]) => k !== e.pointerId)[1];
+    const vorher = Math.hypot(alt.x - andere.x, alt.y - andere.y), jetzt = Math.hypot(a.x - b.x, a.y - b.y);
+    if (vorher > 0) zoome(jetzt / vorher, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    bewegt = 99;
+    return;
+  }
+  if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  bewegt = Math.max(bewegt, Math.hypot(dx, dy));
+  if (schiebe) {                                                         // Karte verschieben (in ganzen Feldern)
+    pos[schiebe.id].x = Math.round(schiebe.x + dx / sicht.z / K);
+    pos[schiebe.id].y = Math.round(schiebe.y + dy / sicht.z / K);
+  } else { sicht.x = start.sx + dx; sicht.y = start.sy + dy; }
+  zeichne();
+});
+const los = (e) => {
+  if (!zeiger.has(e.pointerId)) return;
+  zeiger.delete(e.pointerId);
+  if (zeiger.size === 0) {
+    cv.classList.remove('ziehen');
+    if (schiebe && bewegt > 3) {
+      plan.lage[schiebe.id] = { x: pos[schiebe.id].x, y: pos[schiebe.id].y }; sichern();
+      const ueber = ueberlappungen(pos).filter((u) => u.includes(schiebe.id));
+      if (ueber.length) melde(`Achtung: überlappt mit ${ueber.map((u) => MAPS[u[0] === schiebe.id ? u[1] : u[0]].name).join(', ')}`);
+    } else if (bewegt < 6 && start) { const id = karteBei(e.clientX, e.clientY); if (id) oeffne(id); }
+    start = null; schiebe = null;
+  }
+};
+cv.addEventListener('pointerup', los);
+cv.addEventListener('pointercancel', los);
+function zoome(f, cx, cy) {
+  const z = Math.min(6, Math.max(0.05, sicht.z * f));
+  f = z / sicht.z;
+  sicht.x = cx - (cx - sicht.x) * f; sicht.y = cy - (cy - sicht.y) * f; sicht.z = z;
+  zeichne();
+}
+cv.addEventListener('wheel', (e) => { e.preventDefault(); zoome(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+
+function melde(t) { const h = document.getElementById('hinweis'); h.textContent = t; h.style.display = 'block'; clearTimeout(melde.t); melde.t = setTimeout(() => (h.style.display = 'none'), 2800); }
+
+// Knöpfe
+const knopf = (id, f) => (document.getElementById(id).onclick = f);
+knopf('ganz', ganzeWelt);
+knopf('weg', (e) => { zeigeWeg = !zeigeWeg; e.target.classList.toggle('an', zeigeWeg); zeichne(); });
+knopf('linien', (e) => { zeigeLinien = !zeigeLinien; e.target.classList.toggle('an', zeigeLinien); zeichne(); });
+knopf('schieben', (e) => { schiebeModus = !schiebeModus; e.target.classList.toggle('an', schiebeModus); melde(schiebeModus ? 'Verschieben an: Karte mit dem Finger ziehen' : 'Verschieben aus'); });
+knopf('reset', () => { if (!Object.keys(plan.lage).length) return melde('Nichts verschoben'); if (!confirm('Alle verschobenen Karten zurück an ihren Platz? (Notizen bleiben)')) return; plan.lage = {}; sichern(); lageNeu(); zeichne(); });
+knopf('export', () => {
+  const text = ['RUNENHAIN – WELTPLAN', `Gespeichert: ${new Date().toLocaleString('de-DE')}`, '',
+    'NOTIZEN', ...Object.entries(plan.notizen).map(([id, t]) => `- ${MAPS[id]?.name ?? id} (${id}): ${t.replace(/\n/g, ' / ')}`), '',
+    'VERSCHOBENE KARTEN (Felder)', ...Object.entries(plan.lage).map(([id, p]) => `- ${MAPS[id]?.name ?? id}: x ${p.x}, y ${p.y} (vorher x ${grund[id].x}, y ${grund[id].y})`), '',
+    'DATEN (zum Wiedereinlesen)', JSON.stringify(plan)].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'runenhain-weltplan.txt'; a.click();
+});
+knopf('bild', () => {
+  const v = Object.values(pos), F = 4;
+  const W = Math.max(...v.map((p) => p.x + p.w)) + 6, H = Math.max(...v.map((p) => p.y + p.h)) + 6;
+  const c = document.createElement('canvas'); c.width = W * F; c.height = H * F;
+  const g = c.getContext('2d'); g.fillStyle = '#0f1320'; g.fillRect(0, 0, c.width, c.height);
+  for (const m of draussen) { const p = pos[m.id]; bilder[m.id] ??= male(m, K); g.drawImage(bilder[m.id], p.x * F, p.y * F, p.w * F, p.h * F); g.strokeStyle = ARTEN[art[m.id]].farbe; g.lineWidth = 2; g.strokeRect(p.x * F, p.y * F, p.w * F, p.h * F); }
+  g.textAlign = 'center'; g.font = '600 13px system-ui';
+  for (const m of draussen) { const p = pos[m.id]; const t = m.name ?? m.id, w = g.measureText(t).width; const x = (p.x + p.w / 2) * F, y = (p.y + p.h / 2) * F; g.fillStyle = 'rgba(10,12,24,.8)'; g.fillRect(x - w / 2 - 4, y - 10, w + 8, 19); g.fillStyle = ARTEN[art[m.id]].farbe; g.fillText(t, x, y + 4); }
+  c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'runenhain-weltkarte.png'; a.click(); });
+});
+document.getElementById('suche').addEventListener('change', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const m = draussen.find((x) => (x.name ?? x.id).toLowerCase() === q) ?? draussen.find((x) => (x.name ?? x.id).toLowerCase().includes(q));
+  if (m) { oeffne(m.id); zeigeAuf(m.id, 1.4); e.target.value = ''; } else melde('Nicht gefunden');
+});
+document.getElementById('namen').innerHTML = draussen.map((m) => `<option value="${m.name ?? m.id}">`).join('');
+document.getElementById('legende').innerHTML = Object.entries(ARTEN).filter(([k]) => draussen.some((m) => art[m.id] === k))
+  .map(([k, a]) => `<span style="background:${a.farbe}"></span>${a.name} (${draussen.filter((m) => art[m.id] === k).length})`).join('') + ' · Antippen = Infos · zwei Finger / Mausrad = Zoom';
+
+window.__welt = { pos, oeffne, zeigeAuf, ganzeWelt, sicht };
+groesse();
+ganzeWelt();
+</script>
+</body>
+</html>
