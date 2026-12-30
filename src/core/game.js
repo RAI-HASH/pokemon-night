@@ -41,6 +41,7 @@ import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
+import { istKampf } from '../abenteuer/welt.js';
 import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { Dungeon } from '../abenteuer/dungeon.js';
 import { DUNGEON_KARTEN } from '../../data/maps/dungeon.js';
@@ -160,7 +161,7 @@ export class Game {
     this.mitMonstern = MIT_MONSTERN;   // Spielmodus (data/spielmodus.js): Monster-Kämpfe an oder aus
     if (!this.mitMonstern) {                                     // Abenteuer: Leute nur in Städten und Dörfern, sonst nur Monster
       const doerfer = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
-      for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m, doerfer)) m.npcs = [];
+      for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m, doerfer) || istKampf(m.id)) m.npcs = [];   // Weltbuch: verlassene Orte sind Wildnis
     }
     this.playtime = 0;
     this.sinceSave = 0;

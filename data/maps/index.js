@@ -60,6 +60,8 @@ import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
 import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
 import { STADTHAEUSER, ROUTENHAEUSER, DORFHAEUSER } from './stadthaeuser.js';
+import { MIT_MONSTERN } from '../spielmodus.js';
+import { benenneUm } from '../../src/abenteuer/welt.js';
 import { verdichteStaedte } from '../../src/world/verdichten.js';
 
 // Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
@@ -121,5 +123,8 @@ for (const m of Object.values(MAPS)) {
     if (target?.entry && target.id !== m.id) m.warps[key] = { ...w, ...target.entry };
   }
 }
+
+// Abenteuer: neue Namen und dunkle Schilder nach dem Weltbuch (data/world/weltbuch.js)
+export const UMBENANNT = MIT_MONSTERN ? [] : benenneUm(MAPS);
 
 export const START_MAP = MAPS.startdorf;

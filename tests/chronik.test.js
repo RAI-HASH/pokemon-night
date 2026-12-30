@@ -1,4 +1,5 @@
 // Chroniken der neuen Dörfer und Städte: Texte, Figuren, Freischaltung, Geschenk, Fortschritt.
+import { WELT } from '../data/world/weltbuch.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHRONIKEN, CHRONIK_IDS, CHRONISTEN, freigeschaltet, gehoert, sprich, sprichUndBuche, fortschritt } from '../src/systems/chronik/chronik.js';
@@ -116,11 +117,12 @@ test('Stadt-Chroniken: vier Kapitel, größere Geschenke, Wahrzeichen steht auf 
   for (const o of ORTE.filter((x) => x.typ === 'stadt')) {
     const c = CHRONIKEN[o.id];
     assert.ok(c.geschenk.items.goldstein >= 1 && c.geschenk.money >= 80 * o.lv);
-    const schild = Object.values(MAPS[o.id].interact).find((e) => Array.isArray(e) && e[0] === o.schild[0]);
+    const name = WELT[o.id]?.name ?? o.schild[0];                              // im Abenteuer heißen die Orte wie im Weltbuch
+    const schild = Object.values(MAPS[o.id].interact).find((e) => Array.isArray(e) && e[0] === name);
     assert.ok(schild.some((z) => z.startsWith('Sehenswert: ')), `${o.id}: Wahrzeichen nicht am Schild`);
     assert.ok(schild.includes(c.wahrzeichen[1]));
   }
-  const dorfschild = Object.values(MAPS.birkenau.interact).find((e) => Array.isArray(e) && e[0] === 'Birkenau');
+  const dorfschild = Object.values(MAPS.birkenau.interact).find((e) => Array.isArray(e) && e[0] === 'Wolfsbirken');
   assert.ok(!dorfschild.some((z) => z.startsWith('Sehenswert')));
 });
 

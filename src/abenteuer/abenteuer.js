@@ -36,6 +36,7 @@ import { werte } from './ruestung.js';
 import { zeichneRunenkreis } from './runenbild.js';
 import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
 import { zauberWirken, zauberTick } from './zauberarten.js';
+import { weltVon, istSicher } from './welt.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht, blitzAbklingen } from './stufen.js';
 import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
 import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
@@ -78,8 +79,10 @@ export function blickWinkel(p) {
   return ACHT.indexOf(d8) * (Math.PI / 4);
 }
 
-/** Wie gefährlich eine Gegend ist (1..5), aus der Stufe der früheren wilden Monster. */
+/** Wie gefährlich eine Gegend ist (1..5): aus dem Weltbuch (data/world/weltbuch.js), sonst aus der Stufe der früheren wilden Monster. */
 export function gefahr(map) {
+  const w = weltVon(map?.id);
+  if (w?.gefahr) return w.gefahr;
   const l = Object.values(map?.encounters ?? {}).flat().map((e) => e?.max).filter(Number.isFinite);
   const lv = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 5;
   return Math.max(1, Math.min(5, 1 + Math.floor(lv / 16)));
@@ -275,7 +278,8 @@ export class Abenteuer {
       });
       return;
     }
-    if (SICHERE_ORTE.has(m.id) || m.fly || DOERFER.has(m.id)) return;   // Startdorf, Städte und Dörfer: keine Gegner zwischen den Leuten
+    const wb = weltVon(m.id);
+    if (SICHERE_ORTE.has(m.id) || istSicher(m.id) || (!wb && (m.fly || DOERFER.has(m.id)))) return;   // Zufluchten und Außenposten: keine Gegner (Weltbuch)
     const z = this.zyklus?.();
     const rnd = z != null ? gesaet(`${m.id}:${z}`) : this.zufall;      // gesät: beide Spieler sehen dieselben Gegner und Truhen
     const felder = [];
@@ -284,6 +288,17 @@ export class Abenteuer {
         if (!TILE_INFO[world.charAt(x, y)]?.encounter) continue;          // Gegner wohnen dort, wo früher wilde Monster waren
         if (blockiert(world, x, y, true)) continue;
         felder.push([x, y]);
+      }
+    }
+    if (wb && felder.length < 20) {                                       // verlassene Dörfer und Ruinen: Gegner auch auf dem Boden zwischen den Häusern
+      for (let y = 1; y < world.h - 1; y++) {
+        for (let x = 1; x < world.w - 1; x++) {
+          const t = world.tileAt(x, y);
+          if (!t || t.solid || t.requires || t.hazard || t.slide || t.push || t.ledge || t.encounter) continue;
+          if (m.warps?.[`${x},${y}`] || m.interact?.[`${x},${y}`] || blockiert(world, x, y, true)) continue;
+          if ((x + y) % 3) continue;                                     // nicht jedes Feld, sonst stehen sie dicht an dicht
+          felder.push([x, y]);
+        }
       }
     }
     const nacht = (this.nacht?.() ?? 0) > 0.5 && !m.indoor && !m.cave;   // nachts: mehr Kreaturen, stärker, Nachtgeister

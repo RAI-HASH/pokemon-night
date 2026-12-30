@@ -13,6 +13,7 @@ export const ABENTEUER_SPERREN = {
 
 // Abenteuer: Orte ohne Gegner. Im Startdorf wacht man nach dem Umfallen auf, dort soll man in Ruhe durchatmen können.
 export const SICHERE_ORTE = new Set(['startdorf']);
+// Weltbuch: Zufluchten und Außenposten sind sicher, alle anderen Außenkarten sind Wildnis mit Gegnern (src/abenteuer/welt.js).
 
 // Abenteuer: Leute gibt es nur in Städten und Dörfern (samt ihren Häusern und Arenen). Auf Routen, in Wäldern,
 // Höhlen, Ruinen und Dungeons sind nur Monster unterwegs. dorfIds: Orte vom Typ 'dorf' (data/maps/orte.js).
