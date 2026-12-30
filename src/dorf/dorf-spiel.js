@@ -6,7 +6,7 @@ import { WAFFEN, KLASSEN, START_WAFFE, FUNDWAFFEN, SAMMELWAFFEN, SELTENHEIT } fr
 import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
 
 /** Meisterkunst einer Waffe für Menüs: „Meisterkunst: Phönixflug – …“. */
-const kunstText = (id, lang = false) => { const k = WAFFEN_KUNST[id]?.kunst; return k ? `Meisterkunst: ${k.name}${lang ? ` – ${k.text}` : ''}` : ''; };
+const kunstText = (id, lang = false) => { const k = WAFFEN_KUNST[id]?.kunst, z = WAFFEN_KUNST[id]?.zauber; return (z ? `Zauber: ${z.name} · ` : '') + (k ? `Meisterkunst: ${k.name}${lang ? ` – ${k.text}` : ''}` : ''); };   // Stäbe mit eigener Zauberart: Name vorneweg
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { MAPS } from '../../data/maps/index.js';

@@ -106,6 +106,7 @@ export const WAFFEN_KUNST = {
   },
   kristallstab: {
     form: 'kristall', geschoss: 'kristall', spur: ['prisma', '#7ae0ff', '#e0fbff'],
+    zauber: { art: 'boden', ding: 'erde', name: 'Erdstacheln', text: 'Felsstacheln mit Kristallspitzen reißen die Erde auf und laufen zum Gegner.' },
     kunst: { name: 'Prismasturz', text: 'Ein Kristallsiegel trinkt das Licht, Kristalle brechen hervor, ein Himmelsstrahl fällt in ein Riesenprisma und zerfällt in sechs kreisende Regenbogenstrahlen – dann zerspringt das Prisma.', himmel: '#40c0f0',
       schritte: [[0, 'sog', { ding: 'kristall', r: 2.8, dauer: 0.4, farben: ['#7ae0ff', '#ffffff'] }], [0.35, 'stacheln', { ding: 'kristall', n: 2, r: 2.8, farben: ['#7ae0ff', '#e0fbff'], anteil: 0.45 }], [0.6, 'strahl', { ding: 'prisma', n: 6, r: 4, farben: ['#7ae0ff', '#ffffff'], anteil: 0.5 }], [1.45, 'ausbruch', { ding: 'kristall', r: 2.8, farben: ['#7ae0ff', '#ffffff'], anteil: 0.45, dauer: 0.9 }]] },
   },
@@ -116,11 +117,13 @@ export const WAFFEN_KUNST = {
   },
   eisstab: {
     form: 'eiszapfen', geschoss: 'eissplitter', spur: ['hagel', '#a0e8ff', '#ffffff'],
+    zauber: { art: 'boden', ding: 'eis', name: 'Eisstacheln', text: 'Eisstacheln schießen nacheinander aus dem Boden und lassen eine Frostspur zurück.' },
     kunst: { name: 'Ewiger Winter', text: 'Die Luft gefriert, ein Schneesturm tobt, Eisbrocken stürzen herab – und zum Schluss erstarrt alles zu glitzerndem Eis.', himmel: '#60c8ff',
       schritte: [[0, 'sog', { ding: 'frost', r: 3, dauer: 0.4, farben: ['#a0e8ff', '#ffffff'] }], [0.3, 'wirbel', { ding: 'schneesturm', r: 2.8, farben: ['#a0e8ff', '#ffffff'], anteil: 0.3, dauer: 1.4, ohneKnall: true }], [0.5, 'regen', { ding: 'eis', n: 12, r: 2.8, farben: ['#a0e8ff', '#ffffff'], anteil: 0.7 }], [1.75, 'ausbruch', { ding: 'frost', r: 3, farben: ['#a0e8ff', '#ffffff'], anteil: 0.35, dauer: 0.9 }]] },
   },
   sturmstab: {
     form: 'gabel', geschoss: 'blitzkugel', spur: ['blitz', '#fff070', '#ffffff'],
+    zauber: { art: 'blitz', name: 'Kettenblitz', text: 'Ein Blitz zuckt sofort zum Gegner und springt auf die nächsten über.' },
     kunst: { name: 'Orkanauge', text: 'Der Wind heult auf und zieht alles zusammen, ein Tornado voller Blitze reißt die Gegner hoch – dann zerbirst er in einer Blitz-Nova.', himmel: '#3a3a5a',
       schritte: [[0, 'sog', { ding: 'wind', r: 3, dauer: 0.4, farben: ['#c8d0e0', '#fff070'] }], [0.3, 'wirbel', { ding: 'tornado', r: 2.4, farben: ['#c8d0e0', '#fff070'], anteil: 0.3, dauer: 1.4, ohneKnall: true }], [0.6, 'gewitter', { n: 5, r: 2.4, farben: ['#fff070', '#ffffff'], anteil: 0.3 }], [1.6, 'ausbruch', { ding: 'sturm', r: 3, farben: ['#fff070', '#ffffff'], anteil: 0.3, dauer: 0.9 }]] },
   },
@@ -131,11 +134,13 @@ export const WAFFEN_KUNST = {
   },
   knochenstab: {
     form: 'schaedel', geschoss: 'schaedel', spur: ['totenkopf', '#e8e0c8', '#ff5a3a'],
+    zauber: { art: 'boden', ding: 'knochen', name: 'Knochenspieße', text: 'Knochenspieße mit glühenden Spitzen brechen aus dem Boden.' },
     kunst: { name: 'Totentanz', text: 'Die Gruft bricht auf, Skeletthände packen die Gegner – dann steigt ein riesiger Totenschädel aus der Erde, schreit und beißt zu.', himmel: '#4a2a1a',
       schritte: [[0, 'sog', { ding: 'gruft', r: 3, dauer: 0.45, farben: ['#e8e0c8', '#ff5a3a'] }], [0.35, 'haende', { ding: 'knochen', n: 9, r: 3, farben: ['#e8e0c8', '#ff5a3a'], anteil: 0.55 }], [1.1, 'totenkopf', { ding: 'schaedel', r: 3.4, farben: ['#e8e0c8', '#ff5a3a'], anteil: 0.7 }]] },
   },
   sumpfstab: {
     form: 'ranke', geschoss: 'giftblase', spur: ['blase', '#6ad050', '#d8ffc0'],
+    zauber: { art: 'lache', name: 'Giftlache', text: 'Ein Giftklumpen platzt beim Gegner und hinterlässt eine brodelnde Lache.' },
     kunst: { name: 'Faulnebel', text: 'Der Boden wird zum Sumpf, giftige Ranken fesseln die Gegner, Faulnebel frisst sich durch sie – und entzündet sich zum Schluss in einer grünen Stichflamme.', himmel: '#3a4a20',
       schritte: [[0, 'sog', { ding: 'sumpf', r: 3, dauer: 0.4, farben: ['#3a8a20', '#9aff70'] }], [0.3, 'haende', { ding: 'ranke', n: 8, r: 3, farben: ['#3a8a20', '#6ad050'], anteil: 0.35 }], [0.5, 'nebel', { ding: 'faul', r: 3.2, dauer: 1.3, farben: ['#40e040', '#d8ffc0'], anteil: 0.45 }], [1.75, 'ausbruch', { ding: 'faul', r: 3, farben: ['#40e040', '#d8ffc0'], anteil: 0.35, dauer: 0.8 }]] },
   },
@@ -151,6 +156,7 @@ export const WAFFEN_KUNST = {
   },
   gewitterstab: {
     form: 'wolke', geschoss: 'gewitter', spur: ['regen', '#a0c0ff', '#e0f060'],
+    zauber: { art: 'blitz', himmel: true, name: 'Himmelsblitz', text: 'Der Blitz fällt aus dem Himmel auf das Ziel und springt weiter.' },
     kunst: { name: 'Zorn des Himmels', text: 'Schwarze Wolken ballen sich über dem Ziel, ein Blitz nach dem anderen schlägt ein – zum Schluss spaltet eine Blitzsäule den Himmel.', himmel: '#1a1a3a',
       schritte: [[0, 'sog', { ding: 'wolke', r: 3.2, dauer: 0.45, farben: ['#e0f060', '#a0c0ff'] }], [0.35, 'gewitter', { n: 12, r: 3.6, farben: ['#e0f060', '#ffffff'], anteil: 0.5, lang: true }], [1.35, 'strahl', { ding: 'himmel', n: 1, r: 1.6, farben: ['#e0f060', '#ffffff'], anteil: 0.35 }], [1.5, 'ausbruch', { ding: 'donner', r: 2.8, farben: ['#e0f060', '#ffffff'], anteil: 0.3, dauer: 0.9 }]] },
   },
@@ -161,6 +167,7 @@ export const WAFFEN_KUNST = {
   },
   frostkrone: {
     form: 'krone', geschoss: 'flocke', spur: ['eisstern', '#b0f0ff', '#ffffff'],
+    zauber: { art: 'boden', ding: 'eis', breit: 3, name: 'Eisfächer', text: 'Drei Reihen Eisstacheln brechen fächerförmig hervor.' },
     kunst: { name: 'Eiskrone', text: 'Eine Krone aus Eis senkt sich vom Himmel, riesige Eiszacken wachsen als Krone um das Ziel – dann zerspringt sie zu glitzerndem Diamantstaub.', himmel: '#60d0ff',
       schritte: [[0, 'sog', { ding: 'krone', r: 2.2, dauer: 0.55, farben: ['#b0f0ff', '#ffffff'] }], [0.5, 'stacheln', { ding: 'eis', n: 1, r: 2.2, krone: true, farben: ['#b0f0ff', '#ffffff'], anteil: 0.7, gross: true }], [1.3, 'ausbruch', { ding: 'diamant', r: 3.6, farben: ['#b0f0ff', '#ffffff'], anteil: 0.8, dauer: 1 }]] },
   },
@@ -171,6 +178,7 @@ export const WAFFEN_KUNST = {
   },
   hoellenauge: {
     form: 'auge', geschoss: 'auge', spur: ['auge', '#ff3020', '#ffd0a0'],
+    zauber: { art: 'strahl', name: 'Höllenstrahl', text: 'Ein glühender Strahl brennt sofort durch alle Gegner in einer Linie.' },
     kunst: { name: 'Höllenblick', text: 'Der Himmel reißt auf, ein riesiges Auge öffnet sich und brennt mit seinem Blick eine glühende Spur ins Land – zuletzt starrt es auf die Mitte und alles geht in Flammen auf.', himmel: '#3a0008',
       schritte: [[0, 'wesen', { ding: 'auge', r: 2, dauer: 2.1, blick: 0.55, farben: ['#ff3020', '#ffd0a0'], anteil: 0.1 }], [0.55, 'strahl', { ding: 'laser', n: 1, r: 4.2, farben: ['#ff3020', '#ffd0a0'], anteil: 0.9 }], [1.65, 'ausbruch', { ding: 'hoelle', r: 3.4, farben: ['#ff3020', '#ffd0a0'], anteil: 0.6, dauer: 0.9 }]] },
   },

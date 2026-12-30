@@ -4,6 +4,7 @@
 import { glow } from './stufenbild.js';
 import { rangVon, rangFarben } from './stufen.js';
 import { klingeForm, stabKopf, stabSchaft, geschossForm, spurBild } from './waffenkunstbild.js';
+import { zeichneZauber } from './zauberarten.js';
 import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
 
 /** Waffe mit eigener Form (auch wenn sie ohne kunstForm übergeben wurde). */
@@ -310,6 +311,7 @@ function rangSchmuck(ctx, x, y, r, k, T, time, rang, f1, viele = false) {
 
 /** Arkankugel oder Felsbrocken (x, y in Feldern, Mitte). viele = mehr als 10 Geschosse im Flug: schlichterer Schweif und Schmuck (iPhone). */
 export function zeichneGeschoss(ctx, k, T, camX, camY, time, viele = false) {
+  if (zeichneZauber(ctx, k, T, camX, camY, time)) return;               // Stacheln, Blitze, Strahlen, Lachen
   const x = k.x * T - camX, y = k.y * T - camY;
   if (k.art === 'fels') {
     const zx = k.nachX * T - camX, zy = k.nachY * T - camY;                 // wo er landet

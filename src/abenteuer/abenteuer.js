@@ -35,6 +35,7 @@ import { gesaet, truheSorte } from './beute.js';
 import { werte } from './ruestung.js';
 import { zeichneRunenkreis } from './runenbild.js';
 import { SCHILD_DAUER, SCHILD_PAUSE } from '../../data/abenteuer/faehigkeiten.js';
+import { zauberWirken, zauberTick } from './zauberarten.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht, blitzAbklingen } from './stufen.js';
 import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
 import { zeichneKlinge, zeichneHieb, zeichneWirbel, zeichneLaden, zeichneStab, zeichneGeschoss, zeichneTreffer, zeichneSchild, zeichneUhr, zeichneSpur, zeichneSterne, zeichneWelle } from './waffenbild.js';
@@ -196,7 +197,7 @@ export class Abenteuer {
     const plus = this.flags.waffenPlus?.[w.id] ?? 0;                     // doppelt gefunden: stärker
     if (plus) w.bonus = (w.bonus ?? 0) + plus;
     const stil = kunstVon(w.id);                                        // eigenes Aussehen, eigene Spur, eigene Kugel (data/abenteuer/waffenkunst.js)
-    w.kunstForm = stil.form; w.geschossForm = stil.geschoss; w.spur = stil.spur;
+    w.kunstForm = stil.form; w.geschossForm = stil.geschoss; w.spur = stil.spur; w.zauberArt = stil.zauber;   // zauber: Stacheln, Blitz, Strahl, Lache (src/abenteuer/zauberarten.js)
     return w;
   }
 
@@ -410,7 +411,7 @@ export class Abenteuer {
     const hx = px + Math.cos(winkel) * 0.55, hy = py - 0.1 + Math.sin(winkel) * 0.45;
     const st = this.kraft('kugel');
     const art = kugelArt(st);                                              // 1 bis 5 Kugeln, ab 5 verfolgen sie, ab 10 zerplatzen sie, ab 15 Kettenblitze
-    if (!sternenherz(this, hx, hy, winkel)) {                              // Meisterstufe: jeder vierte Zauber ist ein Sternenherz
+    if (!sternenherz(this, hx, hy, winkel) && !zauberWirken(this, world, hx, hy, winkel, w, st, art, 1 + stufenSchaden(st) + this._bonus(), 1 + wachstum(st) * 0.4 + (w.reich ?? 0) * 0.6)) {   // Meisterstufe: jeder vierte Zauber ist ein Sternenherz; manche Stäbe zaubern statt Kugeln Stacheln, Blitze, Strahlen oder Lachen
       const breite = art.n === 1 ? 0 : 0.14 + art.n * 0.05;
       for (let i = 0; i < art.n; i++) {
         const a = winkel + (art.n === 1 ? 0 : -breite + (2 * breite * i) / (art.n - 1));
@@ -1041,6 +1042,7 @@ export class Abenteuer {
   _geschosse(world, dt) {
     for (const k of this.geschosse) {
       k.t += dt;
+      if (zauberTick(this, world, k, dt)) continue;
       if (k.art === 'welle') {                                             // Schwertwelle: fliegt kurz und durchschneidet alles
         k.x += k.vx * dt; k.y += k.vy * dt;
         for (const g of [...this.gegner]) {
