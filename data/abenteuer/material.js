@@ -21,6 +21,7 @@ export const MATERIALIEN = {
   seelenfunke: { name: 'Seelenfunke', stufe: 3, wert: 30, farbe: '#80c8ff', hell: '#e0f8ff', zweck: 'Seelentrank, Seelenlaterne', desc: 'Ein warmes Licht, das in der Hand pocht.' },
   essenkohle: { name: 'Essenkohle', stufe: 3, wert: 30, farbe: '#3a2a2a', hell: '#ff6a30', zweck: 'Glutöl, Erbwaffen der Roten Esse', desc: 'Kohle, die nie ganz ausgeht.' },
   ewigeis: { name: 'Ewigeis', stufe: 4, wert: 40, farbe: '#a0e0ff', hell: '#ffffff', zweck: 'Fiebertrank, Frost-Rüstung', desc: 'Schmilzt nicht, nicht einmal im Feuer.' },
+  drachenschuppe: { name: 'Drachenschuppe', stufe: 5, wert: 120, farbe: '#3a2a4a', hell: '#c8a0ff', zweck: 'Drachenrüstung, legendäre Waffen', desc: 'Schwarz und warm. Von Skaldrith, dem letzten Drachen.' },
   waffenessenz: { name: 'Waffenessenz', stufe: 3, wert: 60, farbe: '#ff80e0', hell: '#ffe0ff', zweck: 'Waffen aufwerten (statt Material)', desc: 'Aus einer doppelt gefundenen Waffe gewonnen.' },
 };
 

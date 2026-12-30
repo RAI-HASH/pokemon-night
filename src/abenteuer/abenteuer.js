@@ -275,7 +275,8 @@ export class Abenteuer {
       if (h.map === m.id && !this.flags.taken?.[h.id]) this.funde.push({ x: h.x, y: h.y, art: 'herzteil', id: h.id, t: 0 });
     }
     if (m.boss && !this.flags.set?.[m.boss.flag] && (!m.boss.nach || this.flags.set?.[m.boss.nach])) {   // Story-Bosse erst, wenn die Geschichte so weit ist
-      const b = this._neu(m.boss.art ?? 'boss', m.boss.x, m.boss.y);
+      const [bx, by] = m.boss.x != null ? [m.boss.x, m.boss.y] : this._fernsterPlatz(world);   // Akt-Bosse: weit weg von den Türen
+      const b = this._neu(m.boss.art ?? 'boss', bx, by);
       if (m.boss.name) b.name = m.boss.name;
       this.gegner.push(b);
     }
@@ -440,6 +441,31 @@ export class Abenteuer {
       }
     }
     return best;
+  }
+
+  /** Glockenschlag: Tote brechen um dich herum aus dem Boden (3 bis 6 Felder weit). Gibt die Zahl zurück. */
+  glockenschlag(world) {
+    const p = world.p, plaetze = [];
+    for (let y = p.y - 6; y <= p.y + 6; y++) {
+      for (let x = p.x - 6; x <= p.x + 6; x++) {
+        const d = Math.abs(x - p.x) + Math.abs(y - p.y);
+        const t = world.tileAt(x, y);
+        if (d < 3 || d > 6 || !t || t.solid || t.requires || t.hazard || t.ledge || blockiert(world, x, y, true)) continue;
+        plaetze.push([x, y]);
+      }
+    }
+    let n = 0;
+    for (let i = 0; i < 4 && plaetze.length; i++) {
+      const [x, y] = plaetze.splice(Math.floor(this.zufall() * plaetze.length), 1)[0];
+      const g = this._neu(i % 2 ? 'hopser' : 'schatten', x, y, this._stufe ?? 1, (this._ws ?? 1) + 1);
+      g.id = `${world.map.id}:glocke${this.time.toFixed(1)}:${i}`;
+      this.gegner.push(g);
+      this._wolke(x, y, '#6a5a4a', 8);
+      n++;
+    }
+    this.wackeln = Math.max(this.wackeln, 0.7);
+    this.ton('boss');
+    return n;
   }
 
   /** Läuft gerade die Nacht der Knochen auf dieser Karte? */

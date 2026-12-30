@@ -41,7 +41,9 @@ import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
 import { STORY_NPCS as MONSTER_NPCS, STORY_EVENTS as MONSTER_EVENTS } from '../story/story.js';
-import { GESCHICHTE_NPCS, GESCHICHTE_EVENTS, GESCHICHTE_BOSS_ORTE } from '../story/geschichte.js';
+import { GESCHICHTE_NPCS, GESCHICHTE_EVENTS as PROLOG_AKT1, GESCHICHTE_BOSS_ORTE as BOSS_ORTE_AKT1, GESCHICHTE_BOSSE } from '../story/geschichte.js';
+import { akteBauen } from '../../src/abenteuer/akte.js';
+import { setzeRastfeuer } from '../../src/world/licht.js';
 import { questNpcs } from '../../src/systems/quests/quests.js';
 import { ARENEN } from './arenen.js';
 import { safari, safaritor } from './safari.js';
@@ -68,6 +70,12 @@ import { verdichteStaedte } from '../../src/world/verdichten.js';
 // Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
 const RHEA_FIGUREN = RHEA_SPUR.map((r) => ({ ort: r.ort, look: 'rhea', npc: { trainer: r.id, text: r.after, ...(r.from ? { from: r.from } : {}), ...(r.until ? { until: r.until } : {}) } }));
 
+const AKTE_2_BIS_9 = akteBauen();                 // Akt II–IX (data/story/akte.js)
+const GESCHICHTE_EVENTS = { ...PROLOG_AKT1 };
+for (const [k, l] of Object.entries(AKTE_2_BIS_9.events)) GESCHICHTE_EVENTS[k] = [...(GESCHICHTE_EVENTS[k] ?? []), ...l];
+const GESCHICHTE_BOSS_ORTE = { ...BOSS_ORTE_AKT1, ...AKTE_2_BIS_9.bossOrte };
+/** Lohn der Story-Bosse (src/core/game.js onBoss). */
+export const STORY_BOSSE = MIT_MONSTERN ? {} : { ...GESCHICHTE_BOSSE, ...AKTE_2_BIS_9.bosse };
 export const STORY_NPCS = MIT_MONSTERN ? MONSTER_NPCS : GESCHICHTE_NPCS;          // Abenteuer: die neue Geschichte (data/story/geschichte.js)
 export const STORY_EVENTS = MIT_MONSTERN ? MONSTER_EVENTS : GESCHICHTE_EVENTS;
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
@@ -137,6 +145,9 @@ for (const [id, evs] of Object.entries(STORY_EVENTS)) {
   const npcs = (STORY_NPCS[id] ?? []).filter((n) => !(m.npcs ?? []).some((x) => x.x === n.x && x.y === n.y && x.look === n.look));
   if (fehlt.length || npcs.length) MAPS[id] = { ...m, events: [...(m.events ?? []), ...fehlt], npcs: [...(m.npcs ?? []), ...npcs] };
 }
+if (!MIT_MONSTERN) for (const [id, b] of Object.entries(GESCHICHTE_BOSS_ORTE)) if (MAPS[id] && !MAPS[id].boss) MAPS[id] = { ...MAPS[id], boss: b };   // Story-Bosse auch auf spät gebauten Karten
+// Rastfeuer in der Wildnis (Weltbuch 6b): rasten heilt, die Gegner kehren zurück (src/world/licht.js)
+export const RASTFEUER = MIT_MONSTERN ? {} : setzeRastfeuer(MAPS, MONSTER_NPCS);
 export const UMBENANNT = MIT_MONSTERN ? [] : benenneUm(MAPS);
 
 export const START_MAP = MAPS.startdorf;

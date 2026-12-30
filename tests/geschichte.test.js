@@ -19,7 +19,7 @@ const welt = (id, flags) => {
 };
 
 test('Alle Szenen und Figuren stehen auf echten Karten, Figuren auf begehbarem Boden', () => {
-  assert.equal(STORY_EVENTS, GESCHICHTE_EVENTS, 'im Abenteuer läuft die neue Geschichte');
+  for (const [id, evs] of Object.entries(GESCHICHTE_EVENTS)) for (const ev of evs) assert.ok(STORY_EVENTS[id]?.includes(ev), `im Abenteuer läuft die neue Geschichte: ${ev.id}`);
   for (const [id, evs] of Object.entries(GESCHICHTE_EVENTS)) {
     assert.ok(MAPS[id], id);
     for (const ev of evs) {

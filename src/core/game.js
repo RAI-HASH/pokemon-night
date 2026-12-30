@@ -38,11 +38,11 @@ import { TYPES } from '../../data/types/types.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
 import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
-import { MAPS } from '../../data/maps/index.js';
+import { RASTFEUER, STORY_BOSSE, MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
-import { GESCHICHTE_BOSSE, ODA_ABSCHIED } from '../../data/story/geschichte.js';
+import { ODA_ABSCHIED } from '../../data/story/geschichte.js';
 import { WAECHTER, trophaeId } from '../../data/abenteuer/gegner.js';
 import { aktVon } from '../abenteuer/balance.js';
 import { istKampf } from '../abenteuer/welt.js';
@@ -50,6 +50,7 @@ import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { Dungeon } from '../abenteuer/dungeon.js';
 import { DUNGEON_KARTEN } from '../../data/maps/dungeon.js';
 import { zeichneNachtlichter } from '../world/nachtlicht.js';
+import { zeichneLicht, dunkelheit, lichtRadius } from '../world/licht.js';
 import { zeichneWeltuhr } from '../ui/weltuhr.js';
 import { ruestungAnwenden } from '../abenteuer/ruestung.js';
 import { ausruestungMenue } from '../abenteuer/ausruestung.js';
@@ -72,6 +73,7 @@ const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilg
 const HEAL_BEEPS = [1.3, 1.9, 2.5]; // Piep, Piep, Piep
 const HEAL_SECONDS = 3.0;           // nach so vielen Sekunden sind alle Monster fit
 const AUTOSAVE_SECONDS = 5;
+const GLOCKE_ABSTAND = 25 * 60;   // so viele Sekunden Wildnis bis zum nächsten Glockenschlag
 const TILES_ACROSS_PORTRAIT = 11;   // Maßstab für Menüs, Kampf und Texte: so viele Felder breit im Hochformat
 const TILES_HIGH_LANDSCAPE = 9;     // und so viele hoch im Querformat
 const WELT_FELDER_HOCH = 15;        // Welt in feinerer Pixeloptik: so viele Felder sieht man im Hochformat nebeneinander
@@ -234,7 +236,7 @@ export class Game {
       this.abenteuer.onBoss = (x, y, art) => {                  // Boss besiegt: Ausgang auf, beim ersten Mal Beute fürs Heimatdorf
         if (this.world.map.dg) { this.dungeon.bossBesiegt(art); this.save(); return; }
         const flag = this.world.map.boss?.flag;
-        const story = GESCHICHTE_BOSSE[flag];
+        const story = STORY_BOSSE[flag];
         if (story) {                                                        // Boss der Geschichte: eigener Text und Lohn
           this._geschichteLohn(story);
           jingle();
@@ -529,6 +531,7 @@ export class Game {
         this.save();
       });
     }
+    if (entry.rastfeuer) this._rasten();
     if (entry.lesen) this._lesen(entry.lesen);
     if (entry.truhe) this._truhe(entry.truhe);
     if (entry.tuer) this._tuer(entry.tuer);
@@ -847,6 +850,45 @@ export class Game {
       return true;
     }
     return false;
+  }
+
+  /** Dunkelheit malen: Lichtkreis um dich (Laterne: größer), Rastfeuer und nach einem Glockenschlag kurz pechschwarz. */
+  _licht(ctx, W, H, T) {
+    const map = this.world.map, laterne = (this.items.laterne ?? 0) > 0;
+    let st = dunkelheit(map, this.world.env?.nacht ?? 0, this.flags.glocke ?? 0, laterne);
+    if (this.glockeDunkel > 0) st = Math.max(st, 0.8 * Math.min(1, this.glockeDunkel / 2));
+    if (st <= 0.02) return;
+    const k = this.world.kamera ?? { camX: 0, camY: 0, T };
+    const p = this.world.p;
+    const [px, py] = this.abenteuer._mitte?.(p) ?? [p.x + 0.5, p.y + 0.5];
+    const lichter = [{ x: px * T - k.camX, y: py * T - k.camY, r: lichtRadius(laterne) * T }];
+    const f = RASTFEUER[map.id];
+    if (f) lichter.push({ x: (f[0] + 0.5) * T - k.camX, y: (f[1] + 0.5) * T - k.camY, r: 3.4 * T, warm: true });
+    zeichneLicht(ctx, W, H, st, lichter, this.world.time);
+  }
+
+  /** Rastfeuer: Herzen voll, Spiel gespeichert, die Gegner der Gegend kehren zurück (Weltbuch 6b). */
+  _rasten() {
+    this.dialog.open(['Ein Rastfeuer. Du setzt dich, wärmst die Hände und schläfst kurz ein.', 'Herzen voll, Spiel gespeichert. Aber die Wildnis schläft nicht: Die Gegner der Gegend sind zurück.'], () => {
+      this.abenteuer?.heilen();
+      this.abenteuer?.neueKarte(this.world);
+      jingle();
+      this.save();
+    });
+  }
+
+  /** Glockenschlag (Weltbuch, Phase 3): alle 25 Minuten Spielzeit in der Wildnis schlägt die Glocke. Tote stehen auf, es wird kurz finster. */
+  _glockeZaehlen(dt) {
+    if (this.glockeDunkel > 0) this.glockeDunkel -= dt;
+    if (!this.abenteuer || !this.flags.set?.prolog_ende || this.battle || this.dialog.active || !istKampf(this.world.map.id) || this.world.map.dg) return;
+    this.flags.glockeT = (this.flags.glockeT ?? 0) + dt;
+    if (this.flags.glockeT < GLOCKE_ABSTAND) return;
+    this.flags.glockeT = 0;
+    this.flags.glocke = (this.flags.glocke ?? 0) + 1;
+    this.glockeDunkel = 8;
+    const n = this.abenteuer.glockenschlag?.(this.world) ?? 0;
+    rumms(0.5, 500, 0.7);                                            // tiefer, langer Glockenton
+    this.dialog.open(['Fern im Norden schlägt die Glocke. Ein tiefer Ton, die Erde bebt, alle Lichter flackern.', n ? `Um dich herum brechen ${n} Tote aus dem Boden!` : 'Irgendwo stehen Tote auf.', `Das war der ${this.flags.glocke}. Glockenschlag. Die Nächte werden dunkler.`]);
   }
 
   /** Prolog: Ist das letzte Skelett gefallen, verabschiedet sich Oda (data/story/geschichte.js). */
@@ -1303,6 +1345,7 @@ export class Game {
 
   _update(dt) {
     this.playtime += dt;
+    this._glockeZaehlen(dt);
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
 
@@ -1434,6 +1477,7 @@ export class Game {
     }
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera, this.world);   // Düsterwald-Stimmung (src/world/stimmung.js)
+    if (this.abenteuer) this._licht(ctx, canvas.width, canvas.height, T);   // Dunkelheit mit Lichtkreisen (src/world/licht.js)
     if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
     this.world.zeichneOben?.(ctx);                                   // Meister-Moment: Zauber leuchten über Tageszeit und Stimmung
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }

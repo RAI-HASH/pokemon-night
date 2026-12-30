@@ -88,6 +88,7 @@ test('Fundstücke und Wildmonster sind gültig, Stufen steigen mit der Spielzeit
     for (const m of karten(spec)) {
       for (const [k, e] of Object.entries(m.interact ?? {})) {
         if (Array.isArray(e)) continue;                                          // Schild
+        if (e.rastfeuer) continue;                                               // Rastfeuer (src/world/licht.js)
         const [x, y] = k.split(',').map(Number);
         assert.equal(m.rows[y][x], 'T', `${m.id}: Fundstück ${k} liegt nicht auf einem Ball`);
         assert.ok(ITEMS[e.item], `${m.id}: ${e.item} gibt es nicht`);
