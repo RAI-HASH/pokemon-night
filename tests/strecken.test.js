@@ -5,7 +5,7 @@ import { MAPS, STRECKEN_FEHLEND } from '../data/maps/index.js';
 import { STRECKEN } from '../data/maps/strecken.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
-import { STORY_EVENTS, STORY_NPCS } from '../data/story/story.js';
+import { STORY_EVENTS, STORY_NPCS } from '../data/maps/index.js';   // die Geschichte, die gerade läuft
 import { erreichbar } from '../src/world/wildnis.js';
 import { umrechnen } from '../src/core/save.js';
 import route2alt from '../data/maps/route2.js';

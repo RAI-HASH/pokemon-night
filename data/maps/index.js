@@ -40,7 +40,8 @@ import liga_3 from './liga_3.js';
 import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
-import { STORY_NPCS, STORY_EVENTS } from '../story/story.js';
+import { STORY_NPCS as MONSTER_NPCS, STORY_EVENTS as MONSTER_EVENTS } from '../story/story.js';
+import { GESCHICHTE_NPCS, GESCHICHTE_EVENTS, GESCHICHTE_BOSS_ORTE } from '../story/geschichte.js';
 import { questNpcs } from '../../src/systems/quests/quests.js';
 import { ARENEN } from './arenen.js';
 import { safari, safaritor } from './safari.js';
@@ -67,6 +68,8 @@ import { verdichteStaedte } from '../../src/world/verdichten.js';
 // Rhea-Figuren in den Dörfern (data/story/rhea-spur.js): nur in ihrem Abschnitt der Geschichte zu sehen
 const RHEA_FIGUREN = RHEA_SPUR.map((r) => ({ ort: r.ort, look: 'rhea', npc: { trainer: r.id, text: r.after, ...(r.from ? { from: r.from } : {}), ...(r.until ? { until: r.until } : {}) } }));
 
+export const STORY_NPCS = MIT_MONSTERN ? MONSTER_NPCS : GESCHICHTE_NPCS;          // Abenteuer: die neue Geschichte (data/story/geschichte.js)
+export const STORY_EVENTS = MIT_MONSTERN ? MONSTER_EVENTS : GESCHICHTE_EVENTS;
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
 export const MAPS = Object.fromEntries(
@@ -76,6 +79,7 @@ export const MAPS = Object.fromEntries(
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, wurzeltempel, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
+    .map((m) => (!MIT_MONSTERN && GESCHICHTE_BOSS_ORTE[m.id] && !m.boss ? { ...m, boss: GESCHICHTE_BOSS_ORTE[m.id] } : m))   // Story-Bosse (Spinnmutter Tessra …)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
@@ -125,6 +129,14 @@ for (const m of Object.values(MAPS)) {
 }
 
 // Abenteuer: neue Namen und dunkle Schilder nach dem Weltbuch (data/world/weltbuch.js)
+// Geschichte auch auf den Karten, die erst oben gebaut wurden (neue Orte, Wildnis): Szenen und Figuren nachtragen
+for (const [id, evs] of Object.entries(STORY_EVENTS)) {
+  const m = MAPS[id];
+  if (!m) continue;
+  const fehlt = evs.filter((ev) => !(m.events ?? []).some((e) => e.id === ev.id));
+  const npcs = (STORY_NPCS[id] ?? []).filter((n) => !(m.npcs ?? []).some((x) => x.x === n.x && x.y === n.y && x.look === n.look));
+  if (fehlt.length || npcs.length) MAPS[id] = { ...m, events: [...(m.events ?? []), ...fehlt], npcs: [...(m.npcs ?? []), ...npcs] };
+}
 export const UMBENANNT = MIT_MONSTERN ? [] : benenneUm(MAPS);
 
 export const START_MAP = MAPS.startdorf;

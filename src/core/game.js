@@ -42,6 +42,7 @@ import { MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
+import { GESCHICHTE_BOSSE, ODA_ABSCHIED } from '../../data/story/geschichte.js';
 import { istKampf } from '../abenteuer/welt.js';
 import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { Dungeon } from '../abenteuer/dungeon.js';
@@ -231,6 +232,14 @@ export class Game {
       this.abenteuer.onBoss = (x, y, art) => {                  // Boss besiegt: Ausgang auf, beim ersten Mal Beute fürs Heimatdorf
         if (this.world.map.dg) { this.dungeon.bossBesiegt(art); this.save(); return; }
         const flag = this.world.map.boss?.flag;
+        const story = GESCHICHTE_BOSSE[flag];
+        if (story) {                                                        // Boss der Geschichte: eigener Text und Lohn
+          this._geschichteLohn(story);
+          jingle();
+          this.dialog.open([...story.text, ...(story.muenzen ? [`+${story.muenzen} ${MONEY_NAME}`] : [])]);
+          this.save();
+          return;
+        }
         const beute = flag ? bossBeute(this.flags.dorf ??= neuesDorf(), flag) : null;
         if (beute) for (const [id, n] of Object.entries(beute.steine)) this.items[id] = (this.items[id] ?? 0) + n;   // gleich in den Beutel: Funde am Boden verfallen
         const gold = beute ? 150 : 0;
@@ -270,6 +279,7 @@ export class Game {
       this.abenteuer.zyklus = () => zyklus();                     // gleiche Truhen und Gegner für beide Spieler (alle 20 Minuten neu)
       this.abenteuer.onGegnerWeg = (id) => this.online?.gegnerWeg?.(id);
       this.abenteuer.onBesiegt = (gg) => {                          // Kopfgelder zählen, Pech-Schutz für Sternsplitter
+        if (this.abenteuer.prologNacht(this.world.map.id)) setTimeout(() => this._prologPruefen(), 0);   // letztes Skelett der Nacht der Knochen?
         this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'gegner'));
         if (gg.elite) this.kopfgeldLohn(kopfgeldZaehlen(this.flags, 'elite'));
         if (!this.world.map.dorf && splitterPech(this.flags, gg.elite)) {   // Weltbuch 10b: nach 120 Punkten (Elite 5)
@@ -810,14 +820,34 @@ export class Game {
       if (!this._bedingung(ev.requires)) continue;
       this.flags.set[key] = true;
       for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
+      this._geschichteLohn(ev);                                          // neue Geschichte: Akt, Gegenstände
       this.dialog.open(ev.lines, () => {
         if (ev.battle && !this.flags.defeated[ev.battle]) this._startTrainerBattle(ev.battle);
-        else this.save();
+        else { if (ev.danach === 'gegner') this.abenteuer?.neueKarte(this.world); this.save(); }
       });
       this.save();
       return true;
     }
     return false;
+  }
+
+  /** Prolog: Ist das letzte Skelett gefallen, verabschiedet sich Oda (data/story/geschichte.js). */
+  _prologPruefen() {
+    if (!this.abenteuer?.prologNacht(this.world.map.id) || this.abenteuer.gegner.length) return;
+    this.flags.set[ODA_ABSCHIED.sets] = true;
+    this._geschichteLohn(ODA_ABSCHIED);
+    jingle();
+    this.dialog.open(ODA_ABSCHIED.lines, () => this.save());
+    this.save();
+  }
+
+  /** Lohn einer Szene oder eines Story-Bosses (data/story/geschichte.js): Akt, Gegenstände, Münzen, Strophe. */
+  _geschichteLohn(l) {
+    if (l.akt) this.flags.akt = Math.max(this.flags.akt ?? 0, l.akt);
+    for (const [id, n] of Object.entries(l.gibt ?? {})) this.items[id] = Math.max(this.items[id] ?? 0, n);
+    if (l.gibt?.laterne && this.world) this.world.fx.laterne = true;
+    if (l.muenzen) this.money += l.muenzen;
+    if (l.strophe) { this.flags.strophen = Math.max(this.flags.strophen ?? 0, l.strophe); this.flags.set[`strophe_${l.strophe}`] = true; }
   }
 
   /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */

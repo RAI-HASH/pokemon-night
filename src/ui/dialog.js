@@ -71,6 +71,12 @@ export class Dialog {
     ctx.textBaseline = 'top';
     ctx.fillStyle = C.ink;
     const lines = wrap(ctx, this.pages[this.page], boxW - pad * 2);
+    const maxZ = Math.max(1, Math.floor((boxH - pad - fontSize) / lineH) + 1);   // mehr Zeilen als in die Box passen: Rest auf eine neue Seite
+    if (lines.length > maxZ) {
+      this.pages.splice(this.page, 1, lines.slice(0, maxZ).join(' '), lines.slice(maxZ).join(' '));
+      this.speakers?.splice(this.page + 1, 0, who ?? null);
+      lines.length = maxZ;
+    }
     let left = Math.floor(this.shown);
     lines.forEach((line, i) => {
       if (left <= 0) return;

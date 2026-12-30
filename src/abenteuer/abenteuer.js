@@ -40,6 +40,7 @@ import { weltVon, istSicher, weltstufe } from './welt.js';
 import { gegnerLeben, gegnerSchaden, bossLeben } from './balance.js';
 import { materialWurf } from './material.js';
 import { MATERIALIEN } from '../../data/abenteuer/material.js';
+import { PROLOG_NACHT } from '../../data/story/geschichte.js';
 import { KAMMER_WS, HERZ_BIS_WS, RAUB_PAUSE, GIER_MAX } from '../../data/abenteuer/balance.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht, blitzAbklingen } from './stufen.js';
 import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
@@ -264,7 +265,11 @@ export class Abenteuer {
     for (const h of HERZTEILE) {                                          // Herzteile liegen, bis man sie aufhebt
       if (h.map === m.id && !this.flags.taken?.[h.id]) this.funde.push({ x: h.x, y: h.y, art: 'herzteil', id: h.id, t: 0 });
     }
-    if (m.boss && !this.flags.set?.[m.boss.flag]) this.gegner.push(this._neu('boss', m.boss.x, m.boss.y));
+    if (m.boss && !this.flags.set?.[m.boss.flag] && (!m.boss.nach || this.flags.set?.[m.boss.nach])) {   // Story-Bosse erst, wenn die Geschichte so weit ist
+      const b = this._neu(m.boss.art ?? 'boss', m.boss.x, m.boss.y);
+      if (m.boss.name) b.name = m.boss.name;
+      this.gegner.push(b);
+    }
     const leer = !!this.dgLeer?.(m);                                     // Dungeon: in diesem Lauf schon besiegt
     if (m.dgBoss && !leer) {
       const b = this._neu(m.dgBoss.art, m.dgBoss.x, m.dgBoss.y, m.gegnerStufe ?? 1);
@@ -284,6 +289,10 @@ export class Abenteuer {
       return;
     }
     const wb = weltVon(m.id);
+    if (this.prologNacht(m.id)) {                                         // Prolog: die Nacht der Knochen in Hollerbrunn
+      for (const [art, x, y] of PROLOG_NACHT.gegner) { const g = this._neu(art, x, y, 1, 1); g.id = `${m.id}:p${x}:${y}`; this.gegner.push(g); }
+      return;
+    }
     if (SICHERE_ORTE.has(m.id) || istSicher(m.id) || (!wb && (m.fly || DOERFER.has(m.id)))) return;   // Zufluchten und Außenposten: keine Gegner (Weltbuch)
     const z = this.zyklus?.();
     const rnd = z != null ? gesaet(`${m.id}:${z}`) : this.zufall;      // gesät: beide Spieler sehen dieselben Gegner und Truhen
@@ -360,6 +369,9 @@ export class Abenteuer {
   }
 
   /** Schaden eines Gegners an dir (halbe Herzen): weiter draußen trifft es härter. */
+  /** Läuft gerade die Nacht der Knochen auf dieser Karte? */
+  prologNacht(id) { return id === PROLOG_NACHT.karte && !!this.flags.set?.[PROLOG_NACHT.von] && !this.flags.set?.[PROLOG_NACHT.bis]; }
+
   _gegnerSchaden(g) { return gegnerSchaden(g.art, g.ws ?? this._ws, { elite: g.elite, boss: g.boss }); }
 
   /** Schaden einer feindlichen Zauberkugel (halbe Herzen), wächst mit der Weltstufe. */
@@ -1890,7 +1902,7 @@ export class Abenteuer {
       ctx.fillRect(bx, by, Math.round(bw * k), Math.max(1, Math.round(bh / 3)));
       ctx.fillStyle = '#1d1a2e';                                          // Kerben bei einem Viertel, der Hälfte und drei Vierteln
       for (const q of [0.25, 0.5, 0.75]) ctx.fillRect(Math.round(bx + bw * q), by, Math.max(1, Math.round(rand / 2)), bh);
-      const name = GEGNER_ARTEN[boss.art].name;                           // Name als Plakette über der Leiste
+      const name = boss.name ?? GEGNER_ARTEN[boss.art].name;              // Name als Plakette über der Leiste
       ctx.font = `bold ${Math.round(T * 0.4)}px "Trebuchet MS", Arial, sans-serif`;
       const nw = ctx.measureText(name).width + T * 0.5, nh = Math.round(T * 0.52);
       const nx = Math.round(bx + bw / 2 - nw / 2), ny = Math.round(by - rand * 2 - nh + 2);

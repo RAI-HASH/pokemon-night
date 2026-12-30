@@ -24,10 +24,9 @@ export function bossLeben(ws, treffer = BOSS_TREFFER) {
 
 /** Akt 0 (Prolog) bis 10 (Endspiel): gesetzt durch die Geschichte (flags.akt) oder aus der stärksten besuchten Gegend. */
 export function aktVon(flags) {
-  if (Number.isFinite(flags?.akt)) return Math.max(0, Math.min(10, flags.akt));
-  let ws = 1;
+  let ws = 1;                                                            // alte Spielstände: die stärkste besuchte Gegend zählt auch
   for (const id of Object.keys(flags?.visited ?? {})) if (WELT[id]?.ws > ws) ws = WELT[id].ws;
-  return Math.max(0, Math.min(10, ws - 1));
+  return Math.max(0, Math.min(10, Math.max(Number.isFinite(flags?.akt) ? flags.akt : 0, ws - 1)));
 }
 
 /** Bis zu welcher Stufe Schmied und Zauberer jetzt lehren. */

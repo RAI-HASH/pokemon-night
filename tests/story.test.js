@@ -1,5 +1,6 @@
 // Prüft die Hauptgeschichte (data/story/story.js, data/trainers/trainers-story.js): Rivalin Rhea, Zirkel, Magister Vael.
 
+import { MIT_MONSTERN } from '../data/spielmodus.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../data/maps/index.js';
@@ -95,7 +96,7 @@ test('Story-Szenen: Gebiet liegt auf der Karte und ist begehbar, Texte passen in
   }
 });
 
-test('Vael steht vor der Tür zur Liga: ohne ihn zu besiegen kommt man nicht hinein', () => {
+test('Vael steht vor der Tür zur Liga: ohne ihn zu besiegen kommt man nicht hinein', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
   const m = MAPS.nachtgipfel;
   const [dx, dy] = Object.entries(m.warps).find(([, w]) => w.map === 'liga_1')[0].split(',').map(Number);
   const open = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([ax, ay]) => !solid(m, dx + ax, dy + ay));

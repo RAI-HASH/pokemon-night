@@ -1,6 +1,7 @@
 // Spielt die Welt am Computer durch (Plan: docs/welt-layout.md, Abschnitt 7): Was kann man mit dem jeweiligen Stand erreichen?
 // Prüft: alle Karten sind erreichbar, jede Sperre lässt sich öffnen, kein Weg führt in eine Sackgasse, Wächter wirken.
 
+import { MIT_MONSTERN } from '../data/spielmodus.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS, START_MAP } from '../data/maps/index.js';
@@ -287,7 +288,7 @@ test('Die Liga lässt sich nur der Reihe nach durchschreiten', () => {
   assert.ok(MAPS.liga_5.npcs.some((n) => n.trainer === 'aeon'));
 });
 
-test('Hauptgeschichte: Alle Szenen laufen, alle Story-Kämpfe sind erreichbar, Vael ist besiegbar', () => {
+test('Hauptgeschichte: Alle Szenen laufen, alle Story-Kämpfe sind erreichbar, Vael ist besiegbar', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
   const all = explore({ winFights: true });
   for (const id of ['rhea_1', 'rhea_2', 'rhea_3', 'rhea_4', 'rhea_5', 'zk_brann', 'zk_corvin', 'zk_ilka', 'zk_selke', 'zk_joran', 'zk_tarek', 'vael']) {
     assert.ok(all.flags.defeated[id], `${id} muss besiegbar sein`);

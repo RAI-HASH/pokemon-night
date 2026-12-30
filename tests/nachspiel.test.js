@@ -1,4 +1,5 @@
 // Nachspiel (Kapitel 2): Rhea-Rückkampf, Tür am Nachtgipfel, Schlafkammer mit dem Schlafenden, Stimmen nach der Liga.
+import { MIT_MONSTERN } from '../data/spielmodus.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../data/maps/index.js';
@@ -32,7 +33,7 @@ test('Rhea (Rückkampf) und der Schlafende haben Teams aus echten Arten, Geschen
   assert.ok(Math.max(...TRAINERS.schlafender.team.map((m) => m.level)) > Math.max(...TRAINERS.aeon.team.map((m) => m.level)), 'stärker als der Champion');
 });
 
-test('Rhea wartet in Startdorf erst nach der Liga, Oda hat dann neue Texte', () => {
+test('Rhea wartet in Startdorf erst nach der Liga, Oda hat dann neue Texte', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
   const npcs = MAPS.startdorf.npcs;
   const rhea = npcs.find((n) => n.trainer === 'rhea_6');
   assert.ok(rhea);
@@ -47,7 +48,7 @@ test('Rhea wartet in Startdorf erst nach der Liga, Oda hat dann neue Texte', () 
   assert.ok(MAPS.startdorf.events.some((e) => e.battle === 'rhea_6' && e.requires.defeated === 'aeon'));
 });
 
-test('Schlafkammer: Szene löst den Kampf aus, Figur steht begehbar', () => {
+test('Schlafkammer: Szene löst den Kampf aus, Figur steht begehbar', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
   const m = MAPS.schlafkammer;
   assert.ok(m.events.some((e) => e.battle === 'schlafender'));
   const n = m.npcs.find((x) => x.trainer === 'schlafender');
@@ -55,7 +56,7 @@ test('Schlafkammer: Szene löst den Kampf aus, Figur steht begehbar', () => {
   assert.notEqual(m.rows[n.y][n.x], '^');
 });
 
-test('Nach der Liga: Vael in der Kristallhöhle wechselt den Text, Städte haben neue Stimmen', () => {
+test('Nach der Liga: Vael in der Kristallhöhle wechselt den Text, Städte haben neue Stimmen', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
   const vael = MAPS.kristallhoehle.npcs.filter((n) => n.look === 'magister');
   assert.equal(vael.length, 2);
   const sichtbar = (flags) => vael.filter((n) => (!n.until || !meets(flags, n.until)) && (!n.from || meets(flags, n.from)));
