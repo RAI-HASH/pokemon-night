@@ -43,6 +43,7 @@ import { SPAET_INNEN } from './innen-spaet.js';
 import { STORY_NPCS as MONSTER_NPCS, STORY_EVENTS as MONSTER_EVENTS } from '../story/story.js';
 import { GESCHICHTE_NPCS, GESCHICHTE_EVENTS as PROLOG_AKT1, GESCHICHTE_BOSS_ORTE as BOSS_ORTE_AKT1, GESCHICHTE_BOSSE } from '../story/geschichte.js';
 import { akteBauen } from '../../src/abenteuer/akte.js';
+import { AKT_ORTE } from '../story/akte.js';
 import { setzeRastfeuer } from '../../src/world/licht.js';
 import { questNpcs } from '../../src/systems/quests/quests.js';
 import { ARENEN } from './arenen.js';
@@ -147,6 +148,16 @@ for (const [id, evs] of Object.entries(STORY_EVENTS)) {
 }
 if (!MIT_MONSTERN) for (const [id, b] of Object.entries(GESCHICHTE_BOSS_ORTE)) if (MAPS[id] && !MAPS[id].boss) MAPS[id] = { ...MAPS[id], boss: b };   // Story-Bosse auch auf spät gebauten Karten
 // Rastfeuer in der Wildnis (Weltbuch 6b): rasten heilt, die Gegner kehren zurück (src/world/licht.js)
+if (!MIT_MONSTERN) {                                                   // Sperren und Schilder, die der neuen Geschichte folgen
+  for (const [id, o] of Object.entries(AKT_ORTE)) {
+    const m = MAPS[id];
+    if (!m) continue;
+    const warps = { ...m.warps };
+    for (const [k, w] of Object.entries(o.warps ?? {})) warps[k] = { ...warps[k], ...w };
+    const npcs = (m.npcs ?? []).filter((n) => !(o.ohneLeute ?? []).some(([x, y]) => n.x === x && n.y === y));
+    MAPS[id] = { ...m, warps, npcs, interact: { ...m.interact, ...o.interact } };
+  }
+}
 export const RASTFEUER = MIT_MONSTERN ? {} : setzeRastfeuer(MAPS, MONSTER_NPCS);
 export const UMBENANNT = MIT_MONSTERN ? [] : benenneUm(MAPS);
 

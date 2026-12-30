@@ -3,7 +3,7 @@
 
 import { AKTE } from '../../data/story/akte.js';
 
-const GANZE_KARTE = { x: 0, y: 0, w: 99, h: 99 };
+const GANZE_KARTE = { x: -9999, y: -9999, w: 99999, h: 99999 };   // bleibt die ganze Karte, auch wenn verlängerte Routen alles verschieben
 
 export function akteBauen(akte = AKTE) {
   const events = {}, bossOrte = {}, bosse = {};
@@ -11,12 +11,13 @@ export function akteBauen(akte = AKTE) {
   for (const a of akte) {
     let vorher = a.start;
     a.schritte.forEach((s, i) => {
-      dazu(s.karte, { id: s.id, area: GANZE_KARTE, requires: { flag: vorher }, lines: s.lines, ...(i === 0 ? { akt: a.akt } : {}) });
+      const bossHier = i === a.schritte.length - 1 && s.karte === a.boss.karte;   // Boss auf derselben Karte: gleich nach der Szene erscheinen lassen
+      dazu(s.karte, { id: s.id, area: GANZE_KARTE, requires: { flag: vorher }, lines: s.lines, ...(i === 0 ? { akt: a.akt } : {}), ...(bossHier ? { danach: 'gegner' } : {}) });
       vorher = `ev_${s.id}`;
     });
     const b = a.boss;
-    bossOrte[b.karte] = { flag: b.flag, name: b.name, nach: vorher };   // ohne x/y: steht am Platz, der am weitesten von den Türen weg ist
-    bosse[b.flag] = { strophe: b.strophe, muenzen: b.muenzen, gibt: b.gibt, text: b.text };
+    bossOrte[b.karte] = { flag: b.flag, name: b.name, nach: vorher, ...(b.treffer ? { treffer: b.treffer } : {}) };   // ohne x/y: steht am Platz, der am weitesten von den Türen weg ist
+    bosse[b.flag] = { strophe: b.strophe, muenzen: b.muenzen, gibt: b.gibt, waffe: b.waffe, text: b.text };
     dazu(a.ende.karte, { id: a.ende.id, area: GANZE_KARTE, requires: { flag: b.flag }, lines: a.ende.lines, akt: a.akt + 1 });
   }
   return { events, bossOrte, bosse };

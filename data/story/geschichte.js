@@ -92,7 +92,7 @@ export const GESCHICHTE_EVENTS = {
       lines: [
         'Ein geplünderter Zwergen-Handelsposten. In einer Kiste sitzt ein gefesselter Zwerg.',
         'Bosko|Na endlich! Die Goblins sind weg, haben alles mitgenommen außer mir. Beleidigend.',
-        'Bosko|Bosko heißt ich, Händler und Schmied. Hollerbrunn, sagst du? Dann zieh ich zu dir. Ich bau dir eine Schmiede.',
+        'Bosko|Bosko heiß ich, Händler und Schmied. Hollerbrunn, sagst du? Dann zieh ich zu dir und bau dir eine Schmiede.',
       ],
     },
   ],
@@ -132,7 +132,7 @@ export const GESCHICHTE_EVENTS = {
         'Grauwacht, die Grenzfeste. Söldner auf den Mauern, ein Händler, eine Kopfgeldtafel.',
         'Kettel|Läuter in Hollerbrunn? Dann ist es so weit. Mein Bruder Fenn trägt jetzt auch so eine Kapuze.',
         'Kettel|Nur der König in Hohenwall kann die Völker rufen. Der Nordweg ist gesperrt. Bleibt der Galgenweg zur Küste.',
-        'Kettel|Und noch was: Hallmar kennt deine Großmutter besser als du. Lies, was sie dir hinterlassen hat.',
+        'Du denkst an Hallmars Blick. Er kennt deine Großmutter besser als du. Lies, was sie dir hinterlassen hat.',
         'Ende von Akt I. Akt II: Salz und Verrat. Über den Galgenweg zur Salzbucht.',
       ],
     },
@@ -176,7 +176,7 @@ export const GESCHICHTE_BOSSE = {
       'Die erste Strophe des Hüterlieds wacht in dir auf! (Strophe 1 von 7)',
       'Rhea|Woher kennst du den Text?',
       'Du weißt es nicht. Das Lied schläft in deinem Blut.',
-      'Der Weg führt weiter durch den Kieselgrund nach Grauwacht.',
+      'Zurück durch den Raunwald. Von Hollerbrunn aus geht es weiter nach Grauwacht, der Grenzfeste.',
     ],
   },
 };

@@ -239,8 +239,9 @@ export class Game {
         const story = STORY_BOSSE[flag];
         if (story) {                                                        // Boss der Geschichte: eigener Text und Lohn
           this._geschichteLohn(story);
+          const legende = story.waffe?.[this.flags.klasse === 'magier' ? 1 : 0];   // legendäre Waffe für deine Klasse
           jingle();
-          this.dialog.open([...story.text, ...(story.muenzen ? [`+${story.muenzen} ${MONEY_NAME}`] : [])]);
+          this.dialog.open([...story.text, ...(story.muenzen ? [`+${story.muenzen} ${MONEY_NAME}`] : []), ...(legende ? waffeFinden(this.flags, legende, this.items) : [])]);
           this.save();
           return;
         }
@@ -250,7 +251,7 @@ export class Game {
         this.money += gold;
         const waffe = beute ? zufallsWaffe(this.flags, Math.random, flag === 'schlafkammer_boss' ? 3 : 2) : null;   // der Schlafende gibt die besten Waffen
         const geteilt = beute ? this._teilen({ muenzen: gold, items: beute.steine, waffe }) : null;
-        this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : ['Die Kammer wird still. Der Schlafende ruht jetzt für immer.']),
+        this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : [MIT_MONSTERN ? 'Die Kammer wird still. Der Schlafende ruht jetzt für immer.' : 'Die Gießgrube wird still. Das Erz der Glocke glüht nicht mehr.']),
           ...(beute ? ['Er hinterlässt funkelnde Edelsteine!', ...beute.zeilen, `+${gold} ${MONEY_NAME}`] : []),
           ...(waffe ? waffeFinden(this.flags, waffe, this.items) : []),
           ...(geteilt ? [`Gemeinsam-Glück: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`] : [])]);
@@ -320,7 +321,7 @@ export class Game {
         b.items[trophaeId(wa)] = 1;
         for (const [iid, n] of Object.entries(b.items)) this.items[iid] = (this.items[iid] ?? 0) + n;
         jingle();
-        this.dialog.open([`${wa.name} ist besiegt!`, `Sie hat ${wa.bewacht} bewacht. Jetzt gehört es dir.`, `+${gold} ${MONEY_NAME}`, ...Object.entries(b.items).map(([iid, n]) => `+${n} ${ITEMS[iid]?.name ?? iid}`), ...(b.waffe ? waffeFinden(this.flags, b.waffe, this.items) : [])]);
+        this.dialog.open([`${wa.name} ist besiegt!`, `${wa.name} hat ${wa.bewacht} bewacht. Der Weg dorthin ist jetzt frei.`, `+${gold} ${MONEY_NAME}`, ...Object.entries(b.items).map(([iid, n]) => `+${n} ${ITEMS[iid]?.name ?? iid}`), ...(b.waffe ? waffeFinden(this.flags, b.waffe, this.items) : [])]);
         this.save();
       };
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
@@ -869,9 +870,25 @@ export class Game {
 
   /** Rastfeuer: Herzen voll, Spiel gespeichert, die Gegner der Gegend kehren zurück (Weltbuch 6b). */
   _rasten() {
+    const nah = this.abenteuer?.gegner.some((g) => !g.tot && Math.hypot(g.fx - this.world.p.x, g.fy - this.world.p.y) < 3);
+    if (nah) return;                                                    // Gegner in der Nähe: A bleibt der Schlag
+    this.auswahl.open({
+      title: 'Am Rastfeuer rasten?',
+      rows: [{ label: 'Rasten', rasten: true }, { label: 'Weitergehen' }],
+      footer: 'Herzen voll und gespeichert, aber die Gegner kehren zurück.',
+      onWahl: (row) => { if (row.rasten) this._rastenJa(); },
+    });
+  }
+
+  _rastenJa() {
     this.dialog.open(['Ein Rastfeuer. Du setzt dich, wärmst die Hände und schläfst kurz ein.', 'Herzen voll, Spiel gespeichert. Aber die Wildnis schläft nicht: Die Gegner der Gegend sind zurück.'], () => {
-      this.abenteuer?.heilen();
-      this.abenteuer?.neueKarte(this.world);
+      const a = this.abenteuer;
+      const bleibt = (a?.funde ?? []).filter((f) => f.art !== 'herzteil' && !(f.art === 'truhe' && f.z != null));   // Beute am Boden (Boss-Container, Elite-Truhen) bleibt liegen
+      a?.heilen();
+      a?.neueKarte(this.world);
+      a?.funde.push(...bleibt);
+      const wa = this.abenteuer?.gegner.find((g) => g.waechter);           // auch der Wächter erholt sich am Feuer
+      if (wa) wa.kp = Math.min(wa.kpMax, Math.round(wa.kp + wa.kpMax * 0.25));
       jingle();
       this.save();
     });
@@ -880,8 +897,11 @@ export class Game {
   /** Glockenschlag (Weltbuch, Phase 3): alle 25 Minuten Spielzeit in der Wildnis schlägt die Glocke. Tote stehen auf, es wird kurz finster. */
   _glockeZaehlen(dt) {
     if (this.glockeDunkel > 0) this.glockeDunkel -= dt;
-    if (!this.abenteuer || !this.flags.set?.prolog_ende || this.battle || this.dialog.active || !istKampf(this.world.map.id) || this.world.map.dg) return;
-    this.flags.glockeT = (this.flags.glockeT ?? 0) + dt;
+    if (!this.abenteuer || !this.flags.set?.prolog_ende || this.battle || this.dialog.active || this.fade || this.pause.active || this.shop.active || this.heal || this.auswahl.active || this.profilOffen || !istKampf(this.world.map.id) || this.world.map.dg) return;
+    if (this.abenteuer.gegner.some((g) => g.boss)) { this.flags.glockeT = Math.min(this.flags.glockeT ?? 0, GLOCKE_ABSTAND - 30); return; }   // nicht mitten im Bosskampf
+    const vorher = this.flags.glockeT ?? 0;
+    this.flags.glockeT = vorher + dt;
+    if (vorher < GLOCKE_ABSTAND - 10 && this.flags.glockeT >= GLOCKE_ABSTAND - 10) this.banner?.show?.('Die Erde zittert …');   // 10 Sekunden Vorwarnung
     if (this.flags.glockeT < GLOCKE_ABSTAND) return;
     this.flags.glockeT = 0;
     this.flags.glocke = (this.flags.glocke ?? 0) + 1;
@@ -1270,6 +1290,7 @@ export class Game {
       if (this.pause.tippen((e.clientX - r.left) * (this.canvas.width / r.width), (e.clientY - r.top) * (this.canvas.height / r.height), this.T)) e.preventDefault();
       return;
     }
+    if (this.dialog.active && !this.battle && !this.fade && !this.auswahl.active) { this.input.presses.add('a'); e.preventDefault(); return; }   // Text antippen blättert weiter
     if (this.battle || this.fade || this.dialog.active || this.auswahl.active || this.pause.active || this.profilOffen || this.shop.active || this.dorf.platz) return;
     if (!this.world?.map?.dorf) return;
     const r = this.canvas.getBoundingClientRect();
@@ -1477,7 +1498,7 @@ export class Game {
     }
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera, this.world);   // Düsterwald-Stimmung (src/world/stimmung.js)
-    if (this.abenteuer) this._licht(ctx, canvas.width, canvas.height, T);   // Dunkelheit mit Lichtkreisen (src/world/licht.js)
+    if (this.abenteuer) this._licht(ctx, canvas.width, canvas.height, this.world.kamera?.T ?? this.weltT);   // Dunkelheit mit Lichtkreisen (src/world/licht.js)
     if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
     this.world.zeichneOben?.(ctx);                                   // Meister-Moment: Zauber leuchten über Tageszeit und Stimmung
     if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }

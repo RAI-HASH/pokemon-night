@@ -50,3 +50,36 @@ test('Ganze Geschichte im Schnelldurchlauf: jede Szene läuft der Reihe nach, je
     flags.set[`ev_${a.ende.id}`] = true;
   }
 });
+
+test('Fähre zur Grauinsel fährt nach der Salzbucht-Szene (der Kristallkern ist nicht mehr nötig)', () => {
+  const w = MAPS.salzbucht.warps['9,16'];
+  assert.equal(w.map, 'perlinsel');
+  assert.ok(!meetsOhneKampf({ set: {} }, w.requires));
+  assert.ok(meetsOhneKampf({ set: { ev_a2_salzbucht: true } }, w.requires));
+});
+
+test('Boss auf derselben Karte wie die letzte Szene erscheint gleich danach; Werkzeuge gibt es als Gegenstand', () => {
+  for (const a of AKTE) {
+    const letzte = a.schritte.at(-1);
+    const ev = STORY_EVENTS[letzte.karte].find((e) => e.id === letzte.id);
+    if (letzte.karte === a.boss.karte) assert.equal(ev.danach, 'gegner', a.boss.name);
+  }
+  for (const id of ['enterhaken', 'zwergenhacke', 'stilleband', 'seelenlaterne', 'kriegstrommel']) assert.equal(ITEMS[id]?.kind, 'key', id);
+});
+
+test('Große Bosse geben eine legendäre Waffe, die es wirklich gibt', async () => {
+  const { WAFFEN } = await import('../data/abenteuer/waffen.js');
+  let n = 0;
+  for (const a of AKTE) for (const w of a.boss.waffe ?? []) if (w) { assert.ok(WAFFEN[w], w); n++; }
+  assert.ok(n >= 10);
+});
+
+test('Akt-Szenen gelten auf der ganzen Karte, auch auf verlängerten Routen', () => {
+  for (const a of AKTE) for (const s of [...a.schritte, a.ende]) {
+    const m = MAPS[s.karte], ev = m.events.find((e) => e.id === s.id);
+    const h = m.rows.length, w = m.rows[0].length;
+    for (const [x, y] of [[0, 0], [w - 1, h - 1], [Math.floor(w / 2), Math.floor(h / 2)]]) {
+      assert.ok(x >= ev.area.x && y >= ev.area.y && x < ev.area.x + ev.area.w && y < ev.area.y + ev.area.h, `${s.karte}: ${s.id} bei ${x},${y}`);
+    }
+  }
+});

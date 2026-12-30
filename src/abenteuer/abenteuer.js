@@ -244,7 +244,7 @@ export class Abenteuer {
 
   /** Neue Karte betreten: Gegner verteilen, alte Funde weg. */
   neueKarte(world) {
-    for (const g of this.gegner ?? []) if (g.waechter && g.kp > 0) (this.flags.waechter ??= {})[g.waechter] = { kp: g.kp };   // Wächter heilt nicht, wenn du gehst
+    for (const g of this.gegner ?? []) if (g.waechter && g.kp > 0) (this.flags.waechter ??= {})[g.waechter] = { kp: g.kp, t: Date.now() };   // Wächter merkt sich sein Leben und heilt langsam (10 % je Stunde)
     this._spieler = world.p;
     this._trefferPuffer = [];                                             // Treffer der alten Karte nicht mehr schicken
     this.gegner = [];
@@ -278,6 +278,7 @@ export class Abenteuer {
       const [bx, by] = m.boss.x != null ? [m.boss.x, m.boss.y] : this._fernsterPlatz(world);   // Akt-Bosse: weit weg von den Türen
       const b = this._neu(m.boss.art ?? 'boss', bx, by);
       if (m.boss.name) b.name = m.boss.name;
+      if (m.boss.treffer) b.kp = b.kpMax = bossLeben(this._ws, m.boss.treffer);   // z. B. der Glockenherr hält länger durch
       this.gegner.push(b);
     }
     const leer = !!this.dgLeer?.(m);                                     // Dungeon: in diesem Lauf schon besiegt
@@ -331,13 +332,15 @@ export class Abenteuer {
     const n0 = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
     const n = nacht ? Math.round(n0 * 1.6) + 1 : n0;
     const arten = [...this._artenFuer(m, stufe), ...(nacht ? ['geist', 'geist', 'geist'] : [])];   // Weltbuch 6a: Region und Ortstext bestimmen, wer dort lebt
+    let eliten = 0;
     for (let i = 0; i < n && felder.length; i++) {
       const [x, y] = felder.splice(Math.floor(rnd() * felder.length), 1)[0];
       const art = arten[Math.floor(rnd() * arten.length)];
       if (Math.abs(x - world.p.x) + Math.abs(y - world.p.y) < 6) continue;   // nicht direkt neben dir
       const g = this._neu(art, x, y, stufe, this._ws + (nacht ? 1 : 0));   // nachts eine Weltstufe mehr
       g.id = `${m.id}:${i}`;
-      if (rnd() < (0.06 + stufe * 0.02) * (nacht ? 2 : 1)) { g.elite = true; g.kp = g.kpMax = gegnerLeben(g.art, g.ws, true); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
+      const eliteFrei = eliten < (nacht ? 2 : 1) && this.flags.eliteWeg?.[g.id] !== z;   // Weltbuch 6b: 1–2 je Karte, besiegt bleibt besiegt bis zum nächsten Abschnitt
+      if (eliteFrei && rnd() < (0.06 + stufe * 0.02) * (nacht ? 1.5 : 1)) { eliten++; g.elite = true; g.kp = g.kpMax = gegnerLeben(g.art, g.ws, true); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
       this.gegner.push(g);
     }
     this._rudel(m);                                                      // Wolfsrudel: einer ist der Alpha
@@ -420,9 +423,9 @@ export class Abenteuer {
     const [x, y] = this._fernsterPlatz(world);
     if (x == null) return;
     const b = this._neu('boss', x, y, 5, wa.ws);
-    b.kp = b.kpMax = bossLeben(wa.ws, WAECHTER_TREFFER);
-    const rest = this.flags.waechter?.[wa.id]?.kp;
-    if (rest > 0) b.kp = Math.min(b.kpMax, rest);
+    b.kp = b.kpMax = bossLeben(wa.lebenWs ?? Math.min(wa.ws, wa.akt + 1), WAECHTER_TREFFER);   // Leben nach der Ausrüstung seines Akts, Schaden nach ws
+    const alt = this.flags.waechter?.[wa.id];
+    if (alt?.kp > 0) b.kp = Math.min(b.kpMax, Math.round(alt.kp + b.kpMax * 0.1 * Math.max(0, (Date.now() - (alt.t ?? Date.now())) / 3600000)));
     b.name = wa.name; b.waechter = wa.id; b.id = `${world.map.id}:waechter`;
     this.gegner.push(b);
     this.onWaechterDa?.(wa);
@@ -443,14 +446,14 @@ export class Abenteuer {
     return best;
   }
 
-  /** Glockenschlag: Tote brechen um dich herum aus dem Boden (3 bis 6 Felder weit). Gibt die Zahl zurück. */
+  /** Glockenschlag: Tote brechen um dich herum aus dem Boden (4 bis 7 Felder weit). Gibt die Zahl zurück. */
   glockenschlag(world) {
     const p = world.p, plaetze = [];
-    for (let y = p.y - 6; y <= p.y + 6; y++) {
-      for (let x = p.x - 6; x <= p.x + 6; x++) {
+    for (let y = p.y - 7; y <= p.y + 7; y++) {
+      for (let x = p.x - 7; x <= p.x + 7; x++) {
         const d = Math.abs(x - p.x) + Math.abs(y - p.y);
         const t = world.tileAt(x, y);
-        if (d < 3 || d > 6 || !t || t.solid || t.requires || t.hazard || t.ledge || blockiert(world, x, y, true)) continue;
+        if (d < 4 || d > 7 || !t || t.solid || t.requires || t.hazard || t.ledge || blockiert(world, x, y, true)) continue;
         plaetze.push([x, y]);
       }
     }
@@ -547,9 +550,10 @@ export class Abenteuer {
     const art = kugelArt(st);                                              // 1 bis 5 Kugeln, ab 5 verfolgen sie, ab 10 zerplatzen sie, ab 15 Kettenblitze
     if (!sternenherz(this, hx, hy, winkel) && !zauberWirken(this, world, hx, hy, winkel, w, st, art, 1 + stufenSchaden(st) + this._bonus(), 1 + wachstum(st) * 0.4 + (w.reich ?? 0) * 0.6)) {   // Meisterstufe: jeder vierte Zauber ist ein Sternenherz; manche Stäbe zaubern statt Kugeln Stacheln, Blitze, Strahlen oder Lachen
       const breite = art.n === 1 ? 0 : 0.14 + art.n * 0.05;
+      const getroffen = new Set();                                         // jeder Gegner nur einmal je Zauber, auch bei mehreren Kugeln
       for (let i = 0; i < art.n; i++) {
         const a = winkel + (art.n === 1 ? 0 : -breite + (2 * breite * i) / (art.n - 1));
-        this.geschosse.push({ art: 'kugel', x: hx, y: hy, vx: Math.cos(a) * KUGEL_TEMPO, vy: Math.sin(a) * KUGEL_TEMPO, t: 0, r: 0.3 + wachstum(st) * 0.22 + (w.reich ?? 0) * 0.5, schaden: 1 + stufenSchaden(st) + this._bonus(), element: w.element, farbe: w.farben, getroffen: new Set(), such: art.such, platzt: art.platzt, kette: art.kette, stufe: st, rang: rangVon(st), spur: [], form: w.geschossForm, spurForm: w.spur });
+        this.geschosse.push({ art: 'kugel', x: hx, y: hy, vx: Math.cos(a) * KUGEL_TEMPO, vy: Math.sin(a) * KUGEL_TEMPO, t: 0, r: 0.3 + wachstum(st) * 0.22 + (w.reich ?? 0) * 0.5, schaden: 1 + stufenSchaden(st) + this._bonus(), element: w.element, farbe: w.farben, getroffen, such: art.such, platzt: art.platzt, kette: art.kette, stufe: st, rang: rangVon(st), spur: [], form: w.geschossForm, spurForm: w.spur });
       }
     }
     this.wurf = { t: 0, winkel };
@@ -671,7 +675,7 @@ export class Abenteuer {
     const [px, py] = this._mitte(p);
     const st = this._stufe ?? 1, n = k.n === 50 ? 8 : k.n === 25 ? 5 : 3;
     for (let i = 0; i < n; i++) this.funde.push({ x: px - 0.5 + Math.cos(i * 1.3) * 1.2, y: py - 0.4 + Math.sin(i * 1.3) * 0.9, art: 'muenze', wert: Math.max(1, Math.round(st * (k.n / 10))), t: 0 });
-    if (k.n >= 25) this.funde.push({ x: px - 0.5, y: py - 1.4, art: 'herz', t: 0 });
+    if (k.n >= 25 && (this._ws ?? 1) <= HERZ_BIS_WS) this.funde.push({ x: px - 0.5, y: py - 1.4, art: 'herz', t: 0 });   // später keine Gratis-Herzen
     this.ringe.push({ x: px, y: py, t: 0, dauer: 0.5, gross: 2.2, farbe: '#ffd040' });
     this.zahlen.push({ x: px, y: py - 1.2, n: `Kombo ×${k.n}!`, t: 0, farbe: '#ffd040', stark: true, meister: k.n >= 50, vx: 0, klein: !!this.kunstHimmel || this.ueberDemLicht() });   // in der Meisterkunst klein
     this.ton('kombo');
@@ -1347,7 +1351,7 @@ export class Abenteuer {
     if (g.kp > 0) { this.ton(o.stark ? 'rumms' : 'treffer'); if (g.boss) this.wackeln = Math.max(this.wackeln, 0.18); return; }
     this.stopp = Math.max(this.stopp, 0.1);
     this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.35, gross: 1.5, farbe: '#ffe8a0' });
-    if (!o.fern) this.onGegnerWeg?.(g.boss ? 'boss' : g.id);
+    if (!o.fern) this.onGegnerWeg?.(g.boss && !g.waechter ? 'boss' : g.id);   // Wächter mit eigener Kennung, sonst trifft es beim Mitspieler den falschen Boss
     if (!o.fern) { this.serie = (this.serie ?? 0) + 1; if (this.serie === 10 || this.serie === 25 || this.serie === 50) this._serieMeldung(); }
     if (!o.fern) this.onBesiegt?.(g);                                     // Kopfgelder, Pech-Schutz (game.js)
     this.gegner.splice(this.gegner.indexOf(g), 1);
@@ -1379,6 +1383,7 @@ export class Abenteuer {
       this._wolke(g.fx, g.fy, f1, 7);
       this._wolke(g.fx, g.fy, f2, 5);
       this._fallenLassen(Math.round(g.fx), Math.round(g.fy), 0.3, g.elite ? 1 : 0.3, g.elite ? 10 : 0);   // Weltbuch 10b: 30 % Münzen, Elite sicher
+      if (g.elite && g.id && this.zyklus) (this.flags.eliteWeg ??= {})[g.id] = this.zyklus();   // nicht beim Rasten gleich wieder da
       if (g.elite) { this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'truhe', z: null, stufe: this._stufe ?? 1, sorte: this.zufall() < 0.25 ? 'gold' : 'silber', t: 0 }); this.ton('bereit'); }
       this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art, g.elite);
       this._material(Math.round(g.fx), Math.round(g.fy), g, world.map.id);

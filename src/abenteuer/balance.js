@@ -24,8 +24,9 @@ export function bossLeben(ws, treffer = BOSS_TREFFER) {
 
 /** Akt 0 (Prolog) bis 10 (Endspiel): gesetzt durch die Geschichte (flags.akt) oder aus der stärksten besuchten Gegend. */
 export function aktVon(flags) {
-  let ws = 1;                                                            // alte Spielstände: die stärkste besuchte Gegend zählt auch
-  for (const id of Object.keys(flags?.visited ?? {})) if (WELT[id]?.ws > ws) ws = WELT[id].ws;
+  let ws = 1;                                                            // nur alte Spielstände (ohne neue Geschichte): die stärkste besuchte Gegend zählt auch
+  const alt = !Number.isFinite(flags?.akt) && !flags?.set?.prolog_nacht;
+  if (alt) for (const id of Object.keys(flags?.visited ?? {})) if (WELT[id]?.ws > ws) ws = WELT[id].ws;
   return Math.max(0, Math.min(10, Math.max(Number.isFinite(flags?.akt) ? flags.akt : 0, ws - 1)));
 }
 

@@ -268,7 +268,7 @@ test('Jeder Schlüssel ist wirklich nötig: ohne ihn bleibt das Ziel zu', () => 
     ['ruinenschluessel1', ['aeternum', 'nachtgipfel']],
     ['ruinenschluessel2', ['aeternum']],
     ['ruinenschluessel3', ['aeternum']],
-    ['floss', ['voltburg', 'perlinsel']],
+    ['floss', MIT_MONSTERN ? ['voltburg', 'perlinsel'] : ['voltburg']],   // im Abenteuer fährt die Fähre zur Grauinsel nach der Szene in Salzbucht (data/story/akte.js)
     ['leuchtkristall', ['bergwerk']],
   ];
   for (const [ability, maps] of need) {

@@ -8,40 +8,52 @@ import { istKampf, weltVon } from '../abenteuer/welt.js';
 export function dunkelheit(map, nacht = 0, glocke = 0, laterne = false) {
   if (!map || map.indoor && !map.cave && !map.dungeon) return 0;
   const tiefer = Math.min(0.12, glocke * 0.02);                         // jeder Glockenschlag macht die Nächte etwas dunkler
-  if (map.cave || map.dungeon) return (laterne ? 0.42 : 0.62) + tiefer;
+  if (map.cave || map.dungeon) return (laterne ? 0.3 : 0.48) + tiefer;    // Höhlen sind schon dunkel gemalt (world.js), hier nur noch etwas dazu
   if (!istKampf(map.id)) return 0.3 * nacht;                            // Zuflucht: Laternen und Fenster leuchten
-  return Math.min(0.86, (0.72 + tiefer) * nacht);
+  return Math.min(0.72, (0.58 + tiefer) * nacht);                      // kommt zur Nachtfärbung (atmosphere.js) dazu: Wege bleiben erkennbar
 }
 
 /** Radius deines Lichtkreises in Feldern. */
 export const lichtRadius = (laterne = false) => (laterne ? 4.6 : 3);
 
-let leinwand = null;
+let leinwand = null, lctx = null;
+const TEIL = 4;   // Dunkelheit in 1/4 Kantenlänge malen (1/16 der Pixel), die Ränder sind ohnehin weich
 
 /**
  * Malt die Dunkelheit über die Welt und schneidet Lichtkreise hinein.
  * lichter: [{ x, y, r, warm? }] in Bildschirmpixeln (r = Radius in Pixeln). warm = Feuer (orange Schimmer).
  */
 export function zeichneLicht(ctx, W, H, staerke, lichter, time = 0) {
-  if (staerke <= 0.02 || !W || !H) return;
-  if (!leinwand || leinwand.width !== W || leinwand.height !== H) {
-    leinwand = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  if (staerke <= 0.02 || !W || !H) {
+    if (leinwand?.width) { leinwand.width = leinwand.height = 0; }      // Speicher freigeben, solange es hell ist
+    return;
   }
-  const x = leinwand.getContext('2d');
+  const w = Math.ceil(W / TEIL), h = Math.ceil(H / TEIL);
+  if (!leinwand || leinwand.width !== w || leinwand.height !== h) {
+    leinwand ??= document.createElement('canvas');                      // normale Zeichenfläche: läuft auch auf älteren iPhones
+    leinwand.width = w; leinwand.height = h;
+    lctx = leinwand.getContext('2d');
+  }
+  const x = lctx;
+  if (!x) return;
   x.globalCompositeOperation = 'source-over';
   x.clearRect(0, 0, W, H);
   x.fillStyle = `rgba(6,8,22,${Math.min(0.92, staerke)})`;
-  x.fillRect(0, 0, W, H);
+  x.fillRect(0, 0, w, h);
   x.globalCompositeOperation = 'destination-out';                     // Lichtkreise ausschneiden
   for (const l of lichter) {
-    const r = l.r * (l.warm ? 1 + 0.04 * Math.sin(time * 9 + l.x) : 1); // Feuer flackert
-    const g = x.createRadialGradient(l.x, l.y, r * 0.3, l.x, l.y, r);
+    const r = l.r * (l.warm ? 1 + 0.04 * Math.sin(time * 9 + l.x) : 1) / TEIL; // Feuer flackert
+    const lx = l.x / TEIL, ly = l.y / TEIL;
+    const g = x.createRadialGradient(lx, ly, r * 0.3, lx, ly, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g;
-    x.beginPath(); x.arc(l.x, l.y, r, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.arc(lx, ly, r, 0, Math.PI * 2); x.fill();
   }
-  ctx.drawImage(leinwand, 0, 0);
+  const glatt = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(leinwand, 0, 0, W, H);
+  ctx.imageSmoothingEnabled = glatt;
   for (const l of lichter) {                                            // warmer Schein um Feuer
     if (!l.warm) continue;
     const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r * 0.8);

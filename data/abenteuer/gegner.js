@@ -48,7 +48,7 @@ export const WAECHTER = [
   { id: 'alter_frost', name: 'Alter Frost', karte: 'eiswindweg', akt: 8, ws: 10, trophae: 'Weißer Stoßzahn', bewacht: 'den Herdenfriedhof der Mammuts' },
   { id: 'gruva', name: 'Gruva, die Trollmutter', karte: 'gletscherspalte_2', akt: 8, ws: 11, trophae: 'Trollmutterhauer', bewacht: 'den Kronschatz von Reifhammer' },
   { id: 'fahlhals', name: 'Fahlhals', karte: 'sternenpfad', akt: 9, ws: 11, trophae: 'Schwarzer Fang', bewacht: 'ein Drachengelege' },
-  { id: 'schlackenchor', name: 'Der Schlackenchor', karte: 'schlafkammer', akt: 10, ws: 12, trophae: 'Sterneneisenschlacke', bewacht: 'Ondraks Schwert und den ersten Klöppel' },
+  { id: 'schlackenchor', name: 'Der Schlackenchor', karte: 'schlafkammer', akt: 9, ws: 12, lebenWs: 12, trophae: 'Sterneneisenschlacke', bewacht: 'Ondraks Schwert und den ersten Klöppel' },
 ];
 
 /** Ein Wächter hat etwa so viele Treffer Leben (Weltbuch 6c). */
