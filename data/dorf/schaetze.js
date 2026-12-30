@@ -16,6 +16,11 @@ export const BEUTE = {
   schatten: { chance: 0.05, steine: ['edel_topas', 'edel_rubin'] },
   hopser: { chance: 0.05, steine: ['edel_topas', 'edel_smaragd'] },
   spucker: { chance: 0.07, steine: ['edel_saphir', 'edel_amethyst'] },
+  spinne: { chance: 0.05, steine: ['edel_amethyst', 'edel_smaragd'] },
+  wolf: { chance: 0.05, steine: ['edel_topas', 'edel_rubin'] },
+  ork: { chance: 0.06, steine: ['edel_rubin', 'edel_saphir'] },
+  goblin: { chance: 0.06, steine: ['edel_topas', 'edel_saphir'] },
+  geist: { chance: 0.05, steine: ['edel_saphir', 'edel_amethyst'] },
   gras: { chance: 0.02, steine: ['edel_topas', 'edel_smaragd'] },
 };
 export const STERNSPLITTER_CHANCE = 0.04;   // so oft ist ein Edelstein von einem Gegner stattdessen ein Sternsplitter

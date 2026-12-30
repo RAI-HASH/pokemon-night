@@ -9,12 +9,16 @@ export const WS_LEBEN = [0, 3, 8, 12, 18, 21, 27, 30, 36, 42, 48, 55, 66];
 /** Schaden eines Skelettkriegers je Weltstufe (Index = WS, in halben Herzen). */
 export const WS_SCHADEN = [0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 6];
 
-/** Gegnerfamilien: Faktor auf Leben und Schaden (die heutigen Arten; neue Familien kommen mit Etappe 2). */
+/** Gegnerfamilien: Faktor auf Leben und Schaden (Weltbuch 10c). */
 export const FAMILIEN = {
   schatten: { name: 'Skelettkrieger', leben: 1, schaden: 1 },
   hopser: { name: 'Skelettspringer', leben: 0.7, schaden: 1 },
   spucker: { name: 'Läuter', leben: 0.7, schaden: 1 },
   geist: { name: 'Nachtgeist', leben: 0.5, schaden: 1 },
+  spinne: { name: 'Riesenspinne', leben: 0.6, schaden: 1 },
+  wolf: { name: 'Schattenwolf', leben: 0.8, schaden: 1 },
+  ork: { name: 'Ork', leben: 1.4, schaden: 1.2 },
+  goblin: { name: 'Goblin', leben: 0.6, schaden: 0.8 },
 };
 
 /** Elite: dreifaches Leben, ein halbes Herz mehr Schaden. */

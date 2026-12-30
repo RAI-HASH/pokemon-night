@@ -9,6 +9,7 @@
 
 import { DORF_ITEMS } from '../dorf/bauplaene.js';
 import { MATERIALIEN } from '../abenteuer/material.js';
+import { WAECHTER, trophaeId } from '../abenteuer/gegner.js';
 
 export const ITEMS = {
   heiltrank: { name: 'Heiltrank', kind: 'heal', heal: 20, price: 40, desc: 'Gibt 20 KP zurück.' },
@@ -40,5 +41,6 @@ export const ITEMS = {
 
 Object.assign(ITEMS, DORF_ITEMS);   // Saat, Ernte, Erz ... aus dem Heimatdorf (data/dorf/bauplaene.js)
 for (const [id, m] of Object.entries(MATERIALIEN)) ITEMS[id] ??= { name: m.name, kind: 'material', wert: m.wert, desc: `${m.desc} Für: ${m.zweck}.` };   // Abenteuer-Material (Weltbuch 10b)
+for (const w of WAECHTER) ITEMS[trophaeId(w)] ??= { name: w.trophae, kind: 'material', wert: 200, desc: `Trophäe von ${w.name}. Für die Runenschmiede.` };   // Wächter-Trophäen (Weltbuch 6c)
 
 export const MONEY_NAME = 'Münzen';

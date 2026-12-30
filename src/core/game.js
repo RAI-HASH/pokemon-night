@@ -43,6 +43,8 @@ import { ABILITIES } from '../../data/world/abilities.js';
 import { meets, meetsOhneKampf } from '../world/gates.js';
 import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
 import { GESCHICHTE_BOSSE, ODA_ABSCHIED } from '../../data/story/geschichte.js';
+import { WAECHTER, trophaeId } from '../../data/abenteuer/gegner.js';
+import { aktVon } from '../abenteuer/balance.js';
 import { istKampf } from '../abenteuer/welt.js';
 import { Abenteuer } from '../abenteuer/abenteuer.js';
 import { Dungeon } from '../abenteuer/dungeon.js';
@@ -301,6 +303,22 @@ export class Game {
         const geteilt = this._teilen({ muenzen: b.muenzen, items: b.items, waffe: b.waffe });
         if (geteilt) zeilen.push(`Gemeinsam-Glück für ${this.online.freund()?.name ?? 'deinen Mitspieler'}: ${beuteText(geteilt)}.`);
         if (b.waffe || sorte !== 'holz') { jingle(); this.dialog.open(zeilen); } else this.dorf.meldung(zeilen.join('  '));
+        this.save();
+      };
+      this.abenteuer.onWaechterDa = (wa) => {                     // Warnung: Hier haust ein Wächter (Weltbuch 6c)
+        const akt = aktVon(this.flags);
+        this.dorf.meldung(`Kratzspuren und Knochen … Hier haust ${wa.name}. ${akt < wa.akt ? `Kehr um! Erst ab Akt ${wa.akt}.` : 'Du bist stark genug.'}`);
+      };
+      this.abenteuer.onWaechter = (id) => {                         // Wächter besiegt: Goldtruhe, Trophäe, viele Münzen
+        const wa = WAECHTER.find((w) => w.id === id);
+        if (!wa) return;
+        const b = truheBeute(Math.ceil(wa.ws / 2), this.flags, Math.random, 'gold', regionVon(this.world.map.id));
+        const gold = b.muenzen + 100 * wa.ws;
+        this.money += gold;
+        b.items[trophaeId(wa)] = 1;
+        for (const [iid, n] of Object.entries(b.items)) this.items[iid] = (this.items[iid] ?? 0) + n;
+        jingle();
+        this.dialog.open([`${wa.name} ist besiegt!`, `Sie hat ${wa.bewacht} bewacht. Jetzt gehört es dir.`, `+${gold} ${MONEY_NAME}`, ...Object.entries(b.items).map(([iid, n]) => `+${n} ${ITEMS[iid]?.name ?? iid}`), ...(b.waffe ? waffeFinden(this.flags, b.waffe, this.items) : [])]);
         this.save();
       };
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };

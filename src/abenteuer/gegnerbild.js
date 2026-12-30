@@ -4,6 +4,8 @@
 //   Boss        = Knochenritter: doppelt so groß, Hörnerhelm, Brustpanzer, Schulterplatten, Großschwert
 // Gezeichnet wird in 16x16 „Kunstpixeln“ pro Feld; links/rechts ist gespiegelt.
 
+import { spinne, wolf, ork, goblin } from './tierbild.js';
+
 const OUT = '#1d1a2e';
 const sterne = (rect, benommen, time) => { if (benommen) for (let i = 0; i < 3; i++) { const w = time * 5 + (i * Math.PI * 2) / 3; rect(7.5 + Math.cos(w) * 5, -3 + Math.sin(w) * 1.2, 1, 1, '#ffe060'); } };
 const KNOCHEN = '#ece6d6', KNOCHEN_DUNKEL = '#b3a88f', HOEHLE = '#2a2238';
@@ -17,14 +19,14 @@ export const BILD = {
 };
 
 /** Farbe der Teilchen, wenn ein Gegner zerfällt. */
-export const ZERFALL = { boss: ['#ece6d6', '#e8c040'], schatten: ['#ece6d6', '#b3a88f'], hopser: ['#ece6d6', '#8a5a2a'], spucker: ['#7a56b0', '#ff6ad5'], geist: ['#9ab0e8', '#e0f0ff'], flammenschaedel: ['#ff8a20', '#efe6d0'], daemonenfuerst: ['#ff3a5a', '#2a0a14'] };
+export const ZERFALL = { spinne: ['#4a3428', '#c8302a'], wolf: ['#5c5c6a', '#8c8c9c'], ork: ['#5e8a3a', '#6a4628'], goblin: ['#9aaa44', '#7a5a3a'], boss: ['#ece6d6', '#e8c040'], schatten: ['#ece6d6', '#b3a88f'], hopser: ['#ece6d6', '#8a5a2a'], spucker: ['#7a56b0', '#ff6ad5'], geist: ['#9ab0e8', '#e0f0ff'], flammenschaedel: ['#ff8a20', '#efe6d0'], daemonenfuerst: ['#ff3a5a', '#2a0a14'] };
 
 /**
  * Zeichnet einen Gegner. ox/oy = linke obere Ecke des Feldes in Bildschirmpixeln.
  * schritt = Laufbild (0/1), aua = blitzt weiß, zauber = 0..1 (Magier lädt einen Zauber auf),
  * benommen = Boss ist nach dem Aufprall benommen (graue Augen, Sternchen), wut = Boss holt aus (Augen glühen heller).
  */
-export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuft = false, aua = false, zauber = 0, time = 0, hoch = 0, benommen = false, wut = false, zustand = 'ruhe', anteil = 1 } = {}) {
+export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuft = false, aua = false, zauber = 0, time = 0, hoch = 0, benommen = false, wut = false, zustand = 'ruhe', anteil = 1, alpha = false } = {}) {
   const boss = art === 'boss' || art === 'flammenschaedel' || art === 'daemonenfuerst';
   const u = (T / 16) * (boss ? 2 : 1);                             // Boss: doppelt so groß, um sein Feld herum nach oben gewachsen
   if (boss) { ox -= T / 2; oy -= T * 0.85; }
@@ -45,6 +47,10 @@ export function zeichneGegnerBild(ctx, art, ox, oy, T, dir, { schritt = 0, laeuf
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(Math.round(ox + 4 * u), Math.round(oy + (14 + hoch * 7) * u), Math.ceil(8 * u), Math.ceil(2 * u));
 
+  if (art === 'spinne') { spinne(rect, fx, dir, schritt, laeuft, time); return sterne(rect, benommen, time); }
+  if (art === 'wolf') { wolf(rect, fx, dir, seite, schritt, laeuft, time, alpha); return sterne(rect, benommen, time); }
+  if (art === 'ork') { ork(rect, fx, dir, seite, schritt, laeuft); return sterne(rect, benommen, time); }
+  if (art === 'goblin') { goblin(rect, fx, dir, seite, schritt, laeuft, zauber); return sterne(rect, benommen, time); }
   if (art === 'spucker') return magier(rect, umriss, fx, B, dir, seite, schritt, laeuft, zauber, time);
   if (art === 'geist') { ctx.globalAlpha = 0.78 + 0.12 * Math.sin(time * 7 + ox); geist(rect, fx, dir, seite, time); ctx.globalAlpha = 1; return; }
   if (art === 'flammenschaedel') { schaedel(rect, time, wut, zustand, anteil); return sterne(rect, benommen, time); }

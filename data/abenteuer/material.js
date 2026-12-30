@@ -30,6 +30,10 @@ export const FAMILIEN_MATERIAL = {
   hopser: ['knochenstaub'],
   spucker: ['glockenbronze', 'runenstaub'],
   geist: ['seelenfunke'],
+  spinne: ['spinnenseide'],
+  wolf: ['rohleder'],
+  ork: ['orkeisen'],
+  goblin: ['orkeisen', 'rohleder'],
 };
 
 /** Gebietsmaterial je Region (data/world/weltbuch.js): in Truhen 1–3, Elite 25 %. */

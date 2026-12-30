@@ -41,6 +41,9 @@ import { gegnerLeben, gegnerSchaden, bossLeben } from './balance.js';
 import { materialWurf } from './material.js';
 import { MATERIALIEN } from '../../data/abenteuer/material.js';
 import { PROLOG_NACHT } from '../../data/story/geschichte.js';
+import { GEBIET_GEGNER, WORT_GEGNER, RUDEL_WORT, WAECHTER, WAECHTER_TREFFER } from '../../data/abenteuer/gegner.js';
+
+const WAECHTER_AUF = Object.fromEntries(WAECHTER.map((w) => [w.karte, w]));
 import { KAMMER_WS, HERZ_BIS_WS, RAUB_PAUSE, GIER_MAX } from '../../data/abenteuer/balance.js';
 import { effekteTick, schlagStufe, wirbelStufe, sprintSpur, sprintEnde, sprintBeginn, schildBlock, schildEnde, kugelArt, sternenherz, kugelTreffer, felsArt, weltenbrecher, felsEinschlag, altStufe, rangVon, stufenSchaden, wachstum, meisterBereit, MEISTER_LADEN, blitzlicht, blitzAbklingen } from './stufen.js';
 import { zeichneEffekt, zeichneBodenEffekt, zeichneAbdunkeln, zeichneBlitzlicht, zeichneBanner, BODEN_EFFEKTE } from './stufenbild.js';
@@ -100,6 +103,11 @@ export const GEGNER_ARTEN = {
   spucker: { kp: 2, tempo: 1.3, schaden: 1, farbe: '#6a3a4a', augen: '#ff9a60' },
   boss: { kp: BOSS_KP, tempo: 0.9, schaden: 2, farbe: '#4a3a6a', augen: '#ff5050', gross: 2, name: 'Knochenritter' },
   geist: { kp: 3, tempo: 2.2, schaden: 1, farbe: '#5a6aa0', augen: '#a0f0ff' },                // Nachtgeist: schwebt im Bogen auf dich zu (nachts draußen, im Dungeon)
+  // Familien aus dem Weltbuch (6a): wie = verhält sich wie diese Art (Bilder: src/abenteuer/tierbild.js)
+  spinne: { kp: 2, tempo: 5.8, schaden: 1, wie: 'hopser', name: 'Riesenspinne' },              // springt dich an
+  wolf: { kp: 2, tempo: 3.1, schaden: 1, stoss: true, wie: 'schatten', name: 'Schattenwolf' },  // schnell, setzt zum Sprung an
+  ork: { kp: 2, tempo: 1.5, schaden: 1, stoss: true, wie: 'schatten', name: 'Ork' },            // langsam, zäh, schlägt hart
+  goblin: { kp: 2, tempo: 1.9, schaden: 1, wie: 'spucker', name: 'Goblin' },                    // wirft Speere aus der Ferne
   // Bosse im Dungeon der zehn Kammern (data/maps/dungeon.js)
   flammenschaedel: { kp: 60, tempo: 1.2, schaden: 2, gross: 2, boss: true, name: 'Ignar, der Flammenschädel' },
   daemonenfuerst: { kp: 140, tempo: 1.35, schaden: 3, gross: 2, boss: true, name: 'Vorgrimm, Fürst der Kammern' },
@@ -236,6 +244,7 @@ export class Abenteuer {
 
   /** Neue Karte betreten: Gegner verteilen, alte Funde weg. */
   neueKarte(world) {
+    for (const g of this.gegner ?? []) if (g.waechter && g.kp > 0) (this.flags.waechter ??= {})[g.waechter] = { kp: g.kp };   // Wächter heilt nicht, wenn du gehst
     this._spieler = world.p;
     this._trefferPuffer = [];                                             // Treffer der alten Karte nicht mehr schicken
     this.gegner = [];
@@ -289,6 +298,7 @@ export class Abenteuer {
       return;
     }
     const wb = weltVon(m.id);
+    if (!m.dg) this._waechter(world);                                    // Wächter (auch auf ruhigen Karten)
     if (this.prologNacht(m.id)) {                                         // Prolog: die Nacht der Knochen in Hollerbrunn
       for (const [art, x, y] of PROLOG_NACHT.gegner) { const g = this._neu(art, x, y, 1, 1); g.id = `${m.id}:p${x}:${y}`; this.gegner.push(g); }
       return;
@@ -319,7 +329,7 @@ export class Abenteuer {
     const stufe = Math.min(6, gefahr(m) + (nacht ? 1 : 0));              // weiter draußen: mehr und stärkere Gegner
     const n0 = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
     const n = nacht ? Math.round(n0 * 1.6) + 1 : n0;
-    const arten = [...(stufe >= 3 ? ['schatten', 'schatten', 'hopser', 'spucker', 'spucker'] : ['schatten', 'schatten', 'hopser', 'spucker']), ...(nacht ? ['geist', 'geist', 'geist'] : [])];
+    const arten = [...this._artenFuer(m, stufe), ...(nacht ? ['geist', 'geist', 'geist'] : [])];   // Weltbuch 6a: Region und Ortstext bestimmen, wer dort lebt
     for (let i = 0; i < n && felder.length; i++) {
       const [x, y] = felder.splice(Math.floor(rnd() * felder.length), 1)[0];
       const art = arten[Math.floor(rnd() * arten.length)];
@@ -329,6 +339,7 @@ export class Abenteuer {
       if (rnd() < (0.06 + stufe * 0.02) * (nacht ? 2 : 1)) { g.elite = true; g.kp = g.kpMax = gegnerLeben(g.art, g.ws, true); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
       this.gegner.push(g);
     }
+    this._rudel(m);                                                      // Wolfsrudel: einer ist der Alpha
     if (z != null && m.encounters && !m.indoor && !this.flags.truhen?.[m.id]?.includes?.(z)) this._truheSetzen(world, gesaet(`truhe:${m.id}:${z}`), z, stufe);
   }
 
@@ -369,6 +380,68 @@ export class Abenteuer {
   }
 
   /** Schaden eines Gegners an dir (halbe Herzen): weiter draußen trifft es härter. */
+  /** Welche Arten auf dieser Karte leben: Region (data/abenteuer/gegner.js) plus Wörter aus dem Ortstext. Ohne Weltbuch: die alten Arten. */
+  _artenFuer(m, stufe) {
+    const wb = weltVon(m.id);
+    const alt = stufe >= 3 ? ['schatten', 'schatten', 'hopser', 'spucker', 'spucker'] : ['schatten', 'schatten', 'hopser', 'spucker'];
+    if (!wb || m.dg) return alt;
+    const l = [...(GEBIET_GEGNER[wb.region] ?? alt)];
+    for (const [re, dazu] of WORT_GEGNER) if (re.test(wb.text ?? '')) l.push(...dazu);
+    return l;
+  }
+
+  /** Rudel (Weltbuch 6a): Auf Karten mit Rudel oder Alpha wird der erste Wolf zum Alpha (Elite, dunkles Fell, rote Augen). */
+  _rudel(m) {
+    if (!RUDEL_WORT.test(weltVon(m.id)?.text ?? '')) return;
+    let w = this.gegner.find((g) => g.art === 'wolf' && !g.boss);
+    if (!w) {                                                            // kein Wolf dabei: einer der Gegner wird zum Wolf
+      const g = this.gegner.find((x) => !x.boss);
+      if (!g) return;
+      w = this._neu('wolf', g.fx, g.fy, g.stufe, g.ws);
+      w.id = g.id;
+      this.gegner.splice(this.gegner.indexOf(g), 1, w);
+    }
+    w.alpha = true; w.elite = true; w.name = 'Alpha';
+    w.kp = w.kpMax = gegnerLeben('wolf', w.ws, true);
+  }
+
+  /** Der Alpha ist gefallen: Die anderen Wölfe fliehen (verschwinden in einer Staubwolke). */
+  _rudelFlieht() {
+    const weg = this.gegner.filter((g) => g.art === 'wolf' && !g.boss);
+    for (const g of weg) { this._wolke(g.fx, g.fy, '#5c5c6a', 6); this.gegner.splice(this.gegner.indexOf(g), 1); }
+    if (weg.length) { const p = this._spieler; this.zahlen.push({ x: (p?.fx ?? 0) + 0.5, y: (p?.fy ?? 0) - 0.9, n: 'Das Rudel flieht!', t: 0, farbe: '#ffe8a0', vx: 0 }); }
+  }
+
+  /** Wächter (Weltbuch 6c): steht am Ort weit weg von allen Eingängen. Heilt nicht, wenn du gehst; besiegt bleibt besiegt. */
+  _waechter(world) {
+    const wa = WAECHTER_AUF[world.map.id];
+    if (!wa || this.flags.waechter?.[wa.id]?.tot) return;
+    const [x, y] = this._fernsterPlatz(world);
+    if (x == null) return;
+    const b = this._neu('boss', x, y, 5, wa.ws);
+    b.kp = b.kpMax = bossLeben(wa.ws, WAECHTER_TREFFER);
+    const rest = this.flags.waechter?.[wa.id]?.kp;
+    if (rest > 0) b.kp = Math.min(b.kpMax, rest);
+    b.name = wa.name; b.waechter = wa.id; b.id = `${world.map.id}:waechter`;
+    this.gegner.push(b);
+    this.onWaechterDa?.(wa);
+  }
+
+  /** Begehbares Feld, das am weitesten von allen Ein- und Ausgängen der Karte weg ist. */
+  _fernsterPlatz(world) {
+    const tueren = Object.keys(world.map.warps ?? {}).map((k) => k.split(',').map(Number));
+    let best = [null, null], weit = -1;
+    for (let y = 2; y < world.h - 2; y++) {
+      for (let x = 2; x < world.w - 2; x++) {
+        const t = world.tileAt(x, y);
+        if (!t || t.solid || t.requires || t.hazard || t.slide || t.push || t.ledge || blockiert(world, x, y, true)) continue;
+        const d = Math.min(99, ...tueren.map(([a, b]) => Math.abs(a - x) + Math.abs(b - y)));
+        if (d > weit) { weit = d; best = [x, y]; }
+      }
+    }
+    return best;
+  }
+
   /** Läuft gerade die Nacht der Knochen auf dieser Karte? */
   prologNacht(id) { return id === PROLOG_NACHT.karte && !!this.flags.set?.[PROLOG_NACHT.von] && !this.flags.set?.[PROLOG_NACHT.bis]; }
 
@@ -897,7 +970,8 @@ export class Abenteuer {
     const dist = Math.hypot(dx, dy) || 0.001;
     const sieht = dist < 6.5 && this._sicht(world, gx, gy, px, py);
     if (a.boss && g.art !== 'boss') { this._bossZug(world, g, dt, dx, dy, dist, a); return; }
-    if (g.art === 'geist') {                                              // Nachtgeist: spürt dich von weit her und schwebt im Bogen auf dich zu
+    const wie = a.wie ?? g.art;                                           // neue Familien verhalten sich wie eine alte Art
+    if (wie === 'geist') {                                                // Nachtgeist: spürt dich von weit her und schwebt im Bogen auf dich zu
       const nah = dist < 9;
       const w = this.time * 2.2 + g.fx * 0.7;
       const zx = nah ? dx / dist + Math.cos(w) * 0.55 : Math.cos(w * 0.4), zy = nah ? dy / dist + Math.sin(w) * 0.55 : Math.sin(w * 0.4);
@@ -930,7 +1004,7 @@ export class Abenteuer {
     }
 
     if (g.art === 'boss') {
-      const wut = g.kp <= BOSS_KP / 2 ? 1.3 : 1;                          // halb besiegt: wird schneller
+      const wut = g.kp <= g.kpMax / 2 ? 1.3 : 1;                          // halb besiegt: wird schneller
       if (g.zustand === 'ansturm') {
         const [vx, vy] = VEC[g.dir];
         const st = bewege(world, g, vx * 7 * wut * dt, vy * 7 * wut * dt, { gegner: true });
@@ -953,7 +1027,7 @@ export class Abenteuer {
         return;
       }
       if (sieht) { ziel = { x: dx / dist, y: dy / dist }; tempo = a.tempo * wut; }
-    } else if (g.art === 'hopser') {
+    } else if (wie === 'hopser') {
       if (g.zustand === 'sprung') {
         g.hoch = Math.sin(Math.min(1, g.t / 0.38) * Math.PI);
         bewege(world, g, g.sx * a.tempo * dt, g.sy * a.tempo * dt, { gegner: true });
@@ -967,7 +1041,7 @@ export class Abenteuer {
         g.dir = Math.abs(z.x) > Math.abs(z.y) ? (z.x < 0 ? 'left' : 'right') : (z.y < 0 ? 'up' : 'down');
       }
       return;
-    } else if (g.art === 'spucker') {
+    } else if (wie === 'spucker') {
       if (g.zustand === 'zauber') {                                     // Stab glüht: gleich fliegt die Kugel
         g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
         if (g.t >= ZAUBER_DAUER) {
@@ -1224,7 +1298,7 @@ export class Abenteuer {
       g.vx = (rx / l) * wucht; g.vy = (ry / l) * wucht;
       g.benommen = g.boss ? Math.max(g.benommen, GEGNER_ARTEN[g.art].boss ? 0.04 : 0.15) : 0.35;   // Dungeon-Bosse lassen sich vom Dauerfeuer nicht festhalten
       if (g.art === 'boss' && g.zustand !== 'ansturm') g.zustand = 'ruhe';
-      if (g.art === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
+      if ((GEGNER_ARTEN[g.art].wie ?? g.art) === 'hopser') { g.zustand = 'ruhe'; g.hoch = 0; }
       if (g.zustand === 'zauber' || g.zustand === 'ausholen' || g.zustand === 'stoss') { if (!g.boss) { g.zustand = 'ruhe'; g.cool = 0.8; } }   // Treffer unterbricht Zauber und Ausholen
       if (o.element === 'feuer') g.brennt = 1.1;
       if (o.element === 'gift') { g.gift = 3; g.giftT = 0.5; }
@@ -1252,6 +1326,13 @@ export class Abenteuer {
     if (!o.fern) this.onBesiegt?.(g);                                     // Kopfgelder, Pech-Schutz (game.js)
     this.gegner.splice(this.gegner.indexOf(g), 1);
     if (o.element === 'seele' && !o.fern && !g.boss) this._seelenKnall(world, gx, gy);   // Seelenwaffe: der Besiegte explodiert
+    if (g.waechter) {                                                     // Wächter besiegt: bleibt tot, Lohn in game.js
+      (this.flags.waechter ??= {})[g.waechter] = { tot: true };
+      this._wolke(g.fx, g.fy - 0.4, '#ece6d6', 26); this._wolke(g.fx, g.fy - 0.4, '#e8c040', 14);
+      this.wackeln = 0.5; this.stopp = 0.25; this.ton('boss');
+      this.onWaechter?.(g.waechter, Math.round(g.fx), Math.round(g.fy));
+      return;
+    }
     if (g.boss) {                                                         // Boss besiegt: Merker setzen (öffnet den Ausgang), Herzcontainer
       this.flags.set ??= {};
       if (world.map.boss) this.flags.set[world.map.boss.flag] = true;
@@ -1275,6 +1356,7 @@ export class Abenteuer {
       if (g.elite) { this.funde.push({ x: Math.round(g.fx), y: Math.round(g.fy), art: 'truhe', z: null, stufe: this._stufe ?? 1, sorte: this.zufall() < 0.25 ? 'gold' : 'silber', t: 0 }); this.ton('bereit'); }
       this._edelstein(Math.round(g.fx), Math.round(g.fy), g.art, g.elite);
       this._material(Math.round(g.fx), Math.round(g.fy), g, world.map.id);
+      if (g.alpha) this._rudelFlieht();
       this.ton('weg');
     }
   }
@@ -1732,7 +1814,7 @@ export class Abenteuer {
         schritt: ansturm ? Math.floor(this.time * 12) : Math.floor((g.weg ?? 0) / 0.5), laeuft: g.laeuft > 0 || g.zustand === 'sprung' || ansturm,
         aua: g.aua > 0.19 || (g.aua > 0 && Math.floor(g.aua * 30) % 2 === 0), zauber: g.zustand === 'zauber' ? Math.min(1, g.t / ZAUBER_DAUER) : 0, time: this.time, hoch: g.hoch,
         benommen: g.boss && g.benommen > 0 && g.zustand !== 'ausholen', wut: g.zustand === 'ausholen' || ansturm || g.zustand === 'sturz',
-        zustand: g.zustand, anteil: g.kp / g.kpMax,
+        zustand: g.zustand, anteil: g.kp / g.kpMax, alpha: !!g.alpha,
       };
       out.push({ y: g.fy, draw: () => {
         if (g.elite) {                                                    // Elite: goldene Aura
