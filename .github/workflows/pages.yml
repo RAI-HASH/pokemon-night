@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir dist
           cp -r public src data assets dist/
+          mkdir dist/tools && cp tools/*.html tools/*.js dist/tools/   # Planungs-Werkzeuge (Weltkarte, Galerie)
           echo '<meta http-equiv="refresh" content="0; url=public/index.html">' > dist/index.html
 
       - uses: actions/configure-pages@v5
