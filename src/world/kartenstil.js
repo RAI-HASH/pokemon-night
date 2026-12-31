@@ -109,6 +109,7 @@ export function kartenFx(map, name) {
     lichter: lichterFinden(map, name),                              // Laternen und Feuer: Lichtkreise in der Nacht (game.js _licht)
     volk: v,                                                          // wie die Häuser aussehen (draw.js)
     tempel: map?.tempel ?? null,
+    mauer: map?.mauer ?? null,                                       // Stil der Stadtmauer (data/maps/stadtmauer.js)
     palastVolk: PALAESTE.find((p) => p.ort === map?.id)?.volk ?? null,   // Palast in dieser Stadt: wie er von außen aussieht (src/world/palastbild.js)                                     // Tempel: welches Volk dort betet (src/world/tempelbild.js)
     schneeDecke: !map?.cave && !map?.indoor && (region === 'zwerge' || region === 'eis' || region === 'gipfel'),
     elbenwald: !map?.cave && !map?.indoor && region === 'elben',

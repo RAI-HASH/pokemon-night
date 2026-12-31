@@ -10,7 +10,7 @@
 export const PALAST_BILDER = new Set(['palastturm', 'palastmauer', 'palasttor']);
 const TEILE = PALAST_BILDER;
 
-const STIL = {
+export const STIL = {
   mensch: { stein: ['#d2cab8', '#aea694', '#868070', '#5e584c'], dach: ['#4a5a7a', '#6a80a2', '#2e3a54'], spitze: 12, fahne: '#a02028', zier: '#e8c048', licht: '#ffd070' },
   elben: { stein: ['#f6f6f0', '#d8dcd8', '#aeb8b6', '#7e8c8a'], dach: ['#3a8a7a', '#62b8a6', '#245e52'], spitze: 16, fahne: '#3a7a6a', zier: '#dce8f0', licht: '#a8f0ff' },
   zwerge: { stein: ['#9a9aa4', '#7a7a84', '#5a5a64', '#3a3a44'], dach: null, spitze: 0, fahne: '#2a4a7a', zier: '#e8c048', licht: '#ff9a40' },

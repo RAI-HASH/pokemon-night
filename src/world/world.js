@@ -68,9 +68,10 @@ export class World {
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) return this.charAt(x, y);
     const cx = Math.min(Math.max(x, 0), this.w - 1);
     const cy = Math.min(Math.max(y, 0), this.h - 1);
-    const rand = this.charAt(cx, cy);
+    const rand = this.map.randAlt?.[`${cx},${cy}`] ?? this.charAt(cx, cy);   // hinter der Stadtmauer: Landschaft von vorher
     const info = TILE_INFO[rand];
     if (info && !info.solid && !info.requires && (x === cx || y === cy)) return rand;   // Weg aus der Karte hinaus
+    if (this.map.randFest) return this.map.randFest;
     if (this._randFuer !== this.map) {                               // häufigstes festes Randfeld der Karte (Wald, Fels ...)
       const zahl = {};
       for (let i = 0; i < this.w; i++) for (const j of [0, this.h - 1]) zahl[this.rows[j]?.[i]] = (zahl[this.rows[j]?.[i]] ?? 0) + 1;
@@ -395,7 +396,8 @@ export class World {
       camX = this._kamS.x; camY = this._kamS.y;
     }
     camX = mapW <= W ? -(W - mapW) / 2 : Math.min(Math.max(camX, 0), mapW - W);
-    camY = mapH <= H ? -(H - mapH) / 2 : Math.min(Math.max(camY, 0), mapH - H);
+    const ueberMauer = this.map.mauer ? T * 1.5 : 0;                  // Stadtmauer: oben etwas Platz für Turmdächer und Torhaus
+    camY = mapH <= H ? -(H - mapH) / 2 : Math.min(Math.max(camY, -ueberMauer), mapH - H);
     if (this.film?.aktiv || this._filmKam) {                          // Zwischenszene: Kamera schwenkt weich zum Ziel und zurück
       const unten = this.film?.aktiv ? T * 2.4 : 0;                    // Szene etwas höher im Bild: unten liegt das Textfeld
       const ziel = this.film?.aktiv && this.film.kamera ? { x: this.film.kamera.x * T - W / 2, y: this.film.kamera.y * T - H / 2 + unten } : { x: camX, y: camY + unten };

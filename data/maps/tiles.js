@@ -295,6 +295,14 @@ export const TILE_INFO = {
   'Ы': { name: 'wandbanner', solid: true },
   'Ь': { name: 'thronstufe', solid: true },
   'Ъ': { name: 'thronsitz', solid: false },                      // dort sitzt der Herrscher (eine Figur, also trotzdem nicht begehbar)
+  'Ѕ': { name: 'mauerNord', solid: true },                       // Stadtmauern (data/maps/stadtmauer.js, src/world/stadtmauerbild.js)
+  'І': { name: 'mauerSued', solid: true },
+  'Ї': { name: 'mauerWest', solid: true },
+  'Ј': { name: 'mauerOst', solid: true },
+  'Ќ': { name: 'mauerTurm', solid: true },
+  'Љ': { name: 'torNord', solid: false },
+  'Њ': { name: 'torSued', solid: false },
+  'Ћ': { name: 'torSeite', solid: false },
   'Ё': { name: 'palastturm', solid: true },                      // Palast von außen (src/world/palastbild.js)
   'Ђ': { name: 'palastmauer', solid: true },
   'Ѓ': { name: 'palasttor', solid: false },

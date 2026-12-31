@@ -1,5 +1,7 @@
 // Alle Karten an einem Ort (das Spiel und die Tests lesen von hier). Neue Karte: oben importieren, unten eintragen.
 
+import { STADTMAUERN } from './stadtmauer.js';
+import { stadtmauerBauen } from '../../src/world/stadtmauer.js';
 import startdorf from './startdorf.js';
 import fluesterwald from './fluesterwald.js';
 import kristallhoehle from './kristallhoehle.js';
@@ -171,5 +173,8 @@ export const UMBENANNT = benenneUm(MAPS);
 export const ZIERDE = schmueckeAlle(MAPS);
 // Kleine Wohnhäuser möblieren, je Volk (data/maps/einrichtung.js, Bauplan: src/world/einrichten.js)
 export const EINGERICHTET = richteAlleEin(MAPS);
+
+// Stadtmauern um die großen Städte, je Volk (data/maps/stadtmauer.js, Bauplan: src/world/stadtmauer.js)
+for (const id of Object.keys(STADTMAUERN)) if (MAPS[id]) MAPS[id] = stadtmauerBauen(MAPS[id]);
 
 export const START_MAP = MAPS.startdorf;
