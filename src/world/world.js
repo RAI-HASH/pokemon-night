@@ -11,6 +11,7 @@ import { isOutdoor } from '../systems/zeit/zeit.js';
 import { WALD_KARTEN } from '../../data/maps/stimmung.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
 import { makeTierleben, tierBilder } from './tierleben.js';
+import { zeichneTaetigkeit } from './taetigkeit.js';
 import { ringOffen } from './platz.js';
 import { zeichneTier } from '../dorf/tierbild.js';
 import { kartenFx } from './kartenstil.js';
@@ -466,6 +467,7 @@ export class World {
       if (n.bild) return { y: ny, draw: () => n.bild(ctx, bx, by, T, n, this.time) };   // eigenes Bild (Zwerg, Bauer mit Korb, Tiere mit Bewegung)
       if (n.tier) return { y: ny, draw: () => zeichneTier(ctx, bx, by, T, n.tier, n.dir, Math.floor(this.time * 6), !!n.moving) };   // Tiere im Heimatdorf
       const look = this.fx.mittelalter ? lookImAbenteuer(n, this.fx.volk) : n.look;   // Abenteuer: Leute aus einem alten Dorf (src/world/leute.js)
+      if (n.taetigkeit) return { y: ny, draw: () => zeichneTaetigkeit(ctx, bx, by, T, n, this.time, (_, x, y, d, schritt, laeuft) => drawPerson(ctx, Math.round(x), Math.round(y), T, d, look, schritt, laeuft, null, figurSeed(n))) };   // bei der Arbeit (src/world/taetigkeit.js)
       return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, look, Math.floor(this.time * 6), !!n.moving, null, figurSeed(n)) };
     });
     const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung

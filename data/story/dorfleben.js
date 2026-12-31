@@ -191,14 +191,29 @@ export const KARTEN = {
   kristallstadt: { thema: 'stadt', anzahl: 6, extra: [['Kristallstadt: Stadt der Steine!', 'Beim Juwelier funkeln die Edelsteine.']] },
   salzbucht: { thema: 'kueste', anzahl: 5 },
   floszroute: { thema: 'kueste', anzahl: 1 },
-  voltburg: { thema: 'strom', anzahl: 6 },
+  voltburg: { thema: 'strom', anzahl: 8 },
   felsheim: { thema: 'fels', anzahl: 5 },
-  windkamm: { thema: 'wind', anzahl: 5 },
-  nebelmoor: { thema: 'moor', anzahl: 4 },
-  aschendorf: { thema: 'asche', anzahl: 6 },
-  perlinsel: { thema: 'kueste', anzahl: 5 },
+  windkamm: { thema: 'wind', anzahl: 7 },
+  nebelmoor: { thema: 'moor', anzahl: 7 },
+  aschendorf: { thema: 'asche', anzahl: 8 },
+  perlinsel: { thema: 'kueste', anzahl: 8 },
   frostpfad: { thema: 'frost', anzahl: 2 },
-  frostzinne: { thema: 'frost', anzahl: 4 },
+  frostzinne: { thema: 'frost', anzahl: 6 },
   aeternum: { thema: 'stadt', anzahl: 8, extra: [['Aeternum, die ewige Stadt.', 'Hier endet jede Reise, oder beginnt eine neue.']] },
   nachtgipfel: { thema: 'gipfel', anzahl: 2 },
 };
+
+// Leute bei der Arbeit (Bilder: src/world/taetigkeit.js, Plätze: src/world/leben.js belebe).
+// Sie stehen an ihrem Platz und tun etwas: fegen, Holz hacken, angeln (nur am Ufer), Kinder spielen Fangen, Musik, Ausrufer.
+// nurStadt: nur in großen Orten (ab 8 Türen). Anzahl je Ort: TAETIG_ANZAHL.
+export const TAETIGKEITEN = {
+  fegen: { looks: ['dame', 'bauer', 'baecker'], texte: [['Staub, überall Staub!', 'Nach dem Fegen ist vor dem Fegen.'], ['Vor der eigenen Tür kehren, sagt man.', 'Ich kehre gleich die ganze Gasse.']] },
+  holz: { looks: ['bauer', 'schmied', 'wanderer'], texte: [['Der Winter kommt bestimmt.', 'Wer jetzt hackt, friert später nicht.'], ['Zack! Und noch einer.', 'Halt lieber Abstand, Späne fliegen weit.']] },
+  angeln: { looks: ['wanderer', 'bauer', 'kind'], wasser: true, texte: [['Pssst! Du verscheuchst die Fische.', 'Heute beißt noch keiner.'], ['Gestern hatte ich einen so großen!', 'Na gut, so groß.']] },
+  fangen: { looks: ['kind'], texte: [['Fang mich doch!', 'Du kriegst mich nie!'], ['Wir spielen Fangen!', 'Wer verliert, muss die Nachtwache nachmachen.']] },
+  musik: { looks: ['wanderer', 'gelehrte'], nurStadt: true, texte: [['Ein Lied für eine Münze?', 'Ach, für dich spiel ich umsonst.'], ['Ich singe von der Nacht der Knochen.', 'Die Leute wollen trotzdem tanzen.']] },
+  ausrufer: { looks: ['baecker', 'dame'], nurStadt: true, texte: [['Hört, hört! Frische Ware am Markt!', 'Wer zuerst kommt, kauft zuerst!'], ['Neuigkeiten aus dem ganzen Land!', 'Die Straßen sind nachts gefährlich, bleibt auf den Wegen!']] },
+};
+export const TAETIG_ANZAHL = { stadt: 5, dorf: 2 };
+/** Mehr Einwohner in großen Orten (ab 8 Türen): so viele kommen zu den Leuten aus KARTEN / map.leben dazu. */
+export const STADT_TRUBEL = 4;
