@@ -6,7 +6,8 @@
 //   tempelsaeule  Säule                      tempelaltar   Altar mit dem Heiligtum des Volks
 //   opferschale   Feuerschale mit Flamme
 
-export const TEMPEL_BILDER = new Set(['tempelteppich', 'tempelboden', 'tempelwand', 'tempelfenster', 'kirchenbank', 'tempelsaeule', 'tempelaltar', 'opferschale']);
+export const TEMPEL_BILDER = new Set(['tempelteppich', 'tempelboden', 'tempelwand', 'tempelfenster', 'kirchenbank', 'tempelsaeule', 'tempelaltar', 'opferschale',
+  'thron', 'thronsitz', 'wandbanner', 'thronstufe']);   // die letzten drei: Paläste der Völker (data/maps/palast.js)
 
 /** Farben je Volk. */
 const STIL = {
@@ -49,8 +50,58 @@ export function zeichneTempel(name, k) {
   };
   const gleich = (dx, dy) => nb(dx, dy) === name;
 
+  const gold = S.gold ?? '#e8c048';
+  const zeichen = (x, y) => {                                       // Wappen des Volks, ca. 6x6 Pixel ab (x, y)
+    if (volk === 'elben') { r(x + 1, y, 3, 1, '#f4f8fa'); r(x, y + 1, 2, 4, '#f4f8fa'); r(x + 1, y + 5, 3, 1, '#f4f8fa'); r(x + 4, y + 2, 1, 1, '#c8f0ff'); }   // Mondsichel
+    else if (volk === 'zwerge') { r(x, y, 6, 2, gold); r(x + 2, y + 2, 2, 4, '#8a6a44'); }                                                         // Hammer
+    else if (volk === 'ork') { r(x + 1, y, 4, 4, '#d8d0b8'); r(x + 1, y + 1, 1, 1, '#3a1a10'); r(x + 4, y + 1, 1, 1, '#3a1a10'); r(x, y + 4, 1, 2, '#d8d0b8'); r(x + 5, y + 4, 1, 2, '#d8d0b8'); }   // Schädel mit Hauern
+    else { r(x, y + 2, 6, 3, gold); r(x, y, 1, 2, gold); r(x + 2.5, y, 1, 2, gold); r(x + 5, y, 1, 2, gold); r(x + 1, y + 3, 1, 1, '#c83a3a'); r(x + 4, y + 3, 1, 1, '#3a6ac8'); }   // Krone
+  };
+
   switch (name) {
     case 'tempelboden': boden(); break;
+
+    case 'wandbanner': {                                            // Wand mit langem Banner und Wappen
+      wandGrund();
+      r(3, 1, 10, 1, S.holz[1]); r(2, 0.5, 1, 2, gold); r(13, 0.5, 1, 2, gold);
+      r(4, 2, 8, 11, OUT); r(4.5, 2, 7, 10.5, S.tuch); r(4.5, 2, 1, 10.5, 'rgba(255,255,255,0.15)');
+      r(4.5, 12.5, 2, 1.5, S.tuch); r(9.5, 12.5, 2, 1.5, S.tuch); r(6.5, 12.5, 3, 0.8, S.tuch);   // Schwalbenschwanz
+      r(4.5, 3, 7, 0.6, gold); r(4.5, 11, 7, 0.6, gold);
+      zeichen(5, 5);
+      break;
+    }
+
+    case 'thronstufe': {                                            // drei Stufen hinauf zum Thron
+      boden();
+      for (let i = 0; i < 3; i++) {
+        const y = 1 + i * 5;
+        r(0, y, 16, 5, OUT); r(0, y, 16, 4, S.tuch); r(0, y, 16, 1, 'rgba(255,255,255,0.25)'); r(0, y + 3, 16, 1, 'rgba(0,0,0,0.25)');
+      }
+      if (nb(-1, 0) !== 'thronstufe') r(0, 1, 1, 15, gold);
+      if (nb(1, 0) !== 'thronstufe') r(15, 1, 1, 15, gold);
+      break;
+    }
+
+    case 'thron': case 'thronsitz': {                                                 // Thron über drei Felder: Lehne in der Mitte, Armlehnen an den Seiten
+      boden();
+      const links = name === 'thron' && nb(1, 0) === 'thronsitz';
+      const rechts = name === 'thron' && nb(-1, 0) === 'thronsitz';
+      const [holz, holzDunkel, holzHell] = S.holz;
+      r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');
+      if (links || rechts) {
+        const x = links ? 6 : 0;
+        r(x, 6, 10, 8, OUT); r(x + 0.5, 6.5, 9, 7, holz); r(x + 0.5, 6.5, 9, 1.5, holzHell);
+        r(links ? 7 : 1, 3, 3, 4, OUT); r(links ? 7.5 : 1.5, 3.5, 2, 3, gold);                    // Knauf
+        if (volk === 'ork') { r(links ? 6 : 8, 1, 2, 4, '#d8d0b8'); r(links ? 5 : 10, 0, 1, 2, '#d8d0b8'); }   // Hörner
+        if (volk === 'elben') { r(links ? 8 : 2, 0, 1, 4, '#c8f0ff'); r(links ? 7.5 : 1.5, 0, 2, 1, '#ffffff'); }   // Mondkristall
+      } else {
+        r(1, 0, 14, 14, OUT); r(1.5, 0, 13, 13.5, holz); r(1.5, 0, 13, 1, holzHell);             // hohe Lehne
+        r(3, 2, 10, 10, holzDunkel); r(4, 3, 8, 8, S.tuch); r(4, 3, 8, 1, 'rgba(255,255,255,0.2)');
+        r(1, 0, 14, 1, gold); r(7, 0, 2, 2, gold);
+        zeichen(5, 4);
+      }
+      break;
+    }
 
     case 'tempelwand': wandGrund(); break;
 

@@ -28,9 +28,9 @@ export default {
     '^...............,..aLLLLLLLLLa.^',
     '^...............,..aLLLLLLLLLa.^',
     '^.aaaaaaa.......,..aaaaaaaaaaa.^',
-    '^.aaaaaaa.......,..............^',
-    '^.aaaaaaa.......,f..aaaaaaaa...^',
-    '^.aaaaaaa..aaa..,...aaaaaaaa...^',
+    '^.ŚŚŚŚŚŚŚ.......,..............^',
+    '^.śśśśśśś.......,f..aaaaaaaa...^',
+    '^.HHHDHHH..aaa..,...aaaaaaaa...^',
     '^.aaaaaaa..aaa..,...aaaaaaaa...^',
     '^..........aaa..,...aaaaaaaa...^',
     '^...............,...aaaaaaaa...^',
@@ -39,6 +39,7 @@ export default {
   ],
 
   warps: {
+    '5,20': { map: 'orkfestung', x: 7, y: 9, dir: 'up' },        // Kriegsfestung der Orks (data/maps/palast.js)
     '5,4': { map: 'pflegehaus_ad', x: 4, y: 6, dir: 'up' },
     '10,4': { map: 'laden_ad', x: 4, y: 6, dir: 'up' },
     '17,4': { map: 'arena_feuer', x: 4, y: 7, dir: 'up' },

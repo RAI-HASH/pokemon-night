@@ -23,6 +23,7 @@ import { Shop } from '../ui/shop.js';
 import { beep, jingle, klang, rumms } from './audio.js';
 import { Film } from '../world/film.js';
 import { Tutorial } from '../dorf/tutorial.js';
+import { PALAST_VOLK, PALAST_GESCHENK } from '../../data/maps/palast.js';
 import { TEMPEL_VOLK, TEMPEL_HEILEN, SCHALE_SCHON } from '../../data/maps/tempel.js';
 import { SPIELFUEHRER } from '../../data/story/tutorial.js';
 import { VORGESCHICHTE } from '../../data/story/vorgeschichte.js';
@@ -503,6 +504,7 @@ export class Game {
     if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
     if (entry.tempel) this._tempel(entry.tempel);
+    if (entry.palast) this._palast();
     if (entry.gasthof) {                                             // Gasthof: ausruhen heilt
       this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du legst dich in ein frisch bezogenes Bett ...'], () => {
         this.abenteuer.heilen(); jingle();
@@ -834,6 +836,22 @@ export class Game {
   }
 
   /** Im Tempel (data/maps/tempel.js): Priester heilt, Opferschale segnet einmal am Tag, Altar erzählt. */
+  /** Thronstufen im Palast: Der Herrscher grüßt, beim ersten Besuch schenkt er etwas (data/maps/palast.js). */
+  _palast() {
+    const m = this.world.map;
+    const v = PALAST_VOLK[m.palast] ?? PALAST_VOLK.mensch;
+    this.flags.palastGunst ??= {};
+    if (this.flags.palastGunst[m.id]) { this.dialog.open(v.spaeter); return; }
+    this.dialog.open([...v.gruss, ...v.gunst], () => {
+      this.flags.palastGunst[m.id] = true;
+      this.money += PALAST_GESCHENK.muenzen;
+      this.items.heiltrank = (this.items.heiltrank ?? 0) + PALAST_GESCHENK.heiltrank;
+      jingle();
+      this.dialog.open(`Du bekommst ${PALAST_GESCHENK.muenzen} Münzen und ${PALAST_GESCHENK.heiltrank} Heiltränke!`);
+      this.save();
+    });
+  }
+
   _tempel(was) {
     const m = this.world.map;
     const v = TEMPEL_VOLK[m.tempel] ?? TEMPEL_VOLK.mensch;

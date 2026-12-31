@@ -21,39 +21,7 @@ export const ladenWK = {
   },
 };
 
-// Flugschule: erklärt die Schnellreise. Der Flügelpass kommt von Arenaleiterin Böe.
-export const flugschule = {
-  id: 'flugschule',
-  name: 'Flugschule',
-  indoor: true,
-  rows: [
-    'wwwwwwwwww',
-    'wwwwwwwwww',
-    'wEEp__pEEw',
-    'w________w',
-    'w________w',
-    'w_p____p_w',
-    'w________w',
-    'w___XX___w',
-    'wwwwwwwwww',
-  ],
-  warps: {
-    '4,7': { map: 'windkamm', x: 23, y: 11, dir: 'down' },
-    '5,7': { map: 'windkamm', x: 23, y: 11, dir: 'down' },
-  },
-  npcs: [
-    {
-      x: 4, y: 3, dir: 'down', look: 'clerk', until: { badge: 'Wind-Siegel' },
-      text: ['Willkommen an der Flugschule!', 'Mit dem Flügelpass fliegst du zu jeder Stadt, die du schon besucht hast.', 'Die Adler bringen dich hin, wohin du schon einmal gegangen bist.'],
-    },
-    {
-      x: 4, y: 3, dir: 'down', look: 'clerk', from: { badge: 'Wind-Siegel' },
-      text: ['Du hast den Flügelpass! Herzlichen Glückwunsch!', 'Öffne das Pause-Menü und wähle "Reisen".', 'Dann fliegst du in jede Stadt, in der du schon warst.', 'Neue Städte kommen dazu, sobald du sie betrittst.'],
-    },
-    { x: 6, y: 5, dir: 'left', look: 'granny', text: ['Früher bin ich zu Fuß nach Felsheim gelaufen.', 'Heute fliege ich. Ach, die Jugend!'] },
-  ],
-  interact: {},
-};
+// Die alte Flugschule ist jetzt der Mondpalast der Elben (data/maps/palast.js).
 
 export const arenaFlug = {
   ...arena,

@@ -17,9 +17,9 @@ export default {
     '^iiHHDHiHHDHiiHHHDHHii^^^i^^^^',
     '^iiiiiiiiiiiiiiiiitiii^^^i^^^^',
     '^itiiiiiiiitiiiiiiiiiiiiiiiii^',
-    '^iiiiitiiiiiiiiiiiiitiiiiiiii^',
-    '^itiiiiiiiiitiiiiiiiiiiiiiiii^',
-    '^iiiiiiiiiiiiiiiiiiiitiiiiiii^',
+    '^iiiiitiiiiiiŚŚŚŚŚŚŚtiiiiiiii^',
+    '^itiiiiiiiiitśśśśśśśiiiiiiiii^',
+    '^iiiiiiiiiiiiHHHDHHHitiiiiiii^',
     '^iiiiiiiiiiiiiiiiiiiiiiiiiiii^',
     '^iiiiiiiiiiiiiiiiSiiiiiiiiiii^',
     '^ieeeeiiitiiiSiiiiiieiiitiiii^',
@@ -37,6 +37,7 @@ export default {
   ],
 
   warps: {
+    '16,9': { map: 'bergkoenigshalle', x: 7, y: 9, dir: 'up' },  // Halle des Bergkönigs (data/maps/palast.js)
     '5,4': { map: 'pflegehaus_fz', x: 4, y: 6, dir: 'up' },
     '10,4': { map: 'laden_fz', x: 4, y: 6, dir: 'up' },
     '17,4': { map: 'arena_eis', x: 4, y: 7, dir: 'up' },

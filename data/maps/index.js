@@ -18,7 +18,7 @@ import { pflegehausVB, ladenVB, kraftwerk, arenaElektro } from './innen-voltburg
 import { pflegehausFH, ladenFH, arenaGestein } from './innen-felsheim.js';
 import route4 from './route4.js';
 import windkamm from './windkamm.js';
-import { pflegehausWK, ladenWK, flugschule, arenaFlug } from './innen-windkamm.js';
+import { pflegehausWK, ladenWK, arenaFlug } from './innen-windkamm.js';
 import route5 from './route5.js';
 import nebelmoor from './nebelmoor.js';
 import geisterturm from './geisterturm.js';
@@ -47,6 +47,7 @@ import { AKT_ORTE } from '../story/akte.js';
 import { setzeRastfeuer } from '../../src/world/licht.js';
 import { questNpcs } from '../../src/systems/quests/quests.js';
 import { TEMPEL_KARTEN } from '../../src/world/tempel.js';
+import { PALAST_KARTEN } from '../../src/world/palast.js';
 import { safari, safaritor } from './safari.js';
 import geheimbasis from './geheimbasis.js';
 import steinhaendler from './steinhaendler.js';
@@ -86,10 +87,10 @@ const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/sto
 export const MAPS = Object.fromEntries(
   [startdorf, fluesterwald, kristallhoehle, kristallstadt, route2, pflegehaus, laden, wohnhaus, arena, pflegehausKS, ladenKS, salzbucht, pflegehausSB, ladenSB, arenaWasser,
     voltburg, floszroute, route3, felsheim, bergwerk, pflegehausVB, ladenVB, kraftwerk, arenaElektro, pflegehausFH, ladenFH, arenaGestein,
-    route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
+    route4, windkamm, pflegehausWK, ladenWK, arenaFlug,
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, wurzeltempel, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
-    ...TEMPEL_KARTEN]                            // Tempel der Völker statt der alten Arenen (gleiche IDs, spätere gewinnen)
+    ...TEMPEL_KARTEN, ...PALAST_KARTEN]                            // Tempel der Völker statt der alten Arenen (gleiche IDs, spätere gewinnen)
     .map((m) => (GESCHICHTE_BOSS_ORTE[m.id] && !m.boss ? { ...m, boss: GESCHICHTE_BOSS_ORTE[m.id] } : m))   // Story-Bosse (Spinnmutter Tessra …)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
 );

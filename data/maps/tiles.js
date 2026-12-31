@@ -291,6 +291,10 @@ export const TILE_INFO = {
   'Л': { name: 'tempelaltar', solid: true },
   'М': { name: 'opferschale', solid: true },
   'Н': { name: 'tempelteppich', solid: false },
+  'Щ': { name: 'thron', solid: true },                           // Paläste der Völker (data/maps/palast.js)
+  'Ы': { name: 'wandbanner', solid: true },
+  'Ь': { name: 'thronstufe', solid: true },
+  'Ъ': { name: 'thronsitz', solid: false },                      // dort sitzt der Herrscher (eine Figur, also trotzdem nicht begehbar)
   // Burg um das Heimatdorf (src/dorf/burgbild.js)
   'П': { name: 'burgmauer', solid: true },
   'Ф': { name: 'burgturm', solid: true },
