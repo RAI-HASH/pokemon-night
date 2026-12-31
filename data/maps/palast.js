@@ -30,7 +30,7 @@ export const PALAST_HOF = [{ x: 4, y: 7, dir: 'right' }, { x: 10, y: 7, dir: 'le
  */
 export const PALAESTE = [
   { id: 'burg_hohenwall', ort: 'voltburg', tuer: [27, 20], volk: 'mensch', name: 'Burg Hohenwall' },
-  { id: 'flugschule', ort: 'windkamm', tuer: [23, 10], volk: 'elben', name: 'Mondpalast' },
+  { id: 'flugschule', ort: 'windkamm', tuer: [22, 10], volk: 'elben', name: 'Mondpalast' },
   { id: 'orkfestung', ort: 'aschendorf', tuer: [5, 20], volk: 'ork', name: 'Kriegsfestung der Orks' },
   { id: 'bergkoenigshalle', ort: 'frostzinne', tuer: [16, 9], volk: 'zwerge', name: 'Halle des Bergkönigs' },
 ];

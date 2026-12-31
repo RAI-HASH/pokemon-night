@@ -4,6 +4,7 @@
 //   Bleichmoor grünlich, leuchtende Pilze                Rußberge   rußig rot, glühende Risse
 // Auch verlassene Orte (zerstörte Dörfer laut Weltbuch) erkennt dieses Modul: dort ist niemand mehr daheim.
 
+import { PALAESTE } from '../../data/maps/palast.js';
 import { weltVon } from '../abenteuer/welt.js';
 import { WELT } from '../../data/world/weltbuch.js';
 
@@ -107,7 +108,8 @@ export function kartenFx(map, name) {
     hoehle: hoehlenStil(map), fackeln, fackelAn: (x, y) => an.has(`${x},${y}`), verlassen: istVerlassen(map?.id),
     lichter: lichterFinden(map, name),                              // Laternen und Feuer: Lichtkreise in der Nacht (game.js _licht)
     volk: v,                                                          // wie die Häuser aussehen (draw.js)
-    tempel: map?.tempel ?? null,                                     // Tempel: welches Volk dort betet (src/world/tempelbild.js)
+    tempel: map?.tempel ?? null,
+    palastVolk: PALAESTE.find((p) => p.ort === map?.id)?.volk ?? null,   // Palast in dieser Stadt: wie er von außen aussieht (src/world/palastbild.js)                                     // Tempel: welches Volk dort betet (src/world/tempelbild.js)
     schneeDecke: !map?.cave && !map?.indoor && (region === 'zwerge' || region === 'eis' || region === 'gipfel'),
     elbenwald: !map?.cave && !map?.indoor && region === 'elben',
     orkland: !map?.cave && !map?.indoor && region === 'orkland',   // verbrannte Erde, verkohlte Bäume (draw.js)

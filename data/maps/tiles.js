@@ -295,6 +295,9 @@ export const TILE_INFO = {
   'Ы': { name: 'wandbanner', solid: true },
   'Ь': { name: 'thronstufe', solid: true },
   'Ъ': { name: 'thronsitz', solid: false },                      // dort sitzt der Herrscher (eine Figur, also trotzdem nicht begehbar)
+  'Ё': { name: 'palastturm', solid: true },                      // Palast von außen (src/world/palastbild.js)
+  'Ђ': { name: 'palastmauer', solid: true },
+  'Ѓ': { name: 'palasttor', solid: false },
   // Burg um das Heimatdorf (src/dorf/burgbild.js)
   'П': { name: 'burgmauer', solid: true },
   'Ф': { name: 'burgturm', solid: true },

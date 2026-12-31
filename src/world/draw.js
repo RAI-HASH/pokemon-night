@@ -9,6 +9,7 @@ import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
 import { zeichneTempel, TEMPEL_BILDER } from './tempelbild.js';
 import { zeichneBurg, BURG_BILDER } from '../dorf/burgbild.js';
+import { zeichnePalast, PALAST_BILDER } from './palastbild.js';
 import { zeichneZierde, ZIERDE_BILDER } from './zierdebild.js';
 import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
 
@@ -789,6 +790,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
   if (MOEBEL_BILDER.has(name)) {                                   // Möbel im eigenen Haus: src/dorf/moebelbild.js
     zeichneMoebel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
+  if (PALAST_BILDER.has(name)) {                                   // Paläste von außen: src/world/palastbild.js
+    zeichnePalast(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT });
     return;
   }
   if (BURG_BILDER.has(name)) {                                     // Burg um das Heimatdorf: src/dorf/burgbild.js
