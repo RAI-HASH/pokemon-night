@@ -35,6 +35,7 @@ import { pill } from '../ui/theme.js';
 import { MONEY_NAME } from '../../data/items/items.js';
 import { HERZAMULETT, EDELSTEINE } from '../../data/dorf/schaetze.js';
 import { kopfgelder, tagesbonus, steinTausch } from '../abenteuer/kopfgeld.js';
+import { VORGESCHICHTE } from '../../data/story/vorgeschichte.js';
 
 const M = 'M';                                   // kurz für Münzen in Listen
 const name = (id) => DORF_ITEMS[id]?.name ?? id;
@@ -261,6 +262,7 @@ export class DorfSpiel {
 
   _portal() {
     const g = this.g;
+    if (g.tutorial && !g.tutorial.portalOffen()) return;            // erstes Spiel: erst die Klasse wählen
     const hier = g.world.map.id;
     const freund = g.online?.freund?.();
     const rows = [];
@@ -271,6 +273,13 @@ export class DorfSpiel {
     this._menue('Portal: Wohin?', rows, (row) => {
       g.ton?.('wirbel');
       if (row.freund) { g.online.besucheFreund(); return; }
+      const set = (g.flags.set ??= {});
+      if (row.ziel.map === 'startdorf' && !set.vorgeschichte && !set.prolog_nacht && g.spieleFilm) {   // erste Reise: Anfangsfilm
+        set.vorgeschichte = true;
+        g.save?.();
+        g.spieleFilm(VORGESCHICHTE, () => g.warp(row.ziel));
+        return;
+      }
       g.warp(row.ziel);
     }, 'Das Portal verbindet die Welten.');
   }
@@ -405,6 +414,7 @@ export class DorfSpiel {
         this.leben.funkeln?.();
         this.meldung(`Du bist jetzt ${KLASSEN[row.klasse].name}!`);
         g.save();
+        if (g.tutorial?.klasseGewaehlt(row.klasse)) return;          // erstes Spiel: Aldis erklärt jetzt die Fähigkeiten
         this._runenstein();
         return;
       }

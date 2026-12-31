@@ -16,11 +16,13 @@
 //   { beben: 0.8 }   { blitz: 1 }   { ton: 'glocke' | 'boss' | 'rumms' | 'jingle' }
 //   { weg: 'oda' }   (mit rauch: true verpufft sie)
 //   { schwarz: 1 } / { schwarz: 0 }                             blendet ins Schwarze und zurück (sofort: true = ohne Blende)
+//   { bild: 'glocke' } / { bild: null }                         gemaltes Filmbild über dem ganzen Bild (src/world/filmbild.js)
 //   { ohneLeute: true }                                         die Bewohner der Karte treten für die Szene zur Seite
 // Alle Schritte mit „zugleich: true“ starten zusammen mit dem nächsten Schritt (z. B. zwei Figuren laufen gleichzeitig).
 
 import { drawPerson } from './draw.js';
 import { zeichneGegnerBild } from '../abenteuer/gegnerbild.js';
+import { zeichneFilmBild } from './filmbild.js';
 
 const RICHTUNG = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
 
@@ -49,6 +51,7 @@ export class Film {
     this.figuren.clear();
     this.kamera = null;
     this.titel = null;
+    this.bild = null;
     this.schwarz = 0; this.schwarzZiel = 0;
     this.ohneLeute = false;
     this._weiter();
@@ -79,6 +82,7 @@ export class Film {
   _ende() {
     this.aktiv = false;
     this.kamera = null;
+    this.bild = null;
     this.figuren.clear();
     const f = this.spiel?.fertig;
     this.spiel = null;
@@ -126,6 +130,7 @@ export class Film {
         },
       };
     }
+    if ('bild' in s) { this.bild = s.bild ? { name: s.bild, t: 0 } : null; return null; }
     if ('ohneLeute' in s) { this.ohneLeute = s.ohneLeute; return null; }
     if (s.dreh) {
       const f = this._figur(s.dreh), z = s.zu && this._figur(s.zu);
@@ -167,11 +172,12 @@ export class Film {
   }
 
   update(dt) {
-    if (!this.aktiv) { this.balken = Math.max(0, this.balken - dt * 3); return; }
+    if (!this.aktiv) { this.balken = Math.max(0, this.balken - dt * 3); this.schwarz = Math.max(0, this.schwarz - dt * 2.5); return; }
     this.zeit += dt;
     this.balken = Math.min(1, this.balken + dt * 3);
     this.blitzT = Math.max(0, this.blitzT - dt);
     this.schwarz += Math.sign(this.schwarzZiel - this.schwarz) * Math.min(Math.abs(this.schwarzZiel - this.schwarz), dt * 2.5);
+    if (this.bild) this.bild.t += dt;
     if (this.titel) { this.titel.t += dt; if (this.titel.t >= this.titel.dauer) this.titel = null; }
     for (const f of this.figuren.values()) { if (f.emote) f.emote.t += dt; if (f.emote?.t > 1.4) f.emote = null; }
     const p = this.spiel?.welt?.p;
@@ -222,6 +228,7 @@ export class Film {
 
   /** Kinobalken, Titel, Blitz und Schwarzblende über allem (vor dem Textfeld). */
   zeichne(ctx, W, H, T) {
+    if (this.bild) zeichneFilmBild(ctx, W, H, this.bild.name, this.bild.t);
     if (this.balken > 0) {
       const b = Math.round(H * 0.1 * easing(this.balken));
       ctx.fillStyle = '#000';

@@ -22,6 +22,9 @@ import { PauseMenu } from '../ui/pause.js';
 import { Shop } from '../ui/shop.js';
 import { beep, jingle, klang, rumms } from './audio.js';
 import { Film } from '../world/film.js';
+import { Tutorial } from '../dorf/tutorial.js';
+import { SPIELFUEHRER } from '../../data/story/tutorial.js';
+import { VORGESCHICHTE } from '../../data/story/vorgeschichte.js';
 import { FILME } from '../../data/story/filme.js';
 import { weatherFor, isOutdoor, weltZeit } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
@@ -193,6 +196,7 @@ export class Game {
     this.flags.set ??= {};          // Merker, z. B. von Einbahn-Türen: { abkuerzung1: true }
     kraftUmstellen(this.flags);     // alte Fähigkeiten-Stufen 1–3 auf das neue System 1–20
     this.flags.schluessel ??= {};   // kleine Schlüssel je Dungeon: { wurzeltempel: 1 }
+    this.tutorial = new Tutorial(this);   // erstes Spiel: Meisterin Aldis zeigt das Dorf (src/dorf/tutorial.js)
     this.dorf = new DorfSpiel(this);   // Heimatdorf: bauen, Farm, Tiere, Erz (src/dorf/)
     this.dorf.vorbereiten();
     if (this.flags.profil) profilAnwenden(this.flags.profil);   // Aussehen der eigenen Figur
@@ -340,6 +344,7 @@ export class Game {
       onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
       onZusammen: () => this.online.menue(),
       onFoto: () => fotoMachen(this),
+      onFuehrer: () => this.spielfuehrer(),
       onAusruestung: () => ausruestungMenue(this),
       getPartner: () => this.online?.partnerOrt?.() ?? null,
       onHerzen: (n) => {                                               // Heiltrank: Herzen auffüllen
@@ -926,6 +931,21 @@ export class Game {
     this._warp(this.raumEingang());                                  // nach dem Überblenden wird automatisch gespeichert
   }
 
+  /** Spielführer (Pause-Menü): Themen wählen, Seiten lesen. */
+  spielfuehrer(start = null) {
+    this.auswahl.open({
+      title: 'Spielführer',
+      rows: [...SPIELFUEHRER.map((t, i) => ({ label: t.titel, i })),
+        { label: 'Anfangsfilm ansehen', film: true, disabled: !this.flags.set?.vorgeschichte, grund: 'Den Film siehst du bei deiner ersten Reise durchs Portal.' }],
+      footer: 'Wähle ein Thema. B = schließen',
+      start,
+      onWahl: (row) => {
+        if (row.film) { this.spieleFilm(VORGESCHICHTE, () => this.spielfuehrer(SPIELFUEHRER.length)); return; }
+        this.dialog.open(SPIELFUEHRER[row.i].seiten, () => this.spielfuehrer(row.i));
+      },
+    });
+  }
+
   /** Neue Figur erstellen (beim ersten Start oder bei alten Spielständen ohne Figur). */
   _profilNeu(neuesSpiel) {
     this.profilOffen = true;
@@ -936,12 +956,11 @@ export class Game {
       this.dorf.startpaket();
       this.dorf.karteNeu();
       if (neuesSpiel) this.world.setMap(MAPS.heimatdorf, { x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' });
-      this.dialog.open(neuesSpiel || this.world.map.id === 'heimatdorf'
-        ? [`Willkommen in ${p.dorfname}, ${p.name}!`, 'Das ist dein eigenes Dorf. Noch ist es ziemlich leer ...',
-          'An der Bautafel baust du Äcker, Ställe, eine Bäckerei, eine Schmiede und viel Deko.',
-          'In der Marktkiste verkaufst du deine Ernte und kaufst Saat. Vor deinem Haus liegen schon vier Äcker.',
-          'Im Steinbruch unten rechts baust du mit A Erz ab.', 'Das Portal bringt dich in die Spielwelt. Dort warten Abenteuer!',
-          'Kurz zur Steuerung: Stell dich vor etwas und drück A. B halten = rennen.', 'START öffnet das Menü: Karte, Beutel, Speichern und „Nach Hause“.']
+      if (neuesSpiel) {                                              // erstes Spiel: Tutorial mit Meisterin Aldis
+        this.dialog.open([`Ein neuer Morgen in ${p.dorfname}. Du trittst vor dein Haus, da ruft jemand deinen Namen.`], () => this.tutorial.start());
+      } else this.dialog.open(this.world.map.id === 'heimatdorf'
+        ? [`Willkommen in ${p.dorfname}, ${p.name}!`, 'Das ist dein eigenes Dorf. An der Bautafel baust du, in der Marktkiste handelst du.',
+          'Im Menü findest du unter „Spielführer“ alles zum Nachlesen.']
         : [`Hallo ${p.name}! Neu: Du hast ein eigenes Heimatdorf, ${p.dorfname}!`, 'Das Portal unten rechts in Startdorf bringt dich hin.', 'Oder im Pause-Menü: „Nach Hause“.']);
       this.save();
     });

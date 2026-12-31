@@ -16,9 +16,10 @@ export class PauseMenu {
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
    */
-  constructor({ onSave, getPlaytime, getItems, getMoney, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], getHere = () => 'startdorf', onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null, onAusruestung = () => {}, getPartner = () => null }) {
+  constructor({ onSave, getPlaytime, getItems, getMoney, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], getHere = () => 'startdorf', onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onFuehrer = () => {}, onHerzen = null, onAusruestung = () => {}, getPartner = () => null }) {
     this.onHeim = onHeim;
     this.onHerzen = onHerzen;          // Abenteuer: Heiltränke füllen Herzen auf (gibt zurück, ob es geklappt hat)
+    this.onFuehrer = onFuehrer;        // „Spielführer“: alles über das Spiel zum Nachlesen (data/story/tutorial.js)
     this.onFoto = onFoto;              // „Foto machen“ (src/ui/foto.js)
     this.onAusruestung = onAusruestung; // Abenteuer: Rüstung anlegen (src/abenteuer/ausruestung.js)
     this.onZusammen = onZusammen;      // „Zusammen spielen“: Anmeldung und gemeinsame Welt (src/online/online.js)              // „Nach Hause“: ins eigene Heimatdorf
@@ -52,7 +53,7 @@ export class PauseMenu {
 
   /** Menüpunkte: "Reisen" gibt es, sobald du einen Ort zum Hinreisen kennst. */
   labels() {
-    const l = ['Weiter', 'Beutel', 'Ausrüstung', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Foto machen'];
+    const l = ['Weiter', 'Beutel', 'Ausrüstung', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Spielführer', 'Foto machen'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern', 'Raum neu betreten');   // Raum neu betreten: Rettung, falls man irgendwo feststeckt
     return l;
@@ -126,6 +127,7 @@ export class PauseMenu {
       if (choice === 'Raum neu betreten') { this.close(); this.onNeuBetreten(); }
       if (choice === 'Nach Hause') { this.close(); this.onHeim(); }
       if (choice === 'Zusammen spielen') { this.close(); this.onZusammen(); }
+      if (choice === 'Spielführer') { this.close(); this.onFuehrer(); }
       if (choice === 'Foto machen') { this.close(); setTimeout(() => this.onFoto(), 60); }
       if (choice === 'Ausrüstung') { this.close(); this.onAusruestung(); }
     }
