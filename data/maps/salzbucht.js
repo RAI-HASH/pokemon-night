@@ -1,6 +1,6 @@
-// Salzbucht: Hafenstadt mit Pflegehaus, Laden und der Wasser-Arena (violettes Dach).
+// Salzbucht: Hafenstadt mit Gasthaus, Laden und der Seemannskapelle (violettes Dach, früher Arena).
 // Am Steg steht der Hafenmeister: Die Fähre ist kaputt, ihm fehlt ein Kristallkern (liegt in der Kristallhöhle bei Startdorf).
-// Erst wenn er den Kern hat, öffnet die Arena (Wächter davor). Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar. Ganz oben am Nordausgang legt das Floß nach Voltburg ab (Floßroute).
+// Die Kapelle ist immer offen. Auf der kleinen Insel liegt ein Fundstück: nur mit dem Floß erreichbar. Ganz oben am Nordausgang legt das Floß nach Voltburg ab (Floßroute).
 // Alle Zeilen sind 30 Zeichen lang.
 
 export default {
@@ -48,12 +48,12 @@ export default {
     '20,0': {                                                         // die Floßroute liegt im Norden: oben raus, dort unten rein
       map: 'floszroute', x: 11, y: 20, dir: 'up',
       requires: { ability: 'floss' },
-      lockedText: ['Der Weg zur Floßroute führt über den Fluss.', 'Ohne Floß kommst du nicht hinüber.', 'Meeri aus der Arena kann dir helfen.'],
+      lockedText: ['Der Weg zur Floßroute führt über den Fluss.', 'Ohne Floß kommst du nicht hinüber.', 'Der Hafenmeister kann dir helfen.'],
     },
   },
 
   interact: {
-    '13,6': ['Salzbucht', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Norden: Floßroute.'],
+    '13,6': ['Salzbucht', 'Norden: Seemannskapelle. Links: Gasthaus.', 'Rechts: Laden. Norden: Floßroute.'],
     '10,14': ['Fähre nach Perlinsel', 'Abfahrt am westlichen Steg.', 'Nur mit dem Glut-Siegel aus Aschendorf.'],
     '17,12': ['Hafen von Salzbucht', 'Fähre nach Perlinsel: Steg am Westufer.'],
     '25,17': { item: 'lebenssaft', n: 1, id: 'salzbucht_insel', leave: '.' },     // Insel: nur mit dem Floß erreichbar
@@ -65,13 +65,9 @@ export default {
       quest: {
         needs: 'kristallkern', sets: 'kern_abgegeben',
         ask: ['Die Fähre ist kaputt!', 'Mir fehlt ein Kristallkern für den Antrieb.', 'Der soll tief in der Kristallhöhle liegen, im Wald bei Startdorf.', 'Hinter einem Busch, sagt man. Nimm eine Sichel mit!'],
-        done: ['Das ist ein Kristallkern! Perfekt!', 'Die Fähre läuft bald wieder.', 'Meeri wartet in der Arena im Norden auf dich.'],
-        after: ['Danke nochmal für den Kern!', 'Nach Perlinsel geht es später. Erst die Arena!'],
+        done: ['Das ist ein Kristallkern! Perfekt!', 'Die Fähre läuft bald wieder.', 'In der Seemannskapelle im Norden kannst du dich ausruhen.'],
+        after: ['Danke nochmal für den Kern!', 'Nach Perlinsel geht es später.'],
       },
-    },
-    {
-      x: 15, y: 5, dir: 'down', look: 'trainerRed', until: { flag: 'kern_abgegeben' },
-      text: ['Die Arena ist geschlossen!', 'Meeri hilft heute dem Hafenmeister.', 'Sprich erst mit ihm am Steg im Süden.'],
     },
     { x: 9, y: 12, dir: 'right', look: 'trainerBlue', trainer: 'finn', sight: 4 },
     { x: 21, y: 13, dir: 'left', look: 'trainerGreen', trainer: 'nora', sight: 3 },

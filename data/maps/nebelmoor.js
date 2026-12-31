@@ -46,13 +46,13 @@ export default {
   },
 
   interact: {
-    '15,8': ['Nebelmoor', 'Stege führen zu Haus und Arena.', 'Wer vom Steg tritt, weckt das Moor!'],
+    '15,8': ['Nebelmoor', 'Stege führen zu Haus und Kapelle.', 'Wer vom Steg tritt, weckt das Moor!'],
     '17,8': ['Nebelmoor', 'Nördlich: Aschendorf.', 'Der Weg führt über eine Felswand.'],
     '17,22': ['Hinweis', 'Der Geisterturm liegt im Nordosten.', 'Nur mit Siegel!'],
   },
 
   npcs: [
-    { x: 31, y: 6, dir: 'up', look: 'trainerRed', until: { badge: 'Irrlicht-Siegel' }, text: ['Der Geisterturm ist versiegelt!', 'Nur wer das Irrlicht-Siegel trägt, darf hinein.', 'Besiege erst die Arenaleiterin.'] },
+    { x: 31, y: 6, dir: 'up', look: 'trainerRed', until: { badge: 'Irrlicht-Siegel' }, text: ['Der Geisterturm ist versiegelt!', 'Nur wer das Irrlicht-Siegel trägt, darf hinein.', 'Frag im Ort nach dem Siegel.'] },
     { x: 11, y: 14, dir: 'right', look: 'trainerBlue', trainer: 'mina', sight: 4 },
     { x: 24, y: 20, dir: 'left', look: 'trainerGreen', trainer: 'tjark', sight: 4 },
   ],

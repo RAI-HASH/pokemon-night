@@ -46,7 +46,7 @@ import { akteBauen } from '../../src/abenteuer/akte.js';
 import { AKT_ORTE } from '../story/akte.js';
 import { setzeRastfeuer } from '../../src/world/licht.js';
 import { questNpcs } from '../../src/systems/quests/quests.js';
-import { ARENEN } from './arenen.js';
+import { TEMPEL_KARTEN } from '../../src/world/tempel.js';
 import { safari, safaritor } from './safari.js';
 import geheimbasis from './geheimbasis.js';
 import steinhaendler from './steinhaendler.js';
@@ -89,7 +89,7 @@ export const MAPS = Object.fromEntries(
     route4, windkamm, pflegehausWK, ladenWK, flugschule, arenaFlug,
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, wurzeltempel, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
-    ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
+    ...TEMPEL_KARTEN]                            // Tempel der Völker statt der alten Arenen (gleiche IDs, spätere gewinnen)
     .map((m) => (GESCHICHTE_BOSS_ORTE[m.id] && !m.boss ? { ...m, boss: GESCHICHTE_BOSS_ORTE[m.id] } : m))   // Story-Bosse (Spinnmutter Tessra …)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
 );
@@ -134,7 +134,7 @@ for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
 // Aus den Pflegehäusern werden Gasthäuser mit Obergeschoss (data/maps/gasthaus.js, Bauplan: src/world/gasthaus.js)
 export const GASTHAEUSER = baueGasthaeuser(MAPS);
 
-// Türen der Städte führen zum Eingang der neuen Arenen (jede Arena legt ihren Eingang selbst fest)
+// Türen der Städte führen zum Eingang der Tempel (jeder Tempel legt seinen Eingang selbst fest)
 for (const m of Object.values(MAPS)) {
   for (const [key, w] of Object.entries(m.warps ?? {})) {
     const target = MAPS[w.map];

@@ -86,7 +86,7 @@ export const TILE_INFO = {
   q: { name: 'ruinPillar', solid: true },                      // Ruinensäule
   h: { name: 'hotspring', solid: true },                       // heiße Quelle
 
-  // Arena-Dreher (siehe data/maps/arenen.js)
+  // Rätsel-Felder (Bodenschalter, Sperren, Eis; früher in den Arenen)
   1: { name: 'hedge', solid: true },                           // Hecke
   3: { name: 'barrier', solid: true },                         // Sperre (Strom oder Schatten, je nach Karte)
   4: { name: 'ice', solid: false, slide: true },               // Glatteis: man rutscht, bis etwas im Weg ist
@@ -282,4 +282,13 @@ export const TILE_INFO = {
   'θ': { name: 'blumenkuebel', solid: true },
   'η': { name: 'parkbank', solid: true },
   'ω': { name: 'knochenpfahl', solid: true },                   // Kriegspfahl der Orks
+  // Tempel der Völker (data/maps/tempel.js, Bilder: src/world/tempelbild.js)
+  'Ж': { name: 'tempelboden', solid: false },
+  'З': { name: 'tempelwand', solid: true },
+  'И': { name: 'tempelfenster', solid: true },
+  'Й': { name: 'kirchenbank', solid: true },
+  'К': { name: 'tempelsaeule', solid: true },
+  'Л': { name: 'tempelaltar', solid: true },
+  'М': { name: 'opferschale', solid: true },
+  'Н': { name: 'tempelteppich', solid: false },
 };

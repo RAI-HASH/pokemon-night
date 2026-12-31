@@ -1,4 +1,4 @@
-// Frostzinne: Bergdorf im Schnee mit Pflegehaus, Laden und Eis-Arena (Frida, Ruinenschlüssel II).
+// Frostzinne: Bergdorf im Schnee mit Pflegehaus, Laden und der Halle der Frostahnen (früher Eis-Arena).
 // Im Norden (25,0) führt der Pfad nach Aeternum: nur mit allen drei Ruinenschlüsseln.
 // Alle Zeilen sind 30 Zeichen lang.
 
@@ -46,7 +46,7 @@ export default {
   },
 
   interact: {
-    '13,12': ['Frostzinne', 'Oben: Pflegehaus, Laden, Arena.', 'Nordöstlich: Das Tor nach Aeternum.'],
+    '13,12': ['Frostzinne', 'Oben: Gasthaus, Laden, Halle der Frostahnen.', 'Nordöstlich: Das Tor nach Aeternum.'],
     '17,11': ['Hinweis', 'Das Tor nach Aeternum öffnet sich nur mit drei Schlüsseln.', 'Perlinsel, Windkamm-Ruine, Frostzinne.'],
   },
 

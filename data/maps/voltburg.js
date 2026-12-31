@@ -1,6 +1,6 @@
 // Voltburg: der Knotenpunkt in der Mitte der Karte. Im Süden kommt man per Floß an (Floßroute), im Westen geht es nach Felsheim (Route 3),
 // im Osten führt eine kaputte Brücke weiter (bis das Kraftwerk läuft), im Norden versperrt ein Felsbrocken den Weg nach Windkamm (Kraftring).
-// Das Kraftwerk steht still: Der Techniker braucht ein Dynamo-Teil aus dem Bergwerk in Felsheim. Solange ist die Arena ohne Strom.
+// Das Kraftwerk steht still: Der Techniker braucht ein Dynamo-Teil aus dem Bergwerk in Felsheim. Die alte Arena im Norden ist jetzt die Burgkapelle.
 // Alle Zeilen sind 34 Zeichen lang.
 
 export default {
@@ -51,15 +51,11 @@ export default {
   },
 
   interact: {
-    '14,6': ['Voltburg', 'Norden: Arena. Mitte: Kraftwerk.', 'Westen: Felsheim. Osten: Brücke.'],
+    '14,6': ['Voltburg', 'Norden: Burgkapelle. Mitte: Kraftwerk.', 'Westen: Felsheim. Osten: Brücke.'],
     '21,6': ['Kraftwerk Voltburg', 'Seit einer Woche außer Betrieb!', 'Ein Dynamo-Teil fehlt.'],
   },
 
   npcs: [
-    {
-      x: 11, y: 5, dir: 'down', look: 'trainerRed', until: { flag: 'kraftwerk_laeuft' },
-      text: ['Die Arena hat keinen Strom!', 'Das Kraftwerk steht still.', 'Gestern sah man dort einen Mann in schwarzer Kutte.', 'Frag den Techniker im Kraftwerk.'],
-    },
     {
       x: 31, y: 13, dir: 'left', look: 'trainerRed', until: { flag: 'kraftwerk_laeuft' },
       text: ['Die Brücke ist gesperrt!', 'Ihre Hebel brauchen Strom.', 'Erst muss das Kraftwerk laufen.'],

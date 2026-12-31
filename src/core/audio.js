@@ -6,6 +6,7 @@ let ctx = null;
 
 function audio() {
   if (!ctx) {
+    if (typeof window === 'undefined') return null;                 // ohne Browser (Tests): stumm
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();

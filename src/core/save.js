@@ -40,6 +40,17 @@ export function saveGame(state) {
   }
 }
 
+/** Löscht den Spielstand ganz (auch das Backup). Gibt true zurück, wenn es geklappt hat. */
+export function deleteGame() {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(BACKUP_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Bittet den Browser, den Spielstand nicht automatisch zu löschen (wichtig auf dem iPhone). */
 export async function requestPersistentStorage() {
   try {

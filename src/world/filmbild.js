@@ -58,6 +58,14 @@ function maler(c) {
   return { R, P, himmel, sterne, berg, figur, skelett };
 }
 
+/** Glockenform: runde Haube, schmale Taille, unten weit ausgestellter Rand. y von 0 (oben) bis hoch. Gibt die halbe Breite. */
+const glockenBreite = (y, hoch, gross) => {
+  const t = y / hoch;
+  const haube = t < 0.14 ? Math.sqrt(1 - ((0.14 - t) / 0.14) ** 2) : 1;
+  const breite = (0.42 + t * 0.18 + (t > 0.72 ? ((t - 0.72) / 0.28) ** 2 * 0.55 : 0)) * haube;
+  return breite * gross;
+};
+
 /** Nachtgipfel: hoher, zackiger Berg in der Mitte. */
 const gipfel = (x) => 38 + Math.max(0, 92 - Math.abs(x - 120) * 1.15) + hash(Math.floor(x / 3)) * 6 + Math.sin(x * 0.21) * 3;
 
@@ -159,10 +167,10 @@ const BILDER = {
     const w = Math.sin(t * 2.2) * 0.18;                                // Schwingen
     const cx = 120, top = 44;
     for (let y = 0; y < 50; y++) {
-      const half = 8 + y * 0.42 + (y > 40 ? (y - 40) * 1.2 : 0);
+      const half = glockenBreite(y, 50, 30);
       const ox = Math.sin(w) * y;
-      R(cx - half + ox, top + y, half * 2, 1, y < 4 ? '#5a5a62' : y % 9 === 0 ? '#2a2a32' : '#3a3a44');
-      P(cx - half + ox + 2, top + y, '#7a7a88');
+      R(cx - half + ox, top + y, half * 2, 1, y < 3 ? '#5a5a62' : y === 40 || y === 44 ? '#2a2a32' : '#3a3a44');
+      P(cx - half + ox + 2, top + y, '#7a7a88'); P(cx - half + ox + 3, top + y, '#5a5a68');
     }
     R(cx - 3 + Math.sin(w) * 54, top + 50, 6, 6, '#2a2a32');         // Klöppel
     const ring = (t * 0.7) % 1;                                        // Schallwellen
@@ -216,7 +224,7 @@ const BILDER = {
     for (const [ax, d] of [[40, 1], [200, -1]]) for (let y = 0; y < 60; y += 4) R(ax + d * y * 0.9, y, 4, 3, y % 8 ? '#3a3440' : '#5a5464');   // Ketten
     const cx = 120, top = 26;
     for (let y = 0; y < 96; y++) {
-      const half = 14 + y * 0.45 + (y > 80 ? (y - 80) * 2 : 0);
+      const half = glockenBreite(y, 96, 62);
       R(cx - half, top + y, half * 2, 1, y % 12 === 0 ? '#1a1a22' : '#24242e');
       P(cx - half + 3, top + y, '#3a3a48');
     }

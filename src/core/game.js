@@ -14,7 +14,7 @@ import { ORTE } from '../../data/maps/orte.js';
 import { outfitVon } from '../../data/abenteuer/outfits.js';
 import { zyklus, truheBeute, teilen, TRUHEN_TAKT_MIN } from '../abenteuer/beute.js';
 import { waffeFinden, zufallsWaffe } from '../abenteuer/waffenwahl.js';
-import { loadGame, saveGame, requestPersistentStorage, umrechnen } from './save.js';
+import { loadGame, saveGame, deleteGame, requestPersistentStorage, umrechnen } from './save.js';
 import { World } from '../world/world.js';
 import { Dialog } from '../ui/dialog.js';
 import { pill } from '../ui/theme.js';
@@ -23,6 +23,7 @@ import { Shop } from '../ui/shop.js';
 import { beep, jingle, klang, rumms } from './audio.js';
 import { Film } from '../world/film.js';
 import { Tutorial } from '../dorf/tutorial.js';
+import { TEMPEL_VOLK, TEMPEL_HEILEN, SCHALE_SCHON } from '../../data/maps/tempel.js';
 import { SPIELFUEHRER } from '../../data/story/tutorial.js';
 import { VORGESCHICHTE } from '../../data/story/vorgeschichte.js';
 import { FILME } from '../../data/story/filme.js';
@@ -340,6 +341,7 @@ export class Game {
     });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
+      onLoeschen: () => this.spielstandLoeschen(),
       onNeuBetreten: () => this._neuBetreten(),
       onHeim: () => this._warp({ map: 'heimatdorf', x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' }),
       onZusammen: () => this.online.menue(),
@@ -500,6 +502,7 @@ export class Game {
     if (entry.questGroup) this._talkQuestGroup(entry.questGroup);
     if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
+    if (entry.tempel) this._tempel(entry.tempel);
     if (entry.gasthof) {                                             // Gasthof: ausruhen heilt
       this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du legst dich in ein frisch bezogenes Bett ...'], () => {
         this.abenteuer.heilen(); jingle();
@@ -830,6 +833,30 @@ export class Game {
     });
   }
 
+  /** Im Tempel (data/maps/tempel.js): Priester heilt, Opferschale segnet einmal am Tag, Altar erzählt. */
+  _tempel(was) {
+    const m = this.world.map;
+    const v = TEMPEL_VOLK[m.tempel] ?? TEMPEL_VOLK.mensch;
+    if (was === 'altar') { this.dialog.open(v.altar); return; }
+    if (was === 'priester') {
+      this.dialog.open(v.gruss, () => {
+        this.abenteuer?.heilen();
+        jingle();
+        this.dialog.open(TEMPEL_HEILEN);
+        this.save();
+      });
+      return;
+    }
+    const heute = new Date().toDateString();
+    this.flags.tempelSegen ??= {};
+    if (this.flags.tempelSegen[m.id] === heute) { this.dialog.open(SCHALE_SCHON); return; }
+    this.flags.tempelSegen[m.id] = heute;
+    this.items.heiltrank = (this.items.heiltrank ?? 0) + 1;
+    jingle();
+    this.dialog.open(['Du hältst die Hände über die Flamme.', v.segen, 'Du bekommst einen Heiltrank!']);
+    this.save();
+  }
+
   // ---------------- Kartenwechsel ----------------
 
   /** Blendet aus, wechselt die Karte und blendet wieder ein. */
@@ -931,6 +958,24 @@ export class Game {
     this._warp(this.raumEingang());                                  // nach dem Überblenden wird automatisch gespeichert
   }
 
+  /** „Spielstand löschen“ (Pause-Menü): erst nachfragen, dann alles löschen und von vorne anfangen. */
+  spielstandLoeschen() {
+    this.auswahl.open({
+      title: 'Möchtest du deinen Spielstand löschen?',
+      rows: [
+        { label: 'Nein', nein: true },
+        { label: 'Ja, alles löschen', hinweis: 'Figur, Dorf, Beutel und Geschichte sind dann weg. Das kann man nicht rückgängig machen.' },
+      ],
+      footer: 'Alles wird gelöscht und du fängst von vorne an.',
+      onWahl: (row) => {
+        if (row.nein) return;
+        this.nichtSpeichern = true;                                    // nichts mehr drüberspeichern (auch nicht beim Schließen)
+        if (!deleteGame()) { this.nichtSpeichern = false; this.dialog.open('Löschen hat nicht geklappt.'); return; }
+        location.reload();                                             // neu starten: ohne Spielstand beginnt ein neues Spiel
+      },
+    });
+  }
+
   /** Spielführer (Pause-Menü): Themen wählen, Seiten lesen. */
   spielfuehrer(start = null) {
     this.auswahl.open({
@@ -957,7 +1002,7 @@ export class Game {
       this.dorf.karteNeu();
       if (neuesSpiel) this.world.setMap(MAPS.heimatdorf, { x: DORF_TUER.x, y: DORF_TUER.y + 1, dir: 'down' });
       if (neuesSpiel) {                                              // erstes Spiel: Tutorial mit Meisterin Aldis
-        this.dialog.open([`Ein neuer Morgen in ${p.dorfname}. Du trittst vor dein Haus, da ruft jemand deinen Namen.`], () => this.tutorial.start());
+        this.dialog.open([`Du trittst vor dein Haus in ${p.dorfname}. Da ruft jemand deinen Namen.`], () => this.tutorial.start());
       } else this.dialog.open(this.world.map.id === 'heimatdorf'
         ? [`Willkommen in ${p.dorfname}, ${p.name}!`, 'Das ist dein eigenes Dorf. An der Bautafel baust du, in der Marktkiste handelst du.',
           'Im Menü findest du unter „Spielführer“ alles zum Nachlesen.']

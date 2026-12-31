@@ -22,7 +22,7 @@ export const STATIONEN = [
   { ort: 'portal', text: ['Aldis|Und das ist das Reiseportal. Es bringt dich hinaus in die Welt.', 'Aldis|Es öffnet sich erst, wenn du deinen Weg gewählt hast.'] },
 ];
 
-export const ZUM_STEIN = ['Aldis|Geh jetzt zum Runenstein und wähle deine Klasse. Ich warte hier.'];
+export const ZUM_STEIN = ['Aldis|Geh jetzt zum Runenstein neben deinem Haus und wähle deine Klasse. Ich komme gleich nach.'];
 export const NOCH_NICHT = ['Das Portal schimmert, aber es lässt dich nicht durch.', 'Aldis|Erst die Klasse! Der Runenstein steht neben deinem Haus.'];
 
 /** Teil 2: nach der Klassenwahl. */

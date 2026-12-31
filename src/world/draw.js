@@ -7,6 +7,7 @@ import { pilzAuf, PILZ_FARBEN } from './nachtlicht.js';
 import { zeichneOutfit } from './outfitbild.js';
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
+import { zeichneTempel, TEMPEL_BILDER } from './tempelbild.js';
 import { zeichneZierde, ZIERDE_BILDER } from './zierdebild.js';
 import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
 
@@ -481,11 +482,12 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(4, 0, 8, 8, '#9a6a38'); r(4, 0, 8, 1, '#c8904c');
       r(5, 2, 4, 5, '#e0b040'); r(5, 2, 4, 1, '#ffffff'); r(9, 3, 1, 3, '#e0b040'); r(6, 3, 1, 4, '#f0d070');
     }
-    if (emblem === 'leaf') {                                        // Blatt-Zeichen (Arena)
+    if (emblem === 'leaf') {                                        // Tempel-Zeichen: goldene Sonne (früher Blatt der Arena)
       r(3, -1, 10, 10, OUT);
       r(4, 0, 8, 8, vdk);
-      r(7, 1, 2, 1, '#8be86e'); r(6, 2, 4, 1, '#8be86e'); r(5, 3, 6, 2, '#5cc05a');
-      r(6, 5, 4, 1, '#3fae4a'); r(7, 6, 2, 1, '#3fae4a'); r(7, 7, 1, 1, '#c8f6a0');
+      r(6, 2, 4, 4, '#e8c048'); r(7, 3, 2, 2, '#fff0a0');
+      r(7, 0, 2, 1, '#e8c048'); r(7, 7, 2, 1, '#e8c048'); r(4, 3, 1, 2, '#e8c048'); r(11, 3, 1, 2, '#e8c048');
+      r(5, 1, 1, 1, '#c8a038'); r(10, 1, 1, 1, '#c8a038'); r(5, 6, 1, 1, '#c8a038'); r(10, 6, 1, 1, '#c8a038');
     }
     if (emblem === 'coin') {                                        // Münz-Zeichen (Laden)
       r(5, 1, 6, 7, '#f6d870');
@@ -786,6 +788,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
   if (MOEBEL_BILDER.has(name)) {                                   // Möbel im eigenen Haus: src/dorf/moebelbild.js
     zeichneMoebel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
+  if (TEMPEL_BILDER.has(name)) {                                   // Tempel der Völker: src/world/tempelbild.js
+    zeichneTempel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT });
     return;
   }
   if (ZIERDE_BILDER.has(name)) {                                   // Zierde der Welt (Brunnen, Laternen, Statuen): src/world/zierdebild.js

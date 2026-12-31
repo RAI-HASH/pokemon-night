@@ -19,6 +19,14 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 function explore({ winFights, without = null }) {
   // Den Champion gibt es nicht mehr (Liga eingestürzt). Im Spiel gelten Kampfziele als erfüllt (meetsOhneKampf), hier also auch Aeon.
   const flags = { abilities: {}, defeated: winFights ? { aeon: true } : {}, badges: [], set: {}, starter: 'glimmo' };
+  if (winFights) {                                                  // Im Spiel gelten Fähigkeiten und Siegel als vorhanden (meetsOhneKampf, w.can).
+    for (const id of Object.keys(ABILITIES)) if (id !== without) flags.abilities[id] = true;   // Früher gaben sie die Arenaleiter, heute stehen dort Tempel.
+    for (const t of Object.values(TRAINERS)) if (t.badge) flags.badges.push(t.badge);
+    for (const id of ['kira', 'meeri', 'funka', 'granit', 'boee', 'irma', 'ascan', 'perla', 'frida', 'nox']) {   // die alten Arenaleiter gibt es nicht mehr
+      flags.defeated[id] = true;
+      for (const f of [TRAINERS[id]?.sets ?? []].flat()) flags.set[f] = true;
+    }
+  }
   const have = {};                                                  // Gegenstände, die man auf dem Weg einsammeln konnte
   const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
   seeds[START_MAP.id].add(`${START_MAP.spawn.x},${START_MAP.spawn.y}`);
@@ -221,13 +229,14 @@ test('Abschnitt C: Voltburg, Kraftwerk, Felsheim und Bergwerk hängen an den ric
   assert.ok(all.have.route3_nische, 'Die Nische hinter dem Busch auf Route 3 muss erreichbar sein');
 });
 
-test('Ohne Auftrag bleiben Elektro-Arena, Brücke und Bergwerk zu', () => {
+test('Ohne Auftrag bleiben Brücke und Bergwerk zu, die Burgkapelle ist offen', () => {
   const none = explore({ winFights: false });
   assert.equal(none.reached.voltburg.size, 0, 'Voltburg nur mit Floß');
   assert.equal(none.reached.bergwerk.size, 0);
-  // Wächter-Figuren vor der Arena und der Brücke haben einen Merker, der erst durch das Dynamo-Teil gesetzt wird
+  // Der Wächter vor der Brücke hat einen Merker, der erst durch das Dynamo-Teil gesetzt wird (vor der Kapelle steht keiner mehr)
   const guards = MAPS.voltburg.npcs.filter((n) => n.until?.flag === 'kraftwerk_laeuft');
-  assert.equal(guards.length, 2, 'Arena und Brücke brauchen je einen Wächter');
+  assert.equal(guards.length, 1, 'Nur die Brücke braucht einen Wächter');
+  assert.ok(!MAPS.voltburg.npcs.some((n) => n.x === 11 && n.y === 5), 'Vor der Burgkapelle steht niemand im Weg');
   assert.ok(MAPS.felsheim.warps['25,4'].requires.ability === 'leuchtkristall' && MAPS.felsheim.warps['25,4'].lockedText.length > 0);
 });
 

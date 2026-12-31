@@ -1,4 +1,4 @@
-// Kristallstadt: Pflegehaus, Laden und die erste Arena (violettes Dach). Im Westen geht es nach Route 2,
+// Kristallstadt: Pflegehaus, Laden und die Kapelle der Wacht (violettes Dach, früher Arena). Im Westen geht es nach Route 2,
 // aber ein Wächter lässt nur Trainer mit dem Blatt-Siegel durch (Plan: docs/welt-layout.md).
 // Alle Zeilen sind 28 Zeichen lang.
 
@@ -42,8 +42,8 @@ export default {
   },
 
   interact: {
-    '12,6': ['Kristallstadt', 'Norden: Arena. Links: Pflegehaus.', 'Rechts: Laden. Westen: Route 2.'],
-    '3,12': ['Route 2 und weiter nach Salzbucht.', 'Nur für Trainer mit Arena-Orden!'],
+    '12,6': ['Kristallstadt', 'Norden: Kapelle. Links: Gasthaus.', 'Rechts: Laden. Westen: Route 2.'],
+    '3,12': ['Route 2 und weiter nach Salzbucht.', 'Der Weg ist lang. Nimm Heiltränke mit!'],
   },
 
   // Trainer: sight = so viele Felder weit sehen sie in Blickrichtung
@@ -53,7 +53,7 @@ export default {
     { x: 18, y: 7, dir: 'left', look: 'trainerGreen', trainer: 'mia', sight: 3 },
     {
       x: 2, y: 11, dir: 'right', look: 'trainerRed', until: { defeated: 'kira' },
-      text: ['Halt! Der Weg nach Westen ist nur für Trainer mit Orden.', 'Besiege erst Kira in der Arena im Norden!'],
+      text: ['Halt! Der Weg nach Westen ist nur für Trainer mit Orden.', 'Erst wenn du den Leuten hier geholfen hast.'],
     },
   ],
 

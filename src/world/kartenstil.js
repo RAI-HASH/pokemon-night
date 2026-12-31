@@ -107,6 +107,7 @@ export function kartenFx(map, name) {
     hoehle: hoehlenStil(map), fackeln, fackelAn: (x, y) => an.has(`${x},${y}`), verlassen: istVerlassen(map?.id),
     lichter: lichterFinden(map, name),                              // Laternen und Feuer: Lichtkreise in der Nacht (game.js _licht)
     volk: v,                                                          // wie die Häuser aussehen (draw.js)
+    tempel: map?.tempel ?? null,                                     // Tempel: welches Volk dort betet (src/world/tempelbild.js)
     schneeDecke: !map?.cave && !map?.indoor && (region === 'zwerge' || region === 'eis' || region === 'gipfel'),
     elbenwald: !map?.cave && !map?.indoor && region === 'elben',
     orkland: !map?.cave && !map?.indoor && region === 'orkland',   // verbrannte Erde, verkohlte Bäume (draw.js)

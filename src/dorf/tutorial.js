@@ -42,9 +42,7 @@ export function rundgangFilm(profil, dorf) {
 export function faehigkeitSaetze(klasse) {
   const out = [];
   for (const f of Object.values(FAEHIGKEITEN).filter((x) => x.klasse === klasse)) {
-    out.push(`Aldis|${f.name} (${f.taste}): ${f.stufen[1]}`);
-    const mitte = f.stufen[5] ?? f.stufen[3];
-    if (mitte) out.push(`Aldis|Als ${rang(5)} auf Stufe 5: ${mitte}`);
+    out.push(`Aldis|${f.name}, so geht's: ${f.taste}. ${f.stufen[1]}`);
     if (f.stufen[10]) out.push(`Aldis|Als ${rang(10)} auf Stufe 10: ${f.stufen[10]}`);
     out.push(`Aldis|Und auf Stufe 20, der Meisterstufe, heißt sie „${f.meister}“.`);
   }
