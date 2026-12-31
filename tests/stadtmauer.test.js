@@ -35,3 +35,13 @@ test('Hinter der Mauer steht die alte Landschaft, kein Mauerstück', () => {
     assert.ok(TILE_INFO[m.randFest]?.solid, `${id}: ${m.randFest}`);
   }
 });
+
+test('Torwachen stehen auf freiem Boden neben einem Tor', () => {
+  for (const id of Object.keys(STADTMAUERN)) {
+    for (const n of (MAPS[id].npcs ?? []).filter((n) => n.torwache)) {
+      assert.equal(TILE_INFO[MAPS[id].rows[n.y][n.x]]?.solid, false, `${id} ${n.x},${n.y}`);
+      assert.ok(n.text.every((t) => t.length <= 100), id);
+    }
+  }
+  assert.ok(MAPS.voltburg.npcs.some((n) => n.torwache), 'Voltburg ohne Torwache');
+});

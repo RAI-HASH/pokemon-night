@@ -29,3 +29,12 @@ export const MAUER_AUF = new Set(['#', '^']);
 
 /** Alle so viele Felder steht ein Turm in der Mauer. */
 export const TURM_ABSTAND = 7;
+
+/** Torwachen: Neben jedem Stadttor steht eine Wache ihres Volks (Ruinen bleiben unbewacht). */
+export const TORWACHEN = {
+  mensch: { look: 'wache0', text: ['Halt! Ach, ein Reisender.', 'Nachts schließen wir das Tor nicht. Die Mauer hält die Schatten trotzdem fern.'] },
+  elben: { look: 'elbe0', text: ['Sei willkommen, Wanderer.', 'Unsere Mauern sind alt wie die Bäume dahinter. Sie haben nie einen Feind hereingelassen.'] },
+  zwerge: { look: 'zwergMA0', text: ['Granit aus dem tiefsten Stollen!', 'Diese Mauer steht, bis der Berg selbst umfällt.'] },
+  ork: { look: 'ork0', text: ['Was glotzt du?', 'Wer hier rein will, muss an mir vorbei. Du darfst. Diesmal.'] },
+  holz: { look: 'wache1', text: ['Pass auf den Nebel auf.', 'Die Palisade ist aus Moorholz. Das fault nicht und brennt schlecht.'] },
+};

@@ -175,6 +175,10 @@ export const ZIERDE = schmueckeAlle(MAPS);
 export const EINGERICHTET = richteAlleEin(MAPS);
 
 // Stadtmauern um die großen Städte, je Volk (data/maps/stadtmauer.js, Bauplan: src/world/stadtmauer.js)
-for (const id of Object.keys(STADTMAUERN)) if (MAPS[id]) MAPS[id] = stadtmauerBauen(MAPS[id]);
+{
+  const ankunft = {};                                                  // wo man in einer Stadt ankommt: dort keine Wache
+  for (const m of Object.values(MAPS)) for (const w of Object.values(m.warps ?? {})) (ankunft[w.map] ??= new Set()).add(`${w.x},${w.y}`);
+  for (const id of Object.keys(STADTMAUERN)) if (MAPS[id]) MAPS[id] = stadtmauerBauen(MAPS[id], ankunft[id]);
+}
 
 export const START_MAP = MAPS.startdorf;
