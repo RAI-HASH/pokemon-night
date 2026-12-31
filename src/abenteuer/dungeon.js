@@ -5,9 +5,13 @@
 //   Kammer   alle Gegner besiegt = das Dämonentor oben öffnet sich, daneben stehen zwei Schatztruhen, je Spieler eine.
 //            Zu zweit: wer den letzten Gegner besiegt, schickt es dem anderen (online.js), die Truhen sieht jeder offen.
 //   Vorraum  Lagertruhe (Sachen aus dem Beutel ablegen und wieder holen), Heilbrunnen, Portal nach Hause.
+//   Neu      Jeder Lauf würfelt neue Kammern (src/abenteuer/dungeongen.js, Zahl in flags.dgLauf.seed). Zu zweit gilt die Zahl
+//            dessen, der schon drin ist, sonst die des Lenkers (kleinere Nummer).
+//   Platten  Zwei Druckplatten zugleich gedrückt (zu zweit je einer, allein in 5 Sekunden nacheinander): Geheimtruhe.
 
 import { MAPS } from '../../data/maps/index.js';
-import { VORRAUM, VORRAUM_ANKUNFT, ANZAHL_KAMMERN, kammerId, torVon, KAMMERN } from '../../data/maps/dungeon.js';
+import { VORRAUM, VORRAUM_ANKUNFT, ANZAHL_KAMMERN, kammerId, torVon, KAMMERN, baueKammer } from '../../data/maps/dungeon.js';
+import { wuerfleKammern } from './dungeongen.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
 import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
 import { GEGNER_ARTEN } from './abenteuer.js';
@@ -34,7 +38,38 @@ export class Dungeon {
   }
 
   get lauf() { return (this.g.flags.dgLauf ??= { klar: {}, offen: {}, fremdOffen: {}, start: Date.now() }); }
-  neuerLauf(abkuerzung = false) { this.g.flags.dgLauf = { klar: {}, offen: {}, fremdOffen: {}, start: Date.now(), abk: abkuerzung }; }
+  neuerLauf(abkuerzung = false, seed = null) {
+    this.g.flags.dgLauf = { klar: {}, offen: {}, fremdOffen: {}, start: Date.now(), abk: abkuerzung, seed: seed ?? 1 + Math.floor(Math.random() * 2e9) };
+    this.sicherstellen();
+  }
+
+  /** Die Kammern dieses Laufs in die Karten schreiben (gewürfelt nach flags.dgLauf.seed; ohne Zahl: die festen). */
+  sicherstellen() {
+    const seed = this.g.flags?.dgLauf?.seed ?? 0;
+    if (this._gebaut === seed) return false;
+    const liste = wuerfleKammern(seed);
+    liste.forEach((k, i) => {
+      const alt = MAPS[kammerId(i + 1)];
+      if (!alt) return;
+      for (const key of Object.keys(alt)) delete alt[key];
+      Object.assign(alt, baueKammer(k, i, liste));                     // dasselbe Objekt: alle, die die Karte kennen, sehen die neue
+    });
+    this._gebaut = seed;
+    this.platten = null;
+    return true;
+  }
+
+  /**
+   * Zu zweit: die Zahl des anderen (kommt mit seiner Position). Stehe ich im Vorraum oder komme gerade an, übernehme ich sie,
+   * wenn der andere schon länger drin ist (er sendet sie) und ich der Gast bin, damit beide dieselben Kammern haben.
+   */
+  fernSeed(seed, gast) {
+    if (!seed || seed === this.lauf.seed || !this.imDungeon()) return false;
+    if (!this.g.world.map.dg?.vorraum || !gast) return false;
+    this.neuerLauf(this.lauf.abk, seed);
+    this.g.dorf?.meldung?.('Die Kammern ordnen sich neu: ihr seid im selben Dungeon.');
+    return true;
+  }
   get rekord() { return (this.g.flags.dgRekord ??= { kammer: 0, zeit: 0, solo: 0, zuZweit: 0 }); }
   imDungeon(map = this.g.world?.map) { return !!map?.dg; }
   klar(n) { return !!this.lauf.klar[n]; }
@@ -46,7 +81,8 @@ export class Dungeon {
   betreten() {
     const p = this.g.world.p;
     this.g.flags.dgHeim = { map: this.g.world.map.id, x: p.x, y: p.y, dir: 'down' };
-    this.neuerLauf();
+    const a = this.g.online?.andere;                                    // ist der andere schon drin? Dann seine Kammern
+    this.neuerLauf(false, a?.g && String(a.m ?? '').startsWith('dg_') && performance.now() - a.t < 8000 ? a.g : null);
     this.g._warp({ map: VORRAUM, ...VORRAUM_ANKUNFT });
   }
 
@@ -80,14 +116,53 @@ export class Dungeon {
     const n = world.map.dg?.kammer;
     this.hatteGegner = !!n && (this.g.abenteuer?.gegner.length ?? 0) > 0;
     if (n && this.klar(n)) this._truhen(world, n);
+    const d = world.map.dg;                                              // Geheimtruhe schon gefunden, aber noch zu: steht wieder da
+    if (n && d?.geheim && this.lauf.geheim?.[n] && this.g.abenteuer && !this.g.abenteuer.funde.some((f) => f.dg?.geheim)) {
+      this.g.abenteuer.funde.push({ x: d.geheim.x, y: d.geheim.y, art: this.lauf.offen[`g${n}`] ? 'truheLeer' : 'truhe', sorte: 'gold', dg: { kammer: n, geheim: true, name: this.g.flags.profil?.name || 'Du' }, t: 0 });
+    }
   }
 
-  /** Jedes Bild: sind alle Gegner der Kammer besiegt? */
-  update() {
+  /** Jedes Bild: sind alle Gegner der Kammer besiegt? Stehen beide auf den Druckplatten? */
+  update(dt = 1 / 60) {
     const a = this.g.abenteuer;
     const n = this.g.world?.map?.dg?.kammer;
+    this._platten(dt);
     if (!a || !n || this.klar(n) || !this.hatteGegner || a.gegner.length) return;
     this._geschafft(n, true);
+  }
+
+  /**
+   * Druckplatten: Wer auf einer steht, lässt sie leuchten. Allein bleibt eine Platte 5 Sekunden an, so kann man zur anderen
+   * laufen. Zu zweit zählt auch, wo der andere steht. Beide an = die Geheimtruhe erscheint (je Spieler eine, einmal je Lauf).
+   */
+  _platten(dt) {
+    const w = this.g.world, m = w?.map, d = m?.dg;
+    if (!d?.platten || !d.geheim) { this.platten = null; return; }
+    const n = d.kammer, schluessel = `g${n}`;
+    if (!this.platten || this.platten.n !== n) this.platten = { n, an: d.platten.map(() => 0), fertig: !!this.lauf.offen[schluessel] || !!this.lauf.geheim?.[n] };
+    const P = this.platten;
+    const zuZweit = !!this.g.online?.zusammenHier?.();
+    const p = w.p, pm = this.g.online?.partnerMitte?.();
+    const auf = (pl, x, y) => Math.floor(x + 0.5) === pl.x && Math.floor(y + 0.5) === pl.y;
+    d.platten.forEach((pl, i) => {
+      const da = auf(pl, p.fx, p.fy) || (pm && auf(pl, pm[0] - 0.5, pm[1] - 0.6));
+      if (da) { if (P.an[i] <= 0 && !P.fertig) this.g.abenteuer?.ton?.('treffer'); P.an[i] = zuZweit ? 0.25 : 5; }
+      else P.an[i] = Math.max(0, P.an[i] - dt);
+    });
+    if (!P.fertig && P.an.every((t) => t > 0)) {
+      P.fertig = true;
+      (this.lauf.geheim ??= {})[n] = true;
+      const a = this.g.abenteuer;
+      if (a) {
+        a.funde.push({ x: d.geheim.x, y: d.geheim.y, art: 'truhe', sorte: 'gold', dg: { kammer: n, geheim: true, name: this.g.flags.profil?.name || 'Du' }, t: 0 });
+        a.wackeln = Math.max(a.wackeln, 0.4);
+        for (let i = 0; i < 3; i++) a.ringe.push({ x: d.geheim.x + 0.5, y: d.geheim.y + 0.6, t: -i * 0.15, dauer: 0.5, gross: 1.2 + i * 0.5, farbe: i % 2 ? '#ffe080' : '#c060ff' });
+        a.ton?.('boss');
+      }
+      this.g.dorf?.meldung?.(zuZweit ? 'Gemeinsam gedrückt! Eine Geheimtruhe erscheint.' : 'Beide Platten leuchten! Eine Geheimtruhe erscheint.');
+      this.g.save();
+    }
+    w.fx.platteAn = (x, y) => d.platten.some((pl, i) => pl.x === x && pl.y === y && (P.an[i] > 0 || P.fertig));
   }
 
   /** Kammer leer: Tor auf, Truhen erscheinen. selbst = hier besiegt (sonst kam es vom Mitspieler). */
@@ -136,17 +211,17 @@ export class Dungeon {
   /** Eine Schatztruhe angefasst (eigen = meine, sonst die des Mitspielers). */
   truhe(f, eigen) {
     if (!eigen) { this.g.dorf.meldung(`Diese Truhe gehört ${f.dg.name}.`); return; }
-    const n = f.dg.kammer;
-    if (this.lauf.offen[n]) return;
-    this.lauf.offen[n] = true;
-    this.g.abenteuer?.funde.push({ x: f.x, y: f.y, art: 'truheLeer', sorte: f.sorte, dg: { kammer: n }, t: 0 });
-    const b = kammerBeute(n, this.g.flags, Math.random, this.g.world.map.dgBoss?.art ?? null);
+    const n = f.dg.kammer, key = f.dg.geheim ? `g${n}` : n;
+    if (this.lauf.offen[key]) return;
+    this.lauf.offen[key] = true;
+    this.g.abenteuer?.funde.push({ x: f.x, y: f.y, art: 'truheLeer', sorte: f.sorte, dg: { kammer: n, geheim: f.dg.geheim }, t: 0 });
+    const b = kammerBeute(f.dg.geheim ? Math.min(ANZAHL_KAMMERN, n + 2) : n, this.g.flags, Math.random, this.g.world.map.dgBoss?.art ?? null);   // Geheimtruhe: Beute wie zwei Kammern tiefer
     this.g.money += b.muenzen;
     for (const [id, k] of Object.entries(b.items)) this.g.items[id] = (this.g.items[id] ?? 0) + k;
-    const zeilen = [`Schatztruhe der ${n}. Kammer!`, `+${b.muenzen} ${MONEY_NAME}${Object.keys(b.items).length ? '   ' + Object.entries(b.items).map(([id, k]) => `+${k} ${name(id)}`).join('  ') : ''}`];
+    const zeilen = [f.dg.geheim ? `Geheimtruhe der ${n}. Kammer!` : `Schatztruhe der ${n}. Kammer!`, `+${b.muenzen} ${MONEY_NAME}${Object.keys(b.items).length ? '   ' + Object.entries(b.items).map(([id, k]) => `+${k} ${name(id)}`).join('  ') : ''}`];
     if (b.waffe) zeilen.push(...waffeFinden(this.g.flags, b.waffe, this.g.items));
     if (b.ruestung) zeilen.push(...ruestungFinden(this.g.flags, b.ruestung));
-    this.g.online?.dgTruhe?.(n);
+    if (!f.dg.geheim) this.g.online?.dgTruhe?.(n);
     fanfare();
     this.g.dialog.open(zeilen);
     this.g.save();

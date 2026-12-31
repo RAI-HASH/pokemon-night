@@ -225,6 +225,7 @@ export class Game {
       ton: (art, n) => ABENTEUER_TOENE[art]?.(n),
     });
     this.dungeon = new Dungeon(this);  // Dungeon der zehn Kammern (src/abenteuer/dungeon.js)
+    this.dungeon.sicherstellen();      // die gewürfelten Kammern des laufenden Laufs (vor dem Laden der Karte)
     if (this.abenteuer) {
       ruestungAnwenden(this.flags);                              // Herzen der Rüstung (data/abenteuer/ruestung.js)
       this.abenteuer.dgLeer = (m) => this.dungeon.leer(m);
@@ -911,6 +912,9 @@ export class Game {
     const lichter = [{ x: px * T - k.camX, y: py * T - k.camY, r: lichtRadius(laterne) * T }];
     const f = RASTFEUER[map.id];
     if (f) lichter.push({ x: (f[0] + 0.5) * T - k.camX, y: (f[1] + 0.5) * T - k.camY, r: 3.4 * T, warm: true });
+    for (const [x, y] of this.world.fackeln ?? []) lichter.push({ x: (x + 0.5) * T - k.camX, y: (y + 0.9) * T - k.camY, r: 2.6 * T, warm: true });   // Wandfackeln
+    const pm = this.online?.partnerMitte?.();                          // zu zweit: der andere trägt auch Licht
+    if (pm) lichter.push({ x: pm[0] * T - k.camX, y: pm[1] * T - k.camY, r: lichtRadius(false) * T });
     zeichneLicht(ctx, W, H, st, lichter, this.world.time);
   }
 
@@ -1466,7 +1470,7 @@ export class Game {
       this.world.update(dt, this.input);
     }
     this.dorf.update(dt);
-    this.dungeon?.update();
+    this.dungeon?.update(dt);
     if (this.abenteuer) this.abenteuer.partnerLiegt = this.online?.partnerLiegt?.() ?? null;
     this._knoepfe(dt);
     if (this.world.fx?.duester) {                                      // düsterer Wald: ab und zu ein Geräusch aus dem Dunkel

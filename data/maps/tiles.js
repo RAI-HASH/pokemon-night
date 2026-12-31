@@ -203,6 +203,7 @@ export const TILE_INFO = {
   'Ƙ': { name: 'dgAbgrund', solid: true },                      // Abgrund
   'ƙ': { name: 'dgLager', solid: true },                        // Lagertruhe im Vorraum (A)
   'ƚ': { name: 'dgBrunnen', solid: true },                      // Heilbrunnen im Vorraum (A)
+  'Ɯ': { name: 'dgPlatte', solid: false },                      // Druckplatte: beide zugleich gedrückt = Geheimtruhe (src/abenteuer/dungeon.js)
   // Haus von innen (Heimatdorf): Möbel aus data/dorf/moebel.js, Bilder in src/dorf/moebelbild.js
   'Ḁ': { name: 'doppelbett', solid: true },
   'ḁ': { name: 'sessel', solid: true },

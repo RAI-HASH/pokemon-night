@@ -30,6 +30,7 @@ import { MAPS } from '../data/maps/index.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { drawTile, drawPerson, MIT_KRONE, LOOKS } from '../src/world/draw.js';
 import { lookImAbenteuer, figurSeed } from '../src/world/leute.js';
+import { kartenFx } from '../src/world/kartenstil.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -45,7 +46,8 @@ function bild(time) {
   if (c.width !== W * T || c.height !== H * T) { c.width = W * T; c.height = H * T; }
   ctx.imageSmoothingEnabled = false;
   const at = (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null;
-  const fx = { abilities: {}, snowy: !!map.snowy, mittelalter: q.get('ma') !== '0', phase: q.get('phase') ?? 'tag' };
+  const { fackeln, ...stil } = kartenFx(map, (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null);
+  const fx = { abilities: {}, snowy: !!map.snowy, mittelalter: q.get('ma') !== '0', phase: q.get('phase') ?? 'tag', dgFarbe: map.dgFarbe ?? null, ...stil, duester: stil.elbenwald };
   for (let y = Y; y < Y + H; y++) for (let x = X; x < X + W; x++) {
     drawTile(ctx, at(x, y), (x - X) * T, (y - Y) * T, T, x, y, time, { ...fx, kronenSpaeter: true }, (dx, dy) => at(x + dx, y + dy));
   }
@@ -57,7 +59,7 @@ function bild(time) {
   if ($('leute').checked) {
     for (const n of map.npcs ?? []) {
       const lauf = n.wander ? Math.sin(time + n.x) > 0.3 : false;
-      const look = fx.mittelalter ? lookImAbenteuer(n) : n.look ?? 'trainerBlue';
+      const look = fx.mittelalter ? lookImAbenteuer(n, fx.volk) : n.look ?? 'trainerBlue';
       liste.push({ y: n.y, draw: () => drawPerson(ctx, (n.x - X) * T, (n.y - Y) * T, T, n.dir ?? 'down', look, Math.floor(time * 6), lauf, null, figurSeed(n)) });
     }
   }

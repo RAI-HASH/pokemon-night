@@ -481,6 +481,7 @@ export class Online {
       const a = this.andere;
       const gleich = a && a.m === payload.m;
       this.andere = { ...payload, t: performance.now(), sx: gleich ? a.sx : payload.x, sy: gleich ? a.sy : payload.y, hx: gleich ? a.hx : undefined, hy: gleich ? a.hy : undefined };
+      if (payload.g) this.g.dungeon?.fernSeed?.(payload.g, String(this.ich) > String(this.partner?.user_id ?? ''));   // Gast übernimmt die Kammern des Lenkers
     });
     k.on('broadcast', { event: 'beute' }, ({ payload }) => this._beuteBekommen(payload));
     k.on('broadcast', { event: 'beleben' }, ({ payload }) => {           // der andere hat mir aufgeholfen
@@ -530,6 +531,7 @@ export class Online {
     const pos = { m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), x: +p.fx.toFixed(2), y: +p.fy.toFixed(2), d: p.dir8?.includes(p.dir) ? p.dir8 : p.dir, w: !!p.moving };
     if (p.sitz) pos.s = [p.sitz.x, p.sitz.y, p.sitz.dir, p.sitz.auf ? 1 : 0];
     if (this.g.abenteuer?.ohnmacht) pos.k = 1;                          // liegt am Boden: der andere kann helfen
+    if (this.g.world.map.dg) pos.g = this.g.flags.dgLauf?.seed ?? 0;   // Dungeon: welche Kammern (gewürfelt, src/abenteuer/dungeongen.js)
     const ok = outfitKey(this.g.flags);
     if (ok) pos.o = ok;                                                             // dein Outfit (Magier/Krieger)   // sitzt gerade (Bank, Lagerfeuer ...)
     const tier = this.g.world.map.dorf ? this.g.dorf.leben.haustierPos?.() : null;

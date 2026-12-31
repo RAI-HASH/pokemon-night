@@ -6,12 +6,18 @@
 //
 // Zeichen der Pläne unten (werden in Feld-Zeichen aus data/maps/tiles.js übersetzt):
 //   W Wand   . Boden   F Feuerschale   L Lava   R Runenkreis   K Knochen   T Teppich   S Dämonenstatue   X Abgrund
-//   G Dämonentor (zu)   E Durchgang (offen)   C Lagertruhe   B Heilbrunnen   P Portal nach Hause
+//   G Dämonentor (zu)   E Durchgang (offen)   C Lagertruhe   B Heilbrunnen   P Portal nach Hause   D Druckplatte
 //   Gegner: s Skelettkrieger  h Skelettspringer  m Magier  g Nachtgeist   x/y/z dasselbe als Elite (Skelett, Magier, Geist)
+//           a Riesenspinne  w Schattenwolf  o Ork  b Goblin   q/v/u dasselbe als Elite (Spinne, Wolf, Ork)
+// Die Pläne unten sind die festen Kammern. Jeder neue Lauf würfelt die Kammern 1–4 und 6–9 neu (src/abenteuer/dungeongen.js),
+// die Bosskammern 5 und 10 bleiben.
 //   O Boss
 
-const ZEICHEN = { W: 'Ɗ', '.': 'Ɖ', F: 'Ǝ', L: 'Ə', R: 'Ɛ', K: 'Ƒ', T: 'Ɩ', S: 'Ɨ', X: 'Ƙ', G: 'Ɠ', E: 'Ɣ', C: 'ƙ', B: 'ƚ', P: 'Ⱬ' };
-const GEGNER = { s: ['schatten'], h: ['hopser'], m: ['spucker'], g: ['geist'], x: ['schatten', true], y: ['spucker', true], z: ['geist', true] };
+const ZEICHEN = { W: 'Ɗ', '.': 'Ɖ', F: 'Ǝ', L: 'Ə', R: 'Ɛ', K: 'Ƒ', T: 'Ɩ', S: 'Ɨ', X: 'Ƙ', G: 'Ɠ', E: 'Ɣ', C: 'ƙ', B: 'ƚ', P: 'Ⱬ', D: 'Ɯ' };
+export const GEGNER = {
+  s: ['schatten'], h: ['hopser'], m: ['spucker'], g: ['geist'], x: ['schatten', true], y: ['spucker', true], z: ['geist', true],
+  a: ['spinne'], w: ['wolf'], o: ['ork'], b: ['goblin'], q: ['spinne', true], v: ['wolf', true], u: ['ork', true],
+};
 
 export const VORRAUM = 'dg_vorraum';
 export const kammerId = (n) => `dg_kammer${n}`;
@@ -187,6 +193,22 @@ export const KAMMERN = [
     'WWWWWWWWWWEWWWWWWWWWW'] },
 ];
 
+/**
+ * Bewohner gewürfelter Kammern: jede Kammer gehört einem Monstervolk (Gegner-Zeichen oben), mit Farbe und Namen.
+ * gegner = gewöhnliche, elite = starke Vertreter. Ab Stufe 3 kommen mehr Eliten.
+ */
+export const THEMEN = {
+  untote: { farbe: 'lila', gegner: 'shg', elite: 'xz', namen: ['Gruft der Knochen', 'Beinhaus', 'Krypta der Wiederkehr', 'Halle der Gehenkten'] },
+  spinnen: { farbe: 'schwarz', gegner: 'aah', elite: 'q', namen: ['Spinnennest', 'Kokonhalle', 'Netzgewölbe', 'Brutkammer'] },
+  woelfe: { farbe: 'gruen', gegner: 'www', elite: 'v', namen: ['Wolfsbau', 'Höhle des Rudels', 'Knochengrube der Wölfe'] },
+  orks: { farbe: 'rot', gegner: 'obb', elite: 'u', namen: ['Orkfeste', 'Kriegslager', 'Halle der Plünderer', 'Goblinhort'] },
+  zirkel: { farbe: 'blau', gegner: 'mgs', elite: 'yz', namen: ['Zirkel der Seher', 'Runensaal', 'Spiegelgewölbe'] },
+  hort: { farbe: 'gold', gegner: 'obs', elite: 'ux', namen: ['Schatzgewölbe', 'Goldene Halle'] },
+};
+
+/** Grundriss-Arten gewürfelter Kammern (Aufbau in src/abenteuer/dungeongen.js). */
+export const GRUNDRISSE = ['saeulen', 'lava', 'abgrund', 'runen', 'labyrinth', 'gruft', 'kreuz', 'inseln'];
+
 const VORRAUM_PLAN = [
   'WWWWWWEWWWWWW',
   'WF....T....FW',
@@ -203,15 +225,16 @@ const VORRAUM_PLAN = [
 
 /** Plan in Feld-Zeichen übersetzen, Gegner und Boss herausziehen. */
 export function lesePlan(plan) {
-  const gegner = [];
+  const gegner = [], platten = [];
   let boss = null;
   const rows = plan.map((zeile, y) => [...zeile].map((c, x) => {
     if (GEGNER[c]) { gegner.push([x, y, ...GEGNER[c]]); return ZEICHEN['.']; }
+    if (c === 'D') platten.push({ x, y });
     if (c === 'O') { boss = { x, y }; return ZEICHEN['.']; }
     if (c === 'G') return ZEICHEN.E;                                    // Tor: im Plan offen, solange die Kammer nicht leer ist, steht es zu (gates)
     return ZEICHEN[c] ?? ZEICHEN['.'];
   }).join(''));
-  return { rows, gegner, boss };
+  return { rows, gegner, boss, platten };
 }
 
 /** Wo sind Tor (oben) und Durchgang (unten) einer Kammer? */
@@ -244,19 +267,20 @@ function baueVorraum() {
   };
 }
 
-function baueKammer(k, i) {
+/** Eine Kammer als Karte. liste = alle zehn Kammern dieses Laufs (fest oder gewürfelt). */
+export function baueKammer(k, i, liste = KAMMERN) {
   const n = i + 1;
-  const { rows, gegner, boss } = lesePlan(k.plan);
+  const { rows, gegner, boss, platten } = lesePlan(k.plan);
   const t = torVon(k);
-  const weiter = n < KAMMERN.length ? (() => { const z = torVon(KAMMERN[i + 1]); return { map: kammerId(n + 1), x: z.unten.x, y: z.unten.y - 2, dir: 'up' }; })()
+  const weiter = n < liste.length ? (() => { const z = torVon(liste[i + 1]); return { map: kammerId(n + 1), x: z.unten.x, y: z.unten.y - 2, dir: 'up' }; })()
     : { map: VORRAUM, ...VORRAUM_ANKUNFT, dgFertig: true };
-  const zurueck = n === 1 ? { map: VORRAUM, x: 6, y: 1, dir: 'down' } : (() => { const z = torVon(KAMMERN[i - 1]); return { map: kammerId(n - 1), x: z.x, y: 1, dir: 'down' }; })();
+  const zurueck = n === 1 ? { map: VORRAUM, x: 6, y: 1, dir: 'down' } : (() => { const z = torVon(liste[i - 1]); return { map: kammerId(n - 1), x: z.x, y: 1, dir: 'down' }; })();
   return {
     ...basis,
     id: kammerId(n),
     name: `${n}. Kammer: ${k.name}`,
     dgFarbe: k.farbe,
-    dg: { kammer: n, stufe: k.stufe, tor: { x: t.x, y: 0 }, truhen: [{ x: t.x - 2, y: 1 }, { x: t.x + 2, y: 1 }] },
+    dg: { kammer: n, stufe: k.stufe, tor: { x: t.x, y: 0 }, truhen: [{ x: t.x - 2, y: 1 }, { x: t.x + 2, y: 1 }], ...(platten.length === 2 && k.geheim ? { platten, geheim: k.geheim } : {}), ...(k.thema ? { thema: k.thema } : {}) },
     rows,
     spawn: { x: t.unten.x, y: t.unten.y - 2, dir: 'up' },
     gegner,
@@ -268,5 +292,5 @@ function baueKammer(k, i) {
   };
 }
 
-export const DUNGEON_KARTEN = [baueVorraum(), ...KAMMERN.map(baueKammer)];
+export const DUNGEON_KARTEN = [baueVorraum(), ...KAMMERN.map((k, i) => baueKammer(k, i))];
 export const ANZAHL_KAMMERN = KAMMERN.length;

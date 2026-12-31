@@ -3,6 +3,8 @@
 
 import { STIMMUNGEN, WALD_KARTEN, KALT_KARTEN } from '../../data/maps/stimmung.js';
 import { TILE_INFO } from '../../data/maps/tiles.js';
+import { weltVon } from '../abenteuer/welt.js';
+import { istVerlassen } from './kartenstil.js';
 
 const BAUM = new Set(Object.entries(TILE_INFO).filter(([, i]) => i.name === 'tree' || i.name === 'pine').map(([c]) => c));   // Baumfelder (für die Augen)
 
@@ -12,7 +14,10 @@ export function stimmungFuer(map) {
   if (map.cave || map.dungeon) return STIMMUNGEN.hoehle;              // vor indoor: der Wurzeltempel ist beides
   if (map.hausInnen || map.indoor) return STIMMUNGEN.haus;
   if (map.dorf) return STIMMUNGEN.dorf;
+  if (istVerlassen(map.id)) return STIMMUNGEN.verlassen;
   if (WALD_KARTEN.has(map.id)) return STIMMUNGEN.wald;
+  const region = weltVon(map.id)?.region;                            // jede Gegend fühlt sich anders an
+  if (region && STIMMUNGEN[region]) return STIMMUNGEN[region];
   if (map.climate === 'kalt' || KALT_KARTEN.has(map.id)) return STIMMUNGEN.kalt;   // Schnee nicht grünlich färben
   return STIMMUNGEN.draussen;
 }
@@ -172,6 +177,7 @@ export function zeichneStimmung(ctx, W, H, map, time = 0, phase = 'tag', kamera 
       ctx.fillRect(Math.round(x), Math.round(y), k, k);
     }
   }
+  if (s.teilchen) teilchen(ctx, W, H, s.teilchen, time, cx, cy);
   if (s.duester) duesterWald(ctx, W, H, time, phase, kamera, welt);
   const rand = s.rand * (phase === 'nacht' ? 0.6 : 1);               // nachts liegt schon eine Vignette (atmosphere.js)
   if (rand > 0) {                                                     // dunkle Ränder (Vignette)
@@ -185,4 +191,27 @@ export function zeichneStimmung(ctx, W, H, map, time = 0, phase = 'tag', kamera 
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
+}
+
+/** Was durch die Luft treibt: Blätter, Asche, Schneeflocken, Sporen, Gischt. Leicht, damit das iPhone flüssig bleibt. */
+const TEILCHEN = {
+  blaetter: { n: 14, fall: 22, wind: 14, farben: ['#6a8a3a', '#a08a3a', '#8a5a2a'], gr: 2 },
+  asche: { n: 26, fall: 10, wind: 8, farben: ['#8a8480', '#5a5452', '#ff9a4a'], gr: 1 },
+  schnee: { n: 40, fall: 26, wind: 10, farben: ['#ffffff', '#e8f2ff'], gr: 1 },
+  sporen: { n: 18, fall: -4, wind: 5, farben: ['#c8f0b0', '#e0ffd0'], gr: 1 },
+  gischt: { n: 16, fall: 6, wind: 26, farben: ['#e8f4f8', '#ffffff'], gr: 1 },
+};
+function teilchen(ctx, W, H, art, time, cx, cy) {
+  const t = TEILCHEN[art];
+  if (!t) return;
+  const k = Math.max(2, Math.round(Math.min(W, H) / 180));
+  for (let i = 0; i < t.n; i++) {
+    const x = mod(zufall(i, 11) * W + time * t.wind * (0.6 + zufall(i, 12)) + Math.sin(time * 1.3 + i) * 12 - cx * 0.6, W);
+    const y = mod(zufall(i, 13) * H + time * t.fall * (0.6 + zufall(i, 14)) - cy * 0.6, H);
+    ctx.globalAlpha = art === 'sporen' ? 0.4 + 0.4 * Math.sin(time * 2 + i) : 0.75;
+    ctx.fillStyle = t.farben[i % t.farben.length];
+    const w = k * t.gr * (art === 'blaetter' ? 1 + (Math.sin(time * 3 + i) > 0 ? 1 : 0) : 1);
+    ctx.fillRect(Math.round(x), Math.round(y), w, k * t.gr);
+  }
+  ctx.globalAlpha = 1;
 }

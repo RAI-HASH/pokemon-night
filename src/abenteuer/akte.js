@@ -2,7 +2,7 @@
 // Jeder Schritt wartet auf den vorigen (Merker ev_<id>), der Boss auf den letzten Schritt, das Akt-Ende auf den Boss.
 
 import { AKTE } from '../../data/story/akte.js';
-import { ROEMISCH } from '../../data/story/filme.js';
+import { ROEMISCH, SPRECHER } from '../../data/story/filme.js';
 
 const GANZE_KARTE = { x: -9999, y: -9999, w: 99999, h: 99999 };   // bleibt die ganze Karte, auch wenn verlängerte Routen alles verschieben
 
@@ -12,9 +12,15 @@ const GANZE_KARTE = { x: -9999, y: -9999, w: 99999, h: 99999 };   // bleibt die 
  */
 export function filmFuerSchritt(a, i, bossHier) {
   const titel = i === 0 ? [{ titel: `Akt ${ROEMISCH[a.akt] ?? a.akt}`, unter: a.name, dauer: 3.2 }] : [];
-  const boss = bossHier ? [{ beben: 0.9, zugleich: true }, { ton: 'boss' }, { emote: 'ich', zeichen: '!' }, { warte: 0.3 }] : [];
-  if (!titel.length && !boss.length) return null;
-  return [...titel, { sag: s(a, i) }, ...boss];
+  const boss = bossHier ? [                                               // der Boss steigt vor dir aus dem Boden, dann beginnt der Kampf
+    { erscheine: 'boss', art: 'boss', bei: [0, -3], dir: 'down', dauer: 1.4, zugleich: true }, { beben: 0.9, zugleich: true }, { ton: 'boss' },
+    { emote: 'ich', zeichen: '!' }, { warte: 0.6 }, { weg: 'boss', rauch: true }] : [];
+  const wer = s(a, i).map((l) => l.split('|')).find((t) => t.length > 1)?.[0];
+  const look = SPRECHER[wer];                                              // wer spricht, kommt zu dir gelaufen
+  const kommt = look ? [{ figur: 'sp', look, bei: [3, 0], dir: 'left' }, { geh: 'sp', bei: [1, 0], tempo: 2.6 }, { dreh: 'sp', zu: 'ich' }, { emote: 'sp', zeichen: wer === 'Hallmar' ? '…' : '!' }] : [];
+  const geht = look ? [{ geh: 'sp', bei: [4, 0], tempo: 3 }, { weg: 'sp' }] : [];
+  if (!titel.length && !boss.length && !look) return null;
+  return [...titel, ...kommt, { sag: s(a, i) }, ...geht, ...boss];
 }
 const s = (a, i) => a.schritte[i].lines;
 

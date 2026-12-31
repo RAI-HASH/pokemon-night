@@ -25,9 +25,15 @@ export function figurSeed(n) {
   return 1 + (Math.abs(a) % 997);
 }
 
-/** Welcher Look im Abenteuer? lookMA in den Daten gewinnt, sonst Art nach dem alten Look und Variante nach dem Platz. */
-export function lookImAbenteuer(n) {
+const VOLK_LOOK = { ork: 'ork', elben: 'elbe', zwerge: 'zwergMA' };
+
+/**
+ * Welcher Look im Abenteuer? lookMA in den Daten gewinnt. Bei Orks, Elben und Zwergen (volk aus src/world/kartenstil.js)
+ * sehen die Bewohner wie ihr Volk aus, sonst Art nach dem alten Look. Die Variante kommt vom Platz.
+ */
+export function lookImAbenteuer(n, volk = null) {
   if (n.lookMA) return n.lookMA;
+  if (VOLK_LOOK[volk] && ZU_MA[n.look]) return `${VOLK_LOOK[volk]}${figurSeed(n) % 3}`;
   const arten = ZU_MA[n.look];
   if (!arten) return n.look;
   const s = figurSeed(n);

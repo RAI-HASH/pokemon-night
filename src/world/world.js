@@ -12,6 +12,7 @@ import { WALD_KARTEN } from '../../data/maps/stimmung.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
 import { ringOffen } from './platz.js';
 import { zeichneTier } from '../dorf/tierbild.js';
+import { kartenFx } from './kartenstil.js';
 import { lookImAbenteuer, figurSeed } from './leute.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -53,7 +54,12 @@ export class World {
     this.hinweise = new Set();      // frei laufend: welche Sperren-Hinweise auf dieser Karte schon kamen (einmal pro Besuch)
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
     this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
-    if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; this.fx.duester = WALD_KARTEN.has(map.id); }   // düsterer Wald: dunkle Farben (draw.js)   // Aussehen der Arena-Dreher
+    if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; this.fx.duester = WALD_KARTEN.has(map.id);
+      const { fackeln, ...stil } = kartenFx(map, (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name);   // Aussehen je Gegend (src/world/kartenstil.js)
+      Object.assign(this.fx, stil);
+      if (stil.elbenwald) this.fx.duester = true;                   // Elben wohnen im Düsterwald
+      this.fackeln = fackeln;
+    }   // düsterer Wald: dunkle Farben (draw.js)   // Aussehen der Arena-Dreher
   }
 
   /** Das Zeichen eines Feldes; aufgehobene Fundstücke sind weg (an ihrer Stelle steht "leave" oder Gras). */
@@ -455,7 +461,7 @@ export class World {
       const bx = Math.round(nx * T - camX), by = Math.round(ny * T - camY);
       if (n.bild) return { y: ny, draw: () => n.bild(ctx, bx, by, T, n, this.time) };   // eigenes Bild (Zwerg, Bauer mit Korb, Tiere mit Bewegung)
       if (n.tier) return { y: ny, draw: () => zeichneTier(ctx, bx, by, T, n.tier, n.dir, Math.floor(this.time * 6), !!n.moving) };   // Tiere im Heimatdorf
-      const look = this.fx.mittelalter ? lookImAbenteuer(n) : n.look;   // Abenteuer: Leute aus einem alten Dorf (src/world/leute.js)
+      const look = this.fx.mittelalter ? lookImAbenteuer(n, this.fx.volk) : n.look;   // Abenteuer: Leute aus einem alten Dorf (src/world/leute.js)
       return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, look, Math.floor(this.time * 6), !!n.moving, null, figurSeed(n)) };
     });
     const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung

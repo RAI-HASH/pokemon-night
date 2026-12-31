@@ -128,3 +128,10 @@ export const FILME = {
 
 /** Römische Zahlen für die Akt-Titel. */
 export const ROEMISCH = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+/** Wie die Sprecher der Akte II–IX in den Filmen aussehen (Name vor dem „|“ im Text, Bilder in src/world/draw.js LOOKS). */
+export const SPRECHER = {
+  Rhea: 'buergerin1', Kettel: 'wache1', Hallmar: 'hallmar', Borrik: 'zwergMA0', 'König': 'ritter0', Mirra: 'alte1',
+  Brannick: 'haendler0', Ilvara: 'elbe0', Aelthar: 'elbe1', Ozra: 'ork2', Bosko: 'zwerg', Oda: 'alte0', Brigga: 'bauerMA1',
+  Ragna: 'alte2', Jost: 'buerger2', Seranel: 'elbe2',
+};
