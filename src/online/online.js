@@ -12,6 +12,7 @@ import { geschenkAnnehmen, zusammenSitzen } from '../dorf/zusammen.js';
 import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
 import { MONEY_NAME, ITEMS } from '../../data/items/items.js';
 import { waffeFinden } from '../abenteuer/waffenwahl.js';
+import { nebenFinden } from '../abenteuer/nebenwaffen.js';
 import { outfitKey, outfitAusKey } from '../../data/abenteuer/outfits.js';
 import { lookAusProfil } from '../ui/profil.js';
 import { DORF_ANKUNFT } from '../dorf/dorf.js';
@@ -372,7 +373,7 @@ export class Online {
   /** Meine geteilte Beute an den anderen (Abenteuer zu zweit, 50/50). */
   beuteSenden(b) {
     if (!this.kanal || !this.partnerOnline) return false;
-    this.kanal.send({ type: 'broadcast', event: 'beute', payload: { muenzen: b.muenzen ?? 0, items: b.items ?? {}, waffe: b.waffe ?? null } });
+    this.kanal.send({ type: 'broadcast', event: 'beute', payload: { muenzen: b.muenzen ?? 0, items: b.items ?? {}, waffe: b.waffe ?? null, neben: b.neben ?? null } });
     return true;
   }
 
@@ -451,7 +452,7 @@ export class Online {
     g.money += Math.max(0, Math.round(b.muenzen ?? 0));
     for (const [id, n] of Object.entries(b.items ?? {})) if (n > 0 && n < 100) g.items[id] = (g.items[id] ?? 0) + n;
     const teile = [b.muenzen ? `+${b.muenzen} ${MONEY_NAME}` : null, ...Object.entries(b.items ?? {}).map(([id, n]) => `+${n} ${DORF_ITEMS[id]?.name ?? ITEMS[id]?.name ?? id}`)].filter(Boolean);
-    if (b.waffe) { const z = waffeFinden(g.flags, b.waffe, g.items); if (z.length) g.dialog.open([`${this.freund()?.name ?? 'Dein Mitspieler'} teilt mit dir:`, ...z]); }
+    if (b.waffe || b.neben) { const z = [...(b.waffe ? waffeFinden(g.flags, b.waffe, g.items) : []), ...(typeof b.neben === 'string' ? nebenFinden(g.flags, b.neben, g.items) : [])]; if (z.length) g.dialog.open([`${this.freund()?.name ?? 'Dein Mitspieler'} teilt mit dir:`, ...z]); }
     if (teile.length) g.dorf.meldung(`${this.freund()?.name ?? 'Mitspieler'} teilt: ${teile.join('  ')}`);
     g.save();
   }

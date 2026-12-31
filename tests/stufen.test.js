@@ -5,6 +5,7 @@ import { World } from '../src/world/world.js';
 import { Abenteuer, GEGNER_ARTEN } from '../src/abenteuer/abenteuer.js';
 import { FAEHIGKEITEN, aufwertKosten, kraftUmstellen, stufenText, MAX_STUFE } from '../data/abenteuer/faehigkeiten.js';
 import { MEISTER_LADEN, TEILCHEN_MAX, kugelArt, felsArt } from '../src/abenteuer/stufen.js';
+import { nebenEinsatz } from '../src/abenteuer/nebenwaffen.js';
 
 const ROWS = Array.from({ length: 21 }, () => '.'.repeat(31));
 const eingabe = ({ x = 0, y = 0, a = false, b = false } = {}) => {
@@ -74,14 +75,16 @@ function aktion(w, a, id) {
   }
   if (id === 'sprint' || id === 'sprung') { a._sprintStart(w, 0, id === 'sprung' ? 'blink' : 'sprint'); lauf(w, 2.5); return; }
   if (id === 'schild') { lauf(w, 0.6, eingabe({ b: true })); lauf(w, 0.5); }
+  if (id === 'bumerang' || id === 'bann') { nebenEinsatz(a, w); lauf(w, 2.6); }   // Y antippen: Bumerang / Bannrune
 }
+const nah = (id, x) => (id === 'bann' ? 16.2 : x);                     // die Bannrune wirkt nur um dich herum
 
 test('Jede Stufe 1–20 jeder Fähigkeit beider Klassen läuft ohne Fehler und trifft', () => {
   for (const [id, f] of Object.entries(FAEHIGKEITEN)) {
     if (id === 'schild') continue;
     for (let s = 1; s <= 20; s++) {
       const { w, a } = aufbau(f.klasse, { [id]: s });
-      const g = gegner(a, 16.8, 10);
+      const g = gegner(a, nah(id, 16.8), 10);
       aktion(w, a, id);
       if (id !== 'sprung' || s >= 3) assert.ok(verlust(g) > 0, `${id} Stufe ${s} trifft`);   // Arkansprung 1–2 ist nur ein Sprung
       assert.ok(a.teilchen.length <= TEILCHEN_MAX, 'Teilchen begrenzt');
@@ -92,7 +95,7 @@ test('Jede Stufe 1–20 jeder Fähigkeit beider Klassen läuft ohne Fehler und t
 test('Höhere Stufe = mehr Schaden (Stufe 20 deutlich stärker als Stufe 1)', () => {
   for (const [id, f] of Object.entries(FAEHIGKEITEN)) {
     if (id === 'schild') continue;
-    const schaden = [1, 20].map((s) => { const { w, a } = aufbau(f.klasse, { [id]: s }); const g = gegner(a, 17.2, 10); aktion(w, a, id); return verlust(g); });
+    const schaden = [1, 20].map((s) => { const { w, a } = aufbau(f.klasse, { [id]: s }); const g = gegner(a, nah(id, 17.2), 10); aktion(w, a, id); return verlust(g); });
     assert.ok(schaden[1] >= schaden[0] * 2, `${id}: ${schaden.join(' → ')}`);
   }
 });

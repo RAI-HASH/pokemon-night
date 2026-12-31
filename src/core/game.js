@@ -5,7 +5,7 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
-import { yAngriffe } from '../abenteuer/waffenangriffe.js';
+import { nebenName, nebenAusTruhe, nebenFinden } from '../abenteuer/nebenwaffen.js';
 import { Y_WERTE } from '../../data/abenteuer/waffenangriffe.js';
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { kraftUmstellen, rang, FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
@@ -297,9 +297,11 @@ export class Game {
         for (const [id, n] of Object.entries(b.items)) this.items[id] = (this.items[id] ?? 0) + n;
         const zeilen = [`${sorte === 'gold' ? 'Eine GOLDTRUHE!' : sorte === 'silber' ? 'Eine Silbertruhe!' : 'Eine Truhe!'} +${b.muenzen} ${MONEY_NAME}`, ...Object.entries(b.items).map(([id, n]) => `+${n} ${ITEMS[id]?.name ?? id}`)];
         if (b.waffe) zeilen.push(...waffeFinden(this.flags, b.waffe, this.items));
-        const geteilt = this._teilen({ muenzen: b.muenzen, items: b.items, waffe: b.waffe });
+        const neben = nebenAusTruhe(sorte, stufe, this.flags);              // Bumerang oder Bannrune (data/abenteuer/nebenwaffen.js)
+        if (neben) zeilen.push(...nebenFinden(this.flags, neben, this.items));
+        const geteilt = this._teilen({ muenzen: b.muenzen, items: b.items, waffe: b.waffe, neben });
         if (geteilt) zeilen.push(`Gemeinsam-Glück für ${this.online.freund()?.name ?? 'deinen Mitspieler'}: ${beuteText(geteilt)}.`);
-        if (b.waffe || sorte !== 'holz') { jingle(); this.dialog.open(zeilen); } else this.dorf.meldung(zeilen.join('  '));
+        if (b.waffe || neben || sorte !== 'holz') { jingle(); this.dialog.open(zeilen); } else this.dorf.meldung(zeilen.join('  '));
         this.save();
       };
       this.abenteuer.onWaechterDa = (wa) => {                     // Warnung: Hier haust ein Wächter (Weltbuch 6c)
@@ -1226,7 +1228,7 @@ export class Game {
     const magier = a?.klasse() === 'magier';
     const la = !a ? 'Aktion' : kampf ? (magier ? 'Zauber' : 'Schlag') : 'Reden';       // halten: Fels / Wirbel (zeigt der Ladering)
     const lb = !a ? 'Rennen' : kampf ? (magier ? 'Sprung' : 'Schild·Sprint') : 'Rennen';
-    const ly = a && kampf ? yAngriffe(a).std.name : '';
+    const ly = a && kampf ? nebenName(a) : '';                           // Y antippen: Bumerang / Bannrune
     if (Y && Y.dataset.label !== ly) Y.dataset.label = ly;
     if (Y) Y.style.visibility = a && kampf ? 'visible' : 'hidden';
     if (A.dataset.label !== la) A.dataset.label = la;

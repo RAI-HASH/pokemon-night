@@ -30,16 +30,12 @@ test('Jede Waffe hat einen Standard- und einen Spezialangriff mit Namen und pass
 });
 
 for (const id of Object.keys(WAFFEN)) {
-  test(`Y antippen und halten treffen (${id})`, () => {
+  test(`Y halten: Spezialangriff trifft (${id})`, () => {
     const k = WAFFEN[id].klasse;
     const { w, a } = aufbau(k, id);
-    const g = gegner(a, 17.5, 10);
-    w.update(0.02, eingabe(true)); lauf(w, 0.06, eingabe(true)); lauf(w, 1.4);   // antippen
-    const nachStd = 999 - g.kp;
-    assert.ok(nachStd > 0, `Standard trifft (${nachStd})`);
-    g.kp = 999; g.fx = 16.6;
-    lauf(w, Y_WERTE.laden + 0.1, eingabe(true)); lauf(w, 2);                        // halten
-    assert.ok(999 - g.kp > nachStd, `Spezial trifft stärker (${999 - g.kp} > ${nachStd})`);
+    const g = gegner(a, 16.6, 10);
+    lauf(w, Y_WERTE.laden + 0.1, eingabe(true)); lauf(w, 2);                        // halten (antippen = Nebenwaffe, tests/nebenwaffen.test.js)
+    assert.ok(999 - g.kp >= 4, `Spezial trifft (${999 - g.kp})`);
   });
 }
 

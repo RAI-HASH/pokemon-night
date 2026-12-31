@@ -8,6 +8,8 @@ import { WAFFEN_KUNST } from '../../data/abenteuer/waffenkunst.js';
 /** Meisterkunst einer Waffe für Menüs: „Meisterkunst: Phönixflug – …“. */
 const kunstText = (id, lang = false) => { const k = WAFFEN_KUNST[id]?.kunst, z = WAFFEN_KUNST[id]?.zauber; return (z ? `Zauber: ${z.name} · ` : '') + (k ? `Meisterkunst: ${k.name}${lang ? ` – ${k.text}` : ''}` : ''); };   // Stäbe mit eigener Zauberart: Name vorneweg
 import { waffenText, ausgeruestet } from '../abenteuer/waffenwahl.js';
+import { nebenText, nebenAusgeruestet } from '../abenteuer/nebenwaffen.js';
+import { NEBENWAFFEN, START_NEBEN, SAMMEL_NEBEN } from '../../data/abenteuer/nebenwaffen.js';
 import { FAEHIGKEITEN, aufwertKosten, stufenText, rang, MAX_STUFE, MEILENSTEINE } from '../../data/abenteuer/faehigkeiten.js';
 import { faehigkeitDeckel } from '../abenteuer/balance.js';
 import { MAPS } from '../../data/maps/index.js';
@@ -458,6 +460,7 @@ export class DorfSpiel {
     const st = (id) => g.flags.kraft?.[id] ?? 1;
     this._menue('Waffenhaus', [
       { label: 'Waffen', was: 'waffen', right: `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length}/${SAMMELWAFFEN.length}`, hinweis: 'Alle gefundenen Waffen: anlegen oder ablegen. Doppelte machen sie stärker (bis +5).' },
+      { label: 'Bumerangs & Runen', was: 'neben', right: `${SAMMEL_NEBEN.filter((id) => g.flags.nebenwaffen?.[id]).length}/${SAMMEL_NEBEN.length}`, hinweis: 'Nebenwaffen auf Y antippen: Bumerang (Krieger), Bannrune (Magier). Anlegen oder ablegen.' },
       { label: 'Fähigkeiten', was: 'kraft', right: KLASSEN[kl].name, hinweis: 'Was du kannst und auf welcher Stufe.' },
       { label: 'Sammelbuch', was: 'buch', right: `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length}/${SAMMELWAFFEN.length}`, hinweis: 'Alle Waffen des Spiels: gefundene mit Werten, die anderen als ???.' },
       { label: 'Outfit', was: 'outfit', right: outfitVon(g.flags)?.name ?? 'keins', hinweis: 'Fünf Looks pro Klasse.' },
@@ -465,6 +468,7 @@ export class DorfSpiel {
     ], (row) => {
       if (row.was === 'outfit') { this._outfitWahl(() => this._waffenhaus()); return; }
       if (row.was === 'klasse') { this._runenstein(); return; }
+      if (row.was === 'neben') { this._nebenListe(); return; }
       if (row.was === 'buch') {                                          // Sammelbuch: nach Seltenheit sortiert
         const liste = [...SAMMELWAFFEN].sort((a, b) => WAFFEN[a].selten - WAFFEN[b].selten);
         const zeilen = liste.map((id) => {
@@ -505,6 +509,26 @@ export class DorfSpiel {
       g.save();
       this._waffenListe();
     }, `${SAMMELWAFFEN.filter((id) => g.flags.waffen?.[id]).length} von ${SAMMELWAFFEN.length} gefunden. Waffen liegen in Truhen, bei Bossen und im Dungeon.`, () => this._waffenhaus());
+  }
+
+  /** Nebenwaffen: Bumerangs (Krieger) und Bannrunen (Magier) anlegen und ablegen. */
+  _nebenListe() {
+    const g = this.g;
+    const zeilen = Object.keys(NEBENWAFFEN).filter((id) => NEBENWAFFEN[id].selten === 0 || g.flags.nebenwaffen?.[id])
+      .sort((a, b) => NEBENWAFFEN[a].klasse.localeCompare(NEBENWAFFEN[b].klasse) || NEBENWAFFEN[a].selten - NEBENWAFFEN[b].selten).map((id) => {
+        const w = NEBENWAFFEN[id];
+        const an = nebenAusgeruestet(g.flags, w.klasse) === id;
+        const plus = g.flags.nebenPlus?.[id] ?? 0;
+        return { label: `${an ? '▶ ' : ''}${w.name}${plus ? ` +${plus}` : ''}`, id, right: w.klasse === 'magier' ? 'Magier' : 'Krieger', hinweis: `${nebenText(w, plus)}${an && w.selten ? ' · Nochmal tippen = ablegen' : ''}` };
+      });
+    this._menue('Bumerangs & Runen', zeilen, (row) => {
+      const w = NEBENWAFFEN[row.id];
+      g.flags.neben ??= {};
+      if (nebenAusgeruestet(g.flags, w.klasse) === row.id && w.selten) { g.flags.neben[w.klasse] = START_NEBEN[w.klasse]; this.meldung(`${w.name} abgelegt`); }
+      else { g.flags.neben[w.klasse] = row.id; g.ton?.('fund'); this.meldung(`${w.name} angelegt`); }
+      g.save();
+      this._nebenListe();
+    }, `${SAMMEL_NEBEN.filter((id) => g.flags.nebenwaffen?.[id]).length} von ${SAMMEL_NEBEN.length} gefunden. Sie liegen in Truhen und im Dungeon.`, () => this._waffenhaus());
   }
 
   /** Fähigkeiten aufwerten: Krieger beim Schmied, Magier beim Zauberer. Je 3 Stufen. */

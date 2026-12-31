@@ -68,6 +68,21 @@ export const FAEHIGKEITEN = {
       10: 'Am Absprung bleibt ein Arkanriss, der nachexplodiert.', 15: 'Kettenblitze treffen jeden Gegner in der Nähe.',
       20: 'MEISTERSTUFE – Riss der Welten: Die Zeit bleibt stehen, die Welt reißt auf und Blitze schlagen in alle Gegner.' },
   },
+  bann: {
+    klasse: 'magier', name: 'Bannrune', taste: 'Y antippen', stein: 'edel_smaragd', meister: 'Siegel',
+    jede: 'Größerer Kreis und etwas mehr Schaden.',
+    stufen: { 1: 'Eine Rune unter dir stößt Gegner in der Nähe weg (wenig Schaden).', 3: 'Größerer Kreis (+1).', 5: 'Die Rune bleibt liegen und bremst Gegner darin.',
+      10: 'Die liegende Rune pulsiert noch zweimal.', 15: 'Eine zweite Rune erscheint unter dem nächsten Gegner.',
+      20: 'MEISTERSTUFE – Meisterkunst der Rune: ein riesiges Siegel bannt alle Gegner darin und zerbirst. Jede Rune hat eine eigene (Schutzrune: Siegel der Ewigkeit).' },
+  },
+  // ---- Krieger: Bumerang (beim Schmied, steht hier hinten, damit die alten Menüs gleich bleiben) ----
+  bumerang: {
+    klasse: 'krieger', name: 'Bumerang', taste: 'Y antippen', stein: 'edel_amethyst', meister: 'Wirbelsturm',
+    jede: 'Fliegt weiter und trifft etwas härter.',
+    stufen: { 1: 'Ein Bumerang fliegt 4 Felder weit und kommt zurück, trifft hin und zurück (wenig Schaden).', 3: 'Fliegt weiter (+1).', 5: 'Zwei Bumerangs im Fächer.',
+      10: 'Am Wendepunkt wirbelt der Bumerang kurz und trifft alles darum.', 15: 'Drei Bumerangs, auf dem Rückweg ziehen sie Gegner mit.',
+      20: 'MEISTERSTUFE – Meisterkunst des Bumerangs: ein riesiger Bumerang kreist um dich und fliegt dann los. Jeder Bumerang hat eine eigene (Holzbumerang: Wirbelsturm).' },
+  },
 };
 
 /** Text für eine Stufe: Meilenstein oder „wird stärker“. */

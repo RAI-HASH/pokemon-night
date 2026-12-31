@@ -96,5 +96,6 @@ export function teilen(beute, flags) {
     if (b) seins.items[id] = b;
   }
   if (beute.waffe) seins.waffe = beute.waffe;
+  if (beute.neben) seins.neben = beute.neben;
   return { meins, seins };
 }

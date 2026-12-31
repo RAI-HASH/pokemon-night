@@ -23,6 +23,7 @@ import { ORTE } from '../../data/maps/orte.js';
 const DOERFER = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
 import { yAngriff, yTick, Y_WERTE } from './waffenangriffe.js';
+import { nebenEinsatz, nebenTick, nebenBilder } from './nebenwaffen.js';
 import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
 import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
 import { EDELSTEINE } from '../../data/dorf/schaetze.js';
@@ -151,7 +152,8 @@ export class Abenteuer {
     this.ringe = [];              // Stoßwellen bei Treffern
     this.blitze = [];             // Blitz springt über: Linie zwischen zwei Gegnern
     this.effekte = [];
-    this.yWirk = [];              // laufende Y-Angriffe (src/abenteuer/waffenangriffe.js)            // große Stufen-Effekte (Himmelsklinge, Feuerwelle, Sternenherz …), siehe stufen.js
+    this.yWirk = [];              // laufende Y-Angriffe (src/abenteuer/waffenangriffe.js)
+    this.neben = [];              // Bumerangs, Bannrunen (src/abenteuer/nebenwaffen.js)            // große Stufen-Effekte (Himmelsklinge, Feuerwelle, Sternenherz …), siehe stufen.js
     this.blitzlicht = 0;          // weißer Bildblitz (0..1)
     this.dunkel = 0;              // Bild abdunkeln, während sich ein Meister-Angriff aufbaut
     this.combo = null;            // { n, t }: letzter Kombo-Schlag
@@ -261,6 +263,7 @@ export class Abenteuer {
     this.blitze = [];
     this.effekte = [];
     this.yWirk = [];              // laufende Y-Angriffe (src/abenteuer/waffenangriffe.js)
+    this.neben = [];              // Bumerangs, Bannrunen (src/abenteuer/nebenwaffen.js)
     this.blitzlicht = 0;
     this.dunkel = 0;
     this.dunkelT = 0; this.grau = 0; this.sterneT = 0; this.himmelRiss = 0;   // Meister-Moment nicht in die neue Karte mitnehmen
@@ -802,7 +805,8 @@ export class Abenteuer {
       this.sprintPause = magier ? BLINK_PAUSE : SPRINT_PAUSE;
     }
 
-    // Y: antippen = Standardangriff / gezielter Zauber, halten = Spezialangriff / Flächenzauber (src/abenteuer/waffenangriffe.js)
+    // Y: antippen = Nebenwaffe (Krieger: Bumerang, Magier: Bannrune, src/abenteuer/nebenwaffen.js),
+    //    halten = Spezialangriff / Flächenzauber der Waffe (src/abenteuer/waffenangriffe.js)
     const yGehalten = !!input?.isDown?.('y');
     this.yPause = Math.max(0, (this.yPause ?? 0) - dt);
     this.ySpezPause = Math.max(0, (this.ySpezPause ?? 0) - dt);
@@ -817,7 +821,7 @@ export class Abenteuer {
       } else {
         this.yDruck = null;
         if (frei && yd.bereit) { yAngriff(this, world, true); this.ySpezPause = Y_WERTE.spezPause; this.yPause = Math.max(this.yPause, 0.4); }
-        else if (frei && yd.t < Y_WERTE.laden && this.yPause <= 0) { yAngriff(this, world, false); this.yPause = Y_WERTE.stdPause; }
+        else if (frei && yd.t < Y_WERTE.laden && this.yPause <= 0) this.yPause = nebenEinsatz(this, world);
         else if (frei) this.zahlen.push({ x: px0, y: py0 - 1, n: 'Noch nicht bereit', t: 0, farbe: '#c8c0e0', vx: 0 });
       }
     }
@@ -919,6 +923,7 @@ export class Abenteuer {
     this._geschosse(world, dt);
     effekteTick(this, world, dt);                                        // Stufen-Effekte (stufen.js)
     yTick(this, world, dt);                                              // Y-Angriffe (waffenangriffe.js)
+    nebenTick(this, world, dt);                                          // Bumerangs und Bannrunen (nebenwaffen.js)
 
     // --- Kugeln ---
     for (const k of this.kugeln) {
@@ -1925,6 +1930,7 @@ export class Abenteuer {
       if (!['container', 'herzteil', 'truhe', 'truheAuf', 'truheLeer'].includes(f.art) && f.t > (f.art === 'edelstein' ? FUND_DAUER * 2 : FUND_DAUER) - 3 && Math.floor(f.t * 8) % 2) continue;   // blinkt, kurz bevor er verschwindet
       out.push({ y: f.y - 0.1, draw: () => zeichneFund(ctx, f, f.x * T - camX, f.y * T - camY, T, this.time) });
     }
+    out.push(...nebenBilder(this, ctx, camX, camY, T));                  // Bumerangs in der Luft, Bannrunen am Boden
     for (const f of this.felder) out.push({ y: -1e9, draw: () => zeichneRunenkreis(ctx, f.x * T - camX, f.y * T - camY, f.r * T, { t: f.t, dauer: f.dauer, farbe: '#ff2a4a', warnung: true, time: this.time }) });
     for (const r of this.runen) out.push({ y: hell ? 998.3 : -1e9 + 1, draw: () => zeichneRunenkreis(ctx, r.x * T - camX, r.y * T - camY, r.r * T, { t: r.t, dauer: r.dauer, farbe: r.farbe, time: this.time, runen: r.runen ?? 8, gegen: r.gegen, hell: hell ? 1.4 : 1 }) });
     for (const e of this.effekte) {                                       // Stufen-Effekte: Bodenteil unter den Figuren, Leuchtteil ganz oben

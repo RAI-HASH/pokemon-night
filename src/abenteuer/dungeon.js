@@ -17,6 +17,7 @@ import { DORF_ITEMS } from '../../data/dorf/bauplaene.js';
 import { GEGNER_ARTEN } from './abenteuer.js';
 import { kammerBeute } from './dungeonbeute.js';
 import { waffeFinden } from './waffenwahl.js';
+import { nebenAusKammer, nebenFinden } from './nebenwaffen.js';
 import { ruestungFinden } from './ruestung.js';
 import { jingle } from '../core/audio.js';
 import { kopfgeldZaehlen } from './kopfgeld.js';
@@ -220,6 +221,8 @@ export class Dungeon {
     for (const [id, k] of Object.entries(b.items)) this.g.items[id] = (this.g.items[id] ?? 0) + k;
     const zeilen = [f.dg.geheim ? `Geheimtruhe der ${n}. Kammer!` : `Schatztruhe der ${n}. Kammer!`, `+${b.muenzen} ${MONEY_NAME}${Object.keys(b.items).length ? '   ' + Object.entries(b.items).map(([id, k]) => `+${k} ${name(id)}`).join('  ') : ''}`];
     if (b.waffe) zeilen.push(...waffeFinden(this.g.flags, b.waffe, this.g.items));
+    const neben = nebenAusKammer(n, this.g.flags, Math.random, this.g.world.map.dgBoss?.art ?? null);   // seltene Bumerangs und Bannrunen
+    if (neben) zeilen.push(...nebenFinden(this.g.flags, neben, this.g.items));
     if (b.ruestung) zeilen.push(...ruestungFinden(this.g.flags, b.ruestung));
     if (!f.dg.geheim) this.g.online?.dgTruhe?.(n);
     fanfare();

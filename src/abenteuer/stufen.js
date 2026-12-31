@@ -7,7 +7,7 @@
 import { FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
 
 /** Abklingzeit der Meister-Angriffe (Sekunden). */
-export const MEISTER_PAUSE = { schlag: 4, wirbel: 6, sprint: 6, kugel: 3, fels: 8, sprung: 6, schild: 0 };
+export const MEISTER_PAUSE = { schlag: 4, wirbel: 6, sprint: 6, kugel: 3, fels: 8, sprung: 6, schild: 0, bumerang: 7, bann: 8 };
 /** So lange A halten (über die normale Ladezeit hinaus), bis die Meister-Ladung bereit ist (Klingensturm, Weltenbrecher). */
 export const MEISTER_LADEN = 1.45;
 /** Höchstens so viele Teilchen gleichzeitig (iPhone bleibt flüssig). */
@@ -47,7 +47,7 @@ export function meisterNutzen(a, id, name = null) {
 export function meisterAura(a, dt) {
   const p = a._spieler;
   if (!p) return;
-  const ids = a.klasse() === 'magier' ? ['kugel', 'fels', 'sprung'] : ['schlag', 'wirbel', 'sprint'];
+  const ids = a.klasse() === 'magier' ? ['kugel', 'fels', 'sprung', 'bann'] : ['schlag', 'wirbel', 'sprint', 'bumerang'];
   const bereit = ids.filter((id) => a.kraft(id) >= 20 && a.time >= (a._meisterT?.[id] ?? 0));
   const vorher = a._meisterBereit ?? bereit.length;
   a._meisterBereit = bereit.length;
