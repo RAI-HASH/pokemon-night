@@ -1,8 +1,8 @@
-// Steinhändler in Kristallstadt: verkauft die sechs Entwicklungs-Steine (data/items/shops.js, Laden 'steine').
+// Juwelier in Kristallstadt: verkauft Edelsteine fürs Heimatdorf (data/items/shops.js, Laden 'steine').
 
 export default {
   id: 'steinhaendler',
-  name: 'Steinhändler',
+  name: 'Juwelier',
   indoor: true,
   rows: [
     'wwwwwwwwww',
@@ -20,8 +20,8 @@ export default {
     '5,7': { map: 'kristallstadt', x: 19, y: 5, dir: 'down' },
   },
   npcs: [
-    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen beim Steinhändler!', 'Mit meinen Steinen entwickeln sich manche Monster. Sprich mich an der Theke an.'] },
-    { x: 7, y: 5, dir: 'left', look: 'granny', text: ['Blitz, Flut, Blatt, Erde, Mond und Wind: Jeder Stein passt zu genau einem Monster.', 'Im Beutel auf das Monster benutzen, dann geschieht es von allein.'] },
+    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen beim Juwelier!', 'Alles echt, alles aus den Minen der Zwerge. Sprich mich an der Theke an.'] },
+    { x: 7, y: 5, dir: 'left', look: 'granny', text: ['Edelsteine brauchst du in deinem Heimatdorf.', 'Für bessere Schwerter in der Schmiede, für seltene Baupläne und schöne Möbel.'] },
   ],
   interact: {
     '3,4': { shop: 'steine' },

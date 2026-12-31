@@ -49,7 +49,7 @@ export default {
   interact: {
     '14,9': ['Aschendorf', 'Oben: Pflegehaus, Laden, Arena, Schmiede.', 'Die Quellen im Westen sind heiß!'],
     '19,9': ['Warnung', 'Der Lavasee im Osten ist brandgefährlich!', 'Nur mit Aschenschuhen betreten.'],
-    '24,13': { item: 'goldstein', n: 3, id: 'ad_lava', leave: 'L' },
+    '24,13': { item: 'edel_saphir', n: 3, id: 'ad_lava', leave: 'L' },
   },
 
   npcs: [

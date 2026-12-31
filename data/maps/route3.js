@@ -31,7 +31,7 @@ export default {
 
   interact: {
     '14,5': ['Route 3', 'Osten: Voltburg. Westen: Felsheim.', 'Dort wird nach Erz gegraben.'],
-    '26,11': { item: 'silberstein', n: 3, id: 'route3_nische', leave: '.' },
+    '26,11': { item: 'edel_rubin', n: 3, id: 'route3_nische', leave: '.' },
   },
 
   npcs: [

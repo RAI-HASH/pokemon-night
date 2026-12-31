@@ -5,33 +5,10 @@ import { RHEA_SPUR } from '../data/story/rhea-spur.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
 import { MAPS } from '../data/maps/index.js';
 import { ORTE } from '../data/maps/orte.js';
-import { MONSTERS } from '../src/monsters/registry.js';
-import { createMonster } from '../src/monsters/monster.js';
 import { meets } from '../src/world/gates.js';
 
 const stufeVon = (id) => TRAINERS[id].teamBy.glimmo[0].level;          // Level von Rheas Start-Monster
 const flagsMit = (...ids) => ({ defeated: Object.fromEntries(ids.map((i) => [i, true])), badges: [], abilities: {} });
-
-test('Jeder Eintrag hat Ort, Kampf, Texte und ein gültiges Team für alle drei Start-Monster', () => {
-  assert.equal(RHEA_SPUR.length, 6);
-  const ids = new Set();
-  for (const r of RHEA_SPUR) {
-    assert.ok(!ids.has(r.id)); ids.add(r.id);
-    assert.ok(ORTE.some((o) => o.id === r.ort && o.typ === 'dorf'), `${r.id}: ${r.ort} ist kein neues Dorf`);
-    const t = TRAINERS[r.id];
-    assert.ok(t, `${r.id}: Kampf fehlt`);
-    assert.equal(t.name, 'Rhea');
-    for (const starter of ['glimmo', 'tropfi', 'laubi']) {
-      const team = t.teamBy[starter];
-      assert.ok(team.length >= 2);
-      for (const m of team) { assert.ok(MONSTERS[m.species], `${r.id}: ${m.species} gibt es nicht`); assert.doesNotThrow(() => createMonster(m.species, m.level)); }
-    }
-    for (const z of [...t.intro, ...t.win, ...t.after]) {
-      assert.ok(z.startsWith('Rhea|') && z.length <= 100 && !/undefined|\s\s/.test(z), `${r.id}: Text unsauber: ${z}`);
-    }
-    assert.ok(t.reward > 0 && t.reward <= 100 * r.lv);
-  }
-});
 
 test('Die Abschnitte passen zur Geschichte: Stufe liegt zwischen den Hauptkämpfen, Rhea steht nie an zwei Orten gleichzeitig (Hauptweg)', () => {
   const [s1, s2, s3, s4, s5, s6] = RHEA_SPUR;

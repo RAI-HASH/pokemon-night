@@ -216,7 +216,7 @@ export class WorldMapView {
     if (pa) text(ctx, `♥ ${pa.name}: ${pa.text}`, mx, fy + T * 1.28 + (bekanntSel && fortschritt(this.sel, flags) ? T * 0.46 : 0), { size: Math.round(T * 0.4), color: '#c0306a' });
     const f = bekanntSel ? fortschritt(this.sel, flags) : null;
     if (f) {
-      const zeile = `Aufgaben ${f.quests[0]}/${f.quests[1]}   Trainer ${f.trainer[0]}/${f.trainer[1]}   Chronik ${f.chronik[0]}/${f.chronik[1]}${f.komplett ? '   ★ komplett' : ''}`;
+      const zeile = `Aufgaben ${f.quests[0]}/${f.quests[1]}   Chronik ${f.chronik[0]}/${f.chronik[1]}${f.komplett ? '   ★ komplett' : ''}`;
       text(ctx, zeile, mx, fy + T * 1.28, { size: Math.round(T * 0.4), color: f.komplett ? C.goldDark : C.inkSoft });
     }
   }

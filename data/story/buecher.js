@@ -43,8 +43,8 @@ export const BUECHER = [
     id: 'altar',
     titel: '„Der Altar der zwei Herzen“',
     seiten: [
-      'An alten Altären verschmelzen zwei Monster zu einem neuen.',
-      'Doch jedes Herz trägt nur drei Verschmelzungen. Dann ist es voll.',
+      'An alten Altären schworen sich früher Liebende ewige Treue.',
+      'Seit die Glocke schlägt, brennt dort keine Kerze mehr.',
       'Ein Altar steht tief im Wald, ein anderer auf einer Insel im Meer.',
     ],
   },
@@ -54,34 +54,34 @@ export const BUECHER = [
     seiten: [
       'Immer öfter sieht man Gestalten in Kutten bei den Kristallhöhlen.',
       'Sie nennen sich „Zirkel der Letzten Nacht“ und treffen sich im Nebelmoor.',
-      'Die Polizei rät: Nicht ansprechen. Monster bei Fuß halten.',
+      'Die Stadtwache rät: Nicht ansprechen. Türen nachts verriegeln.',
     ],
   },
   {
     id: 'siegel',
-    titel: '„Zehn Siegel, zehn Wege“',
+    titel: '„Zehn Hallen, zehn Rätsel“',
     seiten: [
-      'Jede Arena prüft eine andere Stärke: Blatt, Wellen, Funken, Fels und Wind.',
+      'Jede alte Halle prüft eine andere Stärke: Blatt, Wellen, Funken, Fels und Wind.',
       'Dazu Irrlicht, Glut, Perlen, Frost und Nacht.',
-      'Wer alle zehn Siegel trägt, darf vor die Liga treten.',
+      'Wer alle zehn Rätsel löst, kennt die Welt besser als jeder Kartenzeichner.',
     ],
   },
   {
     id: 'fluegelpass',
     titel: '„Reisen mit dem Flügelpass“',
     seiten: [
-      'Die Flugschule in Windkamm gibt den Flügelpass an geprüfte Trainer.',
-      'Mit ihm trägt dich ein Flugmonster zu jeder Stadt, die du schon kennst.',
+      'Die Flugschule in Windkamm hält zahme Riesenadler.',
+      'Sie tragen dich zu jeder Stadt, die du schon kennst.',
       'Dörfer kann man nicht anfliegen: Dort gibt es keinen Landeplatz.',
     ],
   },
   {
     id: 'eisnacht',
-    titel: '„Die zwei jüngsten Typen“',
+    titel: '„Frost und Finsternis“',
     seiten: [
-      'Lange kannte man acht Typen. Dann fand man im Norden Monster aus Eis.',
-      'Und in den Ruinen Monster, die nur nachts ganz wach sind: den Typ Nacht.',
-      'Eis lässt Pflanzen und Flugmonster erstarren, schmilzt aber vor Feuer.',
+      'Im hohen Norden frieren die Toten im Eis fest und warten auf Tauwetter.',
+      'In den Ruinen gehen Schatten um, die nur nachts ganz wach sind.',
+      'Gegen beide hilft dasselbe: Feuer, und ein Freund an deiner Seite.',
     ],
   },
   {
@@ -115,7 +115,7 @@ export const BUECHER = [
     id: 'irrlichter',
     titel: '„Irrlichter im Moor“',
     seiten: [
-      'Die Lichter im Nebelmoor sind keine Laternen, sondern Monster.',
+      'Die Lichter im Nebelmoor sind keine Laternen, sondern Irrgeister.',
       'Sie führen Wanderer gern im Kreis. Nicht aus Bosheit: Sie sind einsam.',
       'Wer auf den Holzstegen bleibt, kommt immer an.',
     ],
@@ -125,8 +125,8 @@ export const BUECHER = [
     titel: '„Kleine Chronik von Startdorf“',
     seiten: [
       'Startdorf ist das älteste Dorf am Flüsterwald.',
-      'Die Familie von Oda gibt seit Generationen die ersten Monster an Kinder.',
-      'Jedes Kind bekommt ein Monster und einen Rat: „Lauf nie allein in die Nacht.“',
+      'Die Familie von Oda schmiedet seit Generationen die Laternen des Dorfes.',
+      'Jedes Kind bekommt eine Laterne und einen Rat: „Lauf nie allein in die Nacht.“',
     ],
   },
 ];

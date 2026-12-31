@@ -10,8 +10,8 @@
 export const DORF_CHRONIK = [
   ['birkenau', 'Chronist Birk', [
     ['Birkenau ist so alt wie die erste weiße Birke.', 'Ein Wanderer pflanzte sie, als er sich verlaufen hatte.'],
-    ['Einmal fraßen Monster fast alle Stämme kahl.', 'Das Dorf hielt zusammen und pflanzte neu, Baum für Baum.'],
-    ['Die erste Birke steht noch. Sie ist hohl, ein Monster schläft darin.', 'Wir lassen es in Ruhe. Es hat sich die Ruhe verdient.'],
+    ['Einmal fraßen Käfer fast alle Stämme kahl.', 'Das Dorf hielt zusammen und pflanzte neu, Baum für Baum.'],
+    ['Die erste Birke steht noch. Sie ist hohl, eine Eule schläft darin.', 'Wir lassen sie in Ruhe. Sie hat sich die Ruhe verdient.'],
   ], ['Seit die Kristalle wieder singen, blühen die Birken im Herbst.', 'So etwas hat hier noch niemand gesehen.']],
   ['wiesenrain', 'Chronistin Wiese', [
     ['Wiesenrain hieß früher nur "der Rain", ein Feldweg.', 'Dann kamen Blumen, dann Bienen, dann das Dorf.'],
@@ -25,8 +25,8 @@ export const DORF_CHRONIK = [
   ], ['Heute kommen Reisende nur wegen des Klees.', 'Wir verkaufen ihn nicht mehr. Wir verschenken ihn.']],
   ['muehlbach', 'Chronist Mahl', [
     ['Der Mühlbach trieb die erste Mühle an, lange vor dem Dorf.', 'Der Müller baute sein Haus gleich daneben.'],
-    ['Einmal blieb der Bach aus. Die Mühle stand ein ganzes Jahr.', 'Da halfen ihm die Monster beim Graben einer Umleitung.'],
-    ['Seitdem darf kein Müller ein Monster wegschicken.', 'Das steht sogar im Dorfbuch, ganz vorn.'],
+    ['Einmal blieb der Bach aus. Die Mühle stand ein ganzes Jahr.', 'Da halfen ihm die Zwerge beim Graben einer Umleitung.'],
+    ['Seitdem darf kein Müller einen Zwerg wegschicken.', 'Das steht sogar im Dorfbuch, ganz vorn.'],
   ], ['Die Mühle mahlt jetzt auch nachts. Niemand weiß, wer sie anwirft.', 'Wir lassen einen Teller Mehl für den Helfer draußen stehen.']],
   ['glimmerrast', 'Chronist Glimm', [
     ['Glimmerrast war nur ein Rastplatz für Kristallsucher.', 'Wer müde war, schlief hier. Wer schlief, träumte von Gold.'],
@@ -35,7 +35,7 @@ export const DORF_CHRONIK = [
   ], ['Die Kristalle singen wieder. Seitdem träumt hier einfach jeder.', 'Das Gasthaus ist ausgebucht, jede Nacht.']],
   ['quarzdorf', 'Chronist Quarz', [
     ['Quarzdorf lebt vom Steinbruch am Nordhang.', 'Den klarsten Quarz sieht man dort schon von Weitem.'],
-    ['Ein Steinschlag verschüttete einmal die Arbeiter.', 'Wilde Monster gruben sie aus. Seitdem sind sie Freunde.'],
+    ['Ein Steinschlag verschüttete einmal die Arbeiter.', 'Zwerge aus der Tiefe gruben sie aus. Seitdem sind sie Freunde.'],
     ['Der größte Quarz der Gegend ruht im Dorfbrunnen.', 'Das Wasser dort schmeckt nach Morgen. Probier es.'],
   ], ['Der Quarz leuchtet seit Neuestem von innen.', 'Die Kristalle sind wieder bei Kräften, sagen die Alten.']],
   ['muschelweiler', 'Chronistin Muschel', [
@@ -75,9 +75,9 @@ export const DORF_CHRONIK = [
   ], ['Die letzte Platte ist beschrieben: "Die Nacht ist kein Feind."', 'Ein Reisender hat uns den Satz geschenkt.']],
   ['erzgrund', 'Chronistin Erz', [
     ['Erzgrund wuchs um den ersten Schacht herum.', 'Die Bergleute zogen Familien nach, das Dorf wuchs mit.'],
-    ['Ein Einsturz schloss zwölf Männer ein.', 'Monster klopften drei Tage lang Zeichen, bis man sie fand.'],
+    ['Ein Einsturz schloss zwölf Männer ein.', 'Zwerge klopften drei Tage lang Zeichen, bis man sie fand.'],
     ['Jedes Jahr legen wir Erz an einen Stein im Wald.', 'Am Morgen ist es immer weg. Und jemand hat Beeren dagelassen.'],
-  ], ['Neulich lag neben den Beeren ein glitzernder Kiesel.', 'Wir glauben, die Monster erzählen uns, dass sie uns mögen.']],
+  ], ['Neulich lag neben den Beeren ein glitzernder Kiesel.', 'Wir glauben, die Zwerge erzählen uns, dass sie uns mögen.']],
   ['lerchenfeld', 'Chronist Lerch', [
     ['Lerchenfeld hat mehr Lerchen als Einwohner.', 'Die Gründer zählten sie ein Jahr lang und gaben dann auf.'],
     ['Eine Dürre trieb die Lerchen fort, und das Dorf war still.', 'Es regnete erst wieder, als alle gemeinsam sangen.'],
@@ -97,7 +97,7 @@ export const DORF_CHRONIK = [
     ['Segelruh war der erste Landeplatz der Gleiter vom Windkamm.', 'Hier hat man gelernt, dass Landen schwerer ist als Fliegen.'],
     ['Ein Gleiter stürzte einmal in den Dorfteich.', 'Der Pilot lachte, die Fische weniger.'],
     ['Sein Gleiter hängt jetzt am Gasthaus, als Wirtshausschild.', 'Er heißt "Zum Nassen Flügel". Das Bier ist trocken.'],
-  ], ['Heute landen auch Monster hier, die selbst fliegen können.', 'Sie lassen sich von uns bewundern. Das ist ihr Eintritt.']],
+  ], ['Heute landen auch wilde Adler hier.', 'Sie lassen sich von uns bewundern. Das ist ihr Eintritt.']],
   ['schilfwerder', 'Chronist Schilf', [
     ['Schilfwerder steht auf Pfählen, mitten im Moor.', 'Die Gründer flüchteten dorthin, weil dort niemand suchte.'],
     ['Ein Nebelmonat ließ die Hütten im Weiß verschwinden.', 'Man fand sich nur noch durchs Rufen.'],
@@ -105,13 +105,13 @@ export const DORF_CHRONIK = [
   ], ['Neuerdings ruft das Moor zurück.', 'Ganz leise, aber jeder im Dorf hört es.']],
   ['torfhausen', 'Chronistin Torf', [
     ['Torfhausen wärmt sich am Torf, seit es das Dorf gibt.', 'Jeder Winter ist ein Rechenspiel: Reicht der Vorrat?'],
-    ['Ein Winter dauerte acht Monate. Der Torf war nach fünf alle.', 'Die Monster brachten Reisig und bekamen dafür Suppe.'],
+    ['Ein Winter dauerte acht Monate. Der Torf war nach fünf alle.', 'Die Waldgeister brachten Reisig und bekamen dafür Suppe.'],
     ['Seitdem steht ein Topf vor jeder Tür, immer gefüllt.', 'Er gehört niemandem und jedem, der Hunger hat.'],
   ], ['Die Winter sind milder geworden. Der Topf wird trotzdem leer.', 'Es gibt eben viele Hungrige. Wir kochen gern.']],
   ['kohlenau', 'Chronist Kohl', [
     ['Kohlenau lebt von Köhlern, die im Wald Meiler brennen.', 'Der Rauch hängt wochenlang im Tal.'],
-    ['Ein Meiler geriet einmal außer Kontrolle.', 'Die Feuer-Monster der Gegend löschten ihn, indem sie ihn fraßen.'],
-    ['Seitdem bekommt jedes Feuer-Monster einen Platz am Dorfofen.', 'Es ist der beliebteste Platz des Dorfes.'],
+    ['Ein Meiler geriet einmal außer Kontrolle.', 'Die Köhler der Gegend erstickten ihn mit nasser Erde.'],
+    ['Seitdem bekommt jeder Köhler einen Platz am Dorfofen.', 'Es ist der beliebteste Platz des Dorfes.'],
   ], ['Der Rauch steigt jetzt gerade nach oben, wie an Fäden.', 'Das haben wir noch nie gesehen. Es ist schön.']],
   ['russbach', 'Chronistin Ruß', [
     ['Rußbach heißt so, weil der Bach früher schwarz war.', 'Die Kohlenwäsche am Oberlauf färbte ihn.'],
@@ -135,8 +135,8 @@ export const DORF_CHRONIK = [
   ], ['Der Reif schmeckt jetzt tatsächlich nach etwas, nach Minze.', 'Der Kaufmann kam zurück und sagte "Ich wusste es!"']],
   ['eisbach', 'Chronistin Eis', [
     ['Der Eisbach friert nie ganz zu, das ist das Besondere.', 'Darunter fließt das Wasser, über dem Eis tanzen die Kinder.'],
-    ['Einmal wollte jemand den Bach ganz einfrieren lassen.', 'Die Frost-Monster der Gegend lehnten höflich ab.'],
-    ['Seitdem gilt: Frost-Monster dürfen im Dorf mitreden.', 'Sie sagen nichts, aber sie nicken, wenn es passt.'],
+    ['Einmal wollte jemand den Bach ganz einfrieren lassen.', 'Die Frostgeister der Gegend lehnten höflich ab.'],
+    ['Seitdem gilt: Frostgeister dürfen im Dorf mitreden.', 'Sie sagen nichts, aber sie nicken, wenn es passt.'],
   ], ['Beim letzten Dorfrat nickten sie alle gleichzeitig.', 'Es war die einstimmigste Entscheidung aller Zeiten.']],
   ['ruinenrast', 'Chronist Säule', [
     ['Ruinenrast liegt zwischen den Säulen einer Stadt, die vor uns da war.', 'Niemand weiß, wie sie hieß.'],
@@ -150,9 +150,9 @@ export const DORF_CHRONIK = [
   ], ['Heute fiel eine Sternschnuppe, die nie aufhörte zu fallen.', 'Ich habe nicht gewünscht. Ich wollte nur zusehen.']],
   ['floesserhafen', 'Chronist Floß', [
     ['Flößerhafen ist der Ort, wo man Flöße bindet und ablegt.', 'Die Stämme kommen den Fluss herunter, wir fangen sie ein.'],
-    ['Ein Floß riss sich los und fuhr allein bis zur Salzbucht.', 'Es kam nach drei Wochen zurück, mit einem Monster als Kapitän.'],
-    ['Das Monster blieb und arbeitet seitdem im Hafen.', 'Es bekommt den halben Lohn und den ganzen Respekt.'],
-  ], ['Das Monster hat jetzt eine eigene Mütze.', 'Man munkelt, es sei der beste Flößer der Küste.']],
+    ['Ein Floß riss sich los und fuhr allein bis zur Salzbucht.', 'Es kam nach drei Wochen zurück, mit einem Bären als Kapitän.'],
+    ['Der Bär blieb und arbeitet seitdem im Hafen.', 'Er bekommt den halben Lohn und den ganzen Respekt.'],
+  ], ['Der Bär hat jetzt eine eigene Mütze.', 'Man munkelt, er sei der beste Flößer der Küste.']],
   ['schilfbucht', 'Chronistin Bucht', [
     ['Die Schilfbucht war einst ein Versteck für Schmuggler.', 'Heute versteckt sich hier niemand mehr, nur noch die Ruhe.'],
     ['Die Schmuggler hinterließen eine Truhe im Schilf.', 'Sie ist leer, nur ein Zettel liegt darin: "Danke fürs Schweigen."'],
@@ -166,7 +166,7 @@ export const STADT_CHRONIK = [
     ['Die Stadt wurde um einen Marktplatz gebaut, der nie schließt.', 'Händler wechseln sich ab, damit immer Licht brennt.'],
     ['Die Zunft kontrolliert die Preise und die Fairness.', 'Wer schummelt, muss einen Tag lang kostenlos Brötchen backen.'],
     ['Der größte Schatz der Stadt ist der Sonnenstein im Rathaus.', 'Er speichert Licht und gibt es nachts zurück.'],
-  ], ['Der Sonnenstein glüht seit der Liga stärker.', 'Die Stadt hat nachts jetzt fast Tageslicht.'], ['Der Sonnenstein', 'Ein runder Stein, so groß wie ein Brotlaib.', 'Er speichert Sonnenlicht und glimmt nachts rötlich nach.']],
+  ], ['Der Sonnenstein glüht seit dem letzten Geläut stärker.', 'Die Stadt hat nachts jetzt fast Tageslicht.'], ['Der Sonnenstein', 'Ein runder Stein, so groß wie ein Brotlaib.', 'Er speichert Sonnenlicht und glimmt nachts rötlich nach.']],
   ['muschelwall', 'Stadtchronistin Perle', [
     ['Muschelwall ist ein Wall aus Muscheln, hunderte Meter lang.', 'Er schützt den Hafen vor dem offenen Meer.'],
     ['Jede Familie legt zur Geburt eines Kindes eine Muschel hinein.', 'So wächst der Wall und mit ihm die Stadt.'],
@@ -182,9 +182,9 @@ export const STADT_CHRONIK = [
   ['hochwind', 'Stadtchronistin Aufwind', [
     ['Hochwind klebt an einer Klippe, wo der Wind nie ruht.', 'Die Häuser stehen schief, aber sie stehen.'],
     ['Die Hochwinder bauen Drachen, nicht für den Spaß.', 'Sie melden mit ihnen, wenn Gäste kommen.'],
-    ['Zum Drachenfest steigen hundert Drachen gleichzeitig.', 'Der Himmel wird bunt, und die Flug-Monster tanzen mit.'],
+    ['Zum Drachenfest steigen hundert Drachen gleichzeitig.', 'Der Himmel wird bunt, und die Schwalben tanzen mit.'],
     ['Der älteste Drachen heißt Opa Wind und hängt im Rathaus.', 'Er hat noch nie verloren. Er wurde nur nie geflogen.'],
-  ], ['Beim letzten Fest flog Opa Wind zum ersten Mal.', 'Er kam in einem Stück zurück, mit einem Monster im Schwanz.'], ['Opa Wind', 'Ein Drachen aus Pergament, so groß wie ein Haus.', 'Seine Schnur ist bis heute nicht gerissen.']],
+  ], ['Beim letzten Fest flog Opa Wind zum ersten Mal.', 'Er kam in einem Stück zurück, mit einem Krähennest im Schwanz.'], ['Opa Wind', 'Ein Drachen aus Pergament, so groß wie ein Haus.', 'Seine Schnur ist bis heute nicht gerissen.']],
   ['schneeglanz', 'Stadtchronist Glanz', [
     ['Schneeglanz funkelt auch im Dunkeln, vom Schnee.', 'Die Stadt wurde auf einem Gletscher gegründet.'],
     ['Die Einwohner bauen Häuser aus Eisblöcken und Glasdächern.', 'Von innen ist es überraschend warm.'],

@@ -25,7 +25,7 @@ const BUNT = ['#ff6a6a', '#ffd84a', '#6ae06a', '#6ab0ff', '#e080ff'];
 /** Malt die Deko. Gibt false zurück, wenn der Name keine Deko ist. */
 export function zeichneDeko(name, k) {
   const { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick } = k;
-  const nacht = fx.phase === 'nacht' || fx.phase === 'abend';
+  const nacht = fx.nachtWert !== undefined ? fx.nachtWert >= 0.35 : fx.phase === 'nacht' || fx.phase === 'abend';   // erst an, wenn es wirklich dunkel wird
   const stil = fx.stil?.(tx, ty);
   const schatten = (x, y, w) => r(x, y, w, 2, 'rgba(0,0,0,0.22)');
   const leuchten = (x, y, radius, farbe = '255,220,120', staerke = 0.22) => {
@@ -228,11 +228,14 @@ export function zeichneDeko(name, k) {
       if (re) for (let x = 8; x < 16; x++) kette.push([x, 3 + Math.round(Math.sin(((x - 8) / 8) * Math.PI) * 2)]);
       if (!l && !re) for (let x = 3; x < 13; x++) kette.push([x, 4 + Math.round(Math.abs(x - 8) * -0.3 + 1)]);
       for (const [x, y] of kette) r(x, y, 1, 1, '#3a3a48');
-      kette.forEach(([x, y], i) => {
+      if (nacht) leuchten(8, 6, 11, stil === 'bunt' ? '255,220,200' : '255,225,150', 0.14);   // warmer Schein über der ganzen Kette
+      kette.forEach(([x, y], i) => {                                  // Birnen: tagsüber aus (milchiges Glas), nachts hell
         if (i % 3) return;
-        const farbe = stil === 'bunt' ? BUNT[(i / 3 + tx) % BUNT.length] : '#fff0b0';
-        r(x, y + 1, 1, 2, nacht ? farbe : '#c8c0a0');
-        if (nacht) leuchten(x + 0.5, y + 2, 3, stil === 'bunt' ? '255,230,200' : '255,230,150', 0.25 + 0.08 * Math.sin(time * 3 + i));
+        const farbe = stil === 'bunt' ? BUNT[(i / 3 + tx) % BUNT.length] : '#fff4c0';
+        if (!nacht) { r(x - 0.5, y + 1, 2, 2, '#b8b098'); r(x - 0.5, y + 1, 1, 1, '#d8d0b8'); return; }
+        const flackern = 0.42 + 0.1 * Math.sin(time * 3 + i + tx);
+        leuchten(x + 0.5, y + 2, 5, stil === 'bunt' ? '255,230,200' : '255,232,160', flackern);
+        r(x - 0.5, y + 1, 2, 2, farbe); r(x, y + 1, 1, 1, '#ffffff');
       });
       break;
     }

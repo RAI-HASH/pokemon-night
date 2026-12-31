@@ -8,7 +8,7 @@ import { MAPS as maps } from '../data/maps/index.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { ITEMS } from '../data/items/items.js';
-import { SHOPS } from '../data/items/shops.js';
+import { SHOPS, preisVon } from '../data/items/shops.js';
 
 const solidAt = (m, x, y) => TILE_INFO[m.rows[y]?.[x]]?.solid ?? true;
 
@@ -48,7 +48,7 @@ test('Laden verkauft nur Gegenstände, die es gibt, mit Preis', () => {
   for (const shop of Object.values(SHOPS)) {
     for (const id of shop.stock) {
       assert.ok(ITEMS[id], id);
-      assert.ok(ITEMS[id].price > 0, `${id} hat keinen Preis`);
+      assert.ok(preisVon(ITEMS[id]) > 0, `${id} hat keinen Preis`);
     }
   }
 });

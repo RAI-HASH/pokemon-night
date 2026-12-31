@@ -51,7 +51,7 @@ export default {
   interact: {
     '15,6': ['Windkamm', 'Oben: Arena. Links: Pflegehaus.', 'Rechts: Laden und Flugschule.'],
     '17,22': ['Windkamm', 'Hier pfeift der Wind von allen Seiten.', 'Halte deine Mütze fest!'],
-    '22,12': ['Flugschule Windkamm', 'Hier lernst du, wie man fliegt.', 'Den Pass bekommt, wer die Arena schafft.'],
+    '22,12': ['Flugschule Windkamm', 'Hier lernst du, wie man fliegt.', 'Reisen kannst du zu jedem Ort, den du schon kennst.'],
   },
 
   npcs: [

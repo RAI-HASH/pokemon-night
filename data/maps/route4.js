@@ -45,7 +45,7 @@ export default {
   interact: {
     '11,19': ['Route 4', 'Süden: Voltburg. Norden: Windkamm.', 'Dort oben pfeift immer der Wind!'],
     '17,9': { item: 'kraftelixier', n: 2, id: 'route4_nische', leave: '.' },
-    '7,23': { item: 'silberstein', n: 2, id: 'route4_busch', leave: '.' },
+    '7,23': { item: 'edel_rubin', n: 2, id: 'route4_busch', leave: '.' },
   },
 
   npcs: [

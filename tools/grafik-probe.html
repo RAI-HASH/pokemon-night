@@ -47,7 +47,7 @@ function bild(time) {
   ctx.imageSmoothingEnabled = false;
   const at = (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null;
   const { fackeln, ...stil } = kartenFx(map, (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null);
-  const fx = { abilities: {}, snowy: !!map.snowy, mittelalter: q.get('ma') !== '0', phase: q.get('phase') ?? 'tag', dgFarbe: map.dgFarbe ?? null, ...stil, duester: stil.elbenwald };
+  const fx = { abilities: {}, snowy: !!map.snowy, mittelalter: q.get('ma') !== '0', phase: q.get('phase') ?? 'tag', dgFarbe: map.dgFarbe ?? null, ...stil, duester: stil.elbenwald, innen: () => map.innen };
   for (let y = Y; y < Y + H; y++) for (let x = X; x < X + W; x++) {
     drawTile(ctx, at(x, y), (x - X) * T, (y - Y) * T, T, x, y, time, { ...fx, kronenSpaeter: true }, (dx, dy) => at(x + dx, y + dy));
   }

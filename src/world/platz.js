@@ -15,9 +15,9 @@ export function ringOffen(offen, x, y) {
  * Freie Felder einer Karte. belegt = Menge "x,y", die schon vergeben ist.
  * Ein Feld ist frei, wenn man dort stehen darf, alle vier Nachbarn begehbar sind (keine Engstelle),
  * es nicht neben einer Tür liegt und kein Eintrag/keine Figur dort ist.
- * opts.wegOk: auch auf Wegen (',') stehen? Standard nein.
+ * opts.wegOk: auch auf Wegen (',') stehen? Standard nein. opts.begegnungOk: auch auf Höhlenboden und hohem Gras.
  */
-export function freiePlaetze(map, belegt = new Set(), { wegOk = false, rand = 0 } = {}) {
+export function freiePlaetze(map, belegt = new Set(), { wegOk = false, rand = 0, begegnungOk = false } = {}) {
   const w = map.rows[0].length;
   const h = map.rows.length;
   const info = (x, y) => TILE_INFO[map.rows[y]?.[x]];
@@ -27,7 +27,7 @@ export function freiePlaetze(map, belegt = new Set(), { wegOk = false, rand = 0 
   for (let y = 2; y < h - 2; y++) {
     for (let x = 2; x < w - 2; x++) {
       const t = info(x, y);
-      if (!offen(x, y) || t.encounter || t.hazard || t.push || t.slide || t.berry) continue;
+      if (!offen(x, y) || t.encounter && !begegnungOk || t.hazard || t.push || t.slide || t.berry) continue;
       if (!wegOk && map.rows[y][x] === ',') continue;
       const key = `${x},${y}`;
       if (belegt.has(key) || map.interact?.[key] || map.hidden?.[key] || map.gates?.[key] || map.plates?.[key]) continue;
@@ -52,3 +52,24 @@ export function verteile(plaetze, n, abstand = 3) {
   }
   return gewaehlt;
 }
+
+/**
+ * Alle Felder, die man von start aus zu Fuß erreicht (Menge "x,y"). Feste Kacheln und die Felder in sperre
+ * (Leute, Treppen, Türen) betritt man nicht.
+ */
+export function erreichbareFelder(rows, start, sperre = new Set()) {
+  const offen = (x, y) => { const t = TILE_INFO[rows[y]?.[x]]; return !!t && !t.solid && !sperre.has(`${x},${y}`); };
+  const seen = new Set([start.join(',')]);
+  const q = [start];
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of D4) {
+      const k = `${x + dx},${y + dy}`;
+      if (!seen.has(k) && offen(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); }
+    }
+  }
+  return seen;
+}
+
+/** Kann man (x, y) mit A erreichen: steht man auf einem erreichbaren Nachbarfeld? */
+export const mitAErreichbar = (felder, x, y) => D4.some(([dx, dy]) => felder.has(`${x + dx},${y + dy}`));

@@ -2,7 +2,7 @@
 
 import { drawListBox } from './list-box.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
-import { SHOPS } from '../../data/items/shops.js';
+import { SHOPS, preisVon } from '../../data/items/shops.js';
 
 const MAX_QTY = 99;
 
@@ -59,7 +59,7 @@ export class Shop {
         return;
       }
       const id = this.stock[this.index];
-      const cost = ITEMS[id].price * this.qty;
+      const cost = preisVon(ITEMS[id]) * this.qty;
       if (cost > this.getMoney()) {
         this.message = 'Nicht genug Münzen!';
       } else {
@@ -80,7 +80,7 @@ export class Shop {
     const items = this.getItems();
     const rows = this.stock.map((id, i) => ({
       label: `${ITEMS[id].name} (${items[id] ?? 0})`,
-      right: i === this.index ? `×${this.qty} = ${ITEMS[id].price * this.qty}` : `${ITEMS[id].price}`,
+      right: i === this.index ? `×${this.qty} = ${preisVon(ITEMS[id]) * this.qty}` : `${preisVon(ITEMS[id])}`,
     }));
     rows.push({ label: 'Zurück' });
 

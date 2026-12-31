@@ -58,7 +58,7 @@ import { MAPS } from '../data/maps/index.js';
 import { ORTE } from '../data/maps/orte.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
-import { MONSTERS } from '../src/monsters/registry.js';
+
 import { drawTile } from '../src/world/draw.js';
 import { auslegen, verbindungen, artVon, ARTEN, ueberlappungen } from './weltkarte-aufbau.js';
 
@@ -190,7 +190,7 @@ function malen() {
 
 // ---------- Infotafel ----------
 const tafel = document.getElementById('tafel');
-const monsterName = (id) => MONSTERS[id]?.name ?? id;
+const monsterName = (id) => id;   // Monster gibt es nicht mehr: nur der Name aus der Liste
 function gebaeude(m) {
   const liste = [];
   for (const z of Object.values(m.warps ?? {})) {

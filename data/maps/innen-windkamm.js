@@ -44,7 +44,7 @@ export const flugschule = {
   npcs: [
     {
       x: 4, y: 3, dir: 'down', look: 'clerk', until: { badge: 'Wind-Siegel' },
-      text: ['Willkommen an der Flugschule!', 'Mit dem Flügelpass fliegst du zu jeder Stadt, die du schon besucht hast.', 'Den Pass bekommt, wer Arenaleiterin Böe besiegt.', 'Sie wartet in der Arena am oberen Ende der Stadt.'],
+      text: ['Willkommen an der Flugschule!', 'Mit dem Flügelpass fliegst du zu jeder Stadt, die du schon besucht hast.', 'Die Adler bringen dich hin, wohin du schon einmal gegangen bist.'],
     },
     {
       x: 4, y: 3, dir: 'down', look: 'clerk', from: { badge: 'Wind-Siegel' },

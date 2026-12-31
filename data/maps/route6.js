@@ -43,7 +43,7 @@ export default {
 
   interact: {
     '9,24': ['Route 6', 'Süden: Nebelmoor. Norden: Aschendorf.', 'Die Felswand braucht einen Kletterhaken.'],
-    '3,9': { item: 'silberstein', n: 3, id: 'route6_busch', leave: '.' },
+    '3,9': { item: 'edel_rubin', n: 3, id: 'route6_busch', leave: '.' },
   },
 
   npcs: [

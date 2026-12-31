@@ -47,7 +47,7 @@ export const TRAINERS_SPAET = {
     reward: 1850,
     intro: ['Willkommen im Reich der Gespenster!'],
     win: ['Boo! Ich bin besiegt.'],
-    after: ['Irma setzt auf Geister. Nacht-Monster sind stärker als sie!'],
+    after: ['Irma liebt Geistergeschichten. Bring eine Laterne mit!'],
   },
   irma: {
     name: 'Arenaleiterin Irma',
@@ -172,7 +172,7 @@ export const TRAINERS_SPAET = {
     reward: 2900,
     intro: ['Meine Muscheln sind unbezahlbar!'],
     win: ['Und meine Niederlage auch.'],
-    after: ['Perla kämpft mit ganz gewöhnlichen Monstern. Unterschätze sie nicht!'],
+    after: ['Perla wirkt harmlos. Unterschätze sie nicht!'],
   },
   perla: {
     name: 'Arenaleiterin Perla',
@@ -350,7 +350,7 @@ export const TRAINERS_SPAET = {
     reward: 20000,
     intro: ['Ich bin Aeon, der Champion.', 'Zehn Siegel, vier Elite-Trainer: Du hast es weit gebracht.', 'Doch jetzt zeige, ob dein Team stark genug ist!'],
     win: ['... Unglaublich. Du bist die neue Champion!', 'Dein Name wird in der Ruhmeshalle stehen.'],
-    after: ['Du bist Champion! Die Welt liegt dir zu Füßen.', 'Aber es gibt noch viele Monster zu entdecken ...'],
+    after: ['Du bist Champion! Die Welt liegt dir zu Füßen.', 'Aber die Nacht ist noch lange nicht vorbei ...'],
     gift: { lebenssaft: 10 },
   },
 };

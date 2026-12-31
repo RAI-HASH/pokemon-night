@@ -113,7 +113,7 @@ export const TRAINERS_STORY = {
       { species: 'irrlichtwaechter', level: 85 }, { species: 'nebelgeist', level: 86 }, { species: 'seelenhirte', level: 88 },
     ],
     reward: 30000,
-    gift: { lebenssaft: 5, hyperheiler: 5, goldstein: 5 },
+    gift: { lebenssaft: 5, kraftelixier: 5, edel_saphir: 5 },
     sets: 'schlafender_besiegt',
     intro: [
       'Eine Stimme ohne Mund füllt die Kammer. Sie klingt wie Wind in einem leeren Brunnen.',

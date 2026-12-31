@@ -26,11 +26,11 @@ export const WILD_GELAENDE = {
 };
 
 const ITEMS = [
-  [0, ['heiltrank', 'gegengift', 'heilbeere', 'saftbeere']],
-  [20, ['kraftelixier', 'saftbeere', 'brandsalbe', 'weckglocke']],
-  [40, ['lebenssaft', 'hyperheiler', 'klarbeere', 'kraftelixier']],
+  [0, ['heiltrank', 'heiltrank', 'heiltrank', 'kraftelixier']],
+  [20, ['kraftelixier', 'kraftelixier', 'heiltrank', 'heiltrank']],
+  [40, ['lebenssaft', 'kraftelixier', 'heiltrank', 'kraftelixier']],
 ];
-const STEINE = ['silberstein', 'goldstein'];
+const STEINE = ['edel_rubin', 'edel_saphir'];
 
 const begehbar = (c) => { const t = TILE_INFO[c]; return !!t && !t.solid && !t.requires; };
 const VIER = [[0, 1], [0, -1], [1, 0], [-1, 0]];

@@ -36,6 +36,9 @@ export function toenen(farbe, ton, staerke, heller = 0) {
 
 const vorrat = new Map();
 
+const GRANIT = FELS.map((f) => toenen(f, '#8a8a96', 0.45));
+const RUSSFELS = FELS.map((f) => toenen(f, '#4a3a34', 0.4));
+
 /** Aussehen einer Höhle: { fels: [13 Farben], boden: [7 Farben], deko } oder null (keine Höhle). */
 export function hoehlenStil(map) {
   if (!map?.cave) return null;
@@ -58,6 +61,16 @@ export const fackelHier = (x, y) => ((x * 7 + y * 13) % 11 + 11) % 11 === 0 || (
  * Alle Wandfackeln einer Karte (Höhle oder Dungeon): Wände, unter denen begehbarer Boden liegt.
  * name(x, y) gibt den Feldnamen. Liefert [[x, y], ...]. Fackeln stehen mindestens 3 Felder auseinander.
  */
+const LEUCHTEN = new Set(['laterne', 'steinlaterne', 'sternlaterne', 'rubinlaterne', 'fackel', 'lagerfeuer', 'elbenlampe', 'kohlebecken', 'lichterkette']);
+
+/** Laternen, Feuerschalen, Elbenlampen, Lichterketten: sie schneiden nachts einen Lichtkreis in die Dunkelheit. */
+export function lichterFinden(map, name) {
+  if (!map?.rows || map.indoor && !map.cave) return [];
+  const liste = [];
+  map.rows.forEach((row, y) => [...row].forEach((_, x) => { if (LEUCHTEN.has(name(x, y))) liste.push([x, y]); }));
+  return liste;
+}
+
 export function fackelnFinden(map, name) {
   if (!map?.cave && !map?.dg) return [];
   const wand = map.dg ? 'dgWand' : 'rock';
@@ -92,9 +105,13 @@ export function kartenFx(map, name) {
   const region = weltVon(map?.id)?.region;
   return {
     hoehle: hoehlenStil(map), fackeln, fackelAn: (x, y) => an.has(`${x},${y}`), verlassen: istVerlassen(map?.id),
+    lichter: lichterFinden(map, name),                              // Laternen und Feuer: Lichtkreise in der Nacht (game.js _licht)
     volk: v,                                                          // wie die Häuser aussehen (draw.js)
     schneeDecke: !map?.cave && !map?.indoor && (region === 'zwerge' || region === 'eis' || region === 'gipfel'),
     elbenwald: !map?.cave && !map?.indoor && region === 'elben',
+    orkland: !map?.cave && !map?.indoor && region === 'orkland',   // verbrannte Erde, verkohlte Bäume (draw.js)
+    fels: map?.cave || map?.indoor ? null                            // draußen: Granit in den Bergen, rußiger Fels im Orkland
+      : region === 'zwerge' || region === 'eis' || region === 'gipfel' ? GRANIT : region === 'orkland' ? RUSSFELS : null,
   };
 }
 

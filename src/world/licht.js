@@ -17,6 +17,21 @@ export function dunkelheit(map, nacht = 0, glocke = 0, laterne = false) {
 export const lichtRadius = (laterne = false) => (laterne ? 4.6 : 3);
 
 let leinwand = null, lctx = null;
+const STEMPEL = {};
+/** Einmal gemalter weicher Kreis (64×64), danach nur noch drawImage: viel billiger als ein Verlauf pro Licht und Bild. */
+function stempel(art) {
+  if (STEMPEL[art]) return STEMPEL[art];
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const v = g.createRadialGradient(32, 32, art === 'loch' ? 9.6 : 0, 32, 32, 32);
+  const farbe = art === 'loch' ? '0,0,0' : '255,150,60';
+  v.addColorStop(0, `rgba(${farbe},1)`);
+  v.addColorStop(1, `rgba(${farbe},0)`);
+  g.fillStyle = v;
+  g.fillRect(0, 0, 64, 64);
+  return (STEMPEL[art] = c);
+}
 const TEIL = 4;   // Dunkelheit in 1/4 Kantenlänge malen (1/16 der Pixel), die Ränder sind ohnehin weich
 
 /**
@@ -41,27 +56,25 @@ export function zeichneLicht(ctx, W, H, staerke, lichter, time = 0) {
   x.fillStyle = `rgba(6,8,22,${Math.min(0.92, staerke)})`;
   x.fillRect(0, 0, w, h);
   x.globalCompositeOperation = 'destination-out';                     // Lichtkreise ausschneiden
-  for (const l of lichter) {
+  const sichtbar = lichter.filter((l) => l.x + l.r > 0 && l.x - l.r < W && l.y + l.r > 0 && l.y - l.r < H);   // Lichter außerhalb des Bildes kosten nichts
+  const loch = stempel('loch');
+  for (const l of sichtbar) {
     const r = l.r * (l.warm ? 1 + 0.04 * Math.sin(time * 9 + l.x) : 1) / TEIL; // Feuer flackert
-    const lx = l.x / TEIL, ly = l.y / TEIL;
-    const g = x.createRadialGradient(lx, ly, r * 0.3, lx, ly, r);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g;
-    x.beginPath(); x.arc(lx, ly, r, 0, Math.PI * 2); x.fill();
+    x.drawImage(loch, l.x / TEIL - r, l.y / TEIL - r, r * 2, r * 2);
   }
   const glatt = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(leinwand, 0, 0, W, H);
   ctx.imageSmoothingEnabled = glatt;
-  for (const l of lichter) {                                            // warmer Schein um Feuer
+  const warm = stempel('warm');
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = 0.16 * Math.min(1, staerke * 1.5);
+  for (const l of sichtbar) {                                           // warmer Schein um Feuer
     if (!l.warm) continue;
-    const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r * 0.8);
-    g.addColorStop(0, `rgba(255,150,60,${0.16 * Math.min(1, staerke * 1.5)})`);
-    g.addColorStop(1, 'rgba(255,150,60,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+    const r = l.r * 0.8;
+    ctx.drawImage(warm, l.x - r, l.y - r, r * 2, r * 2);
   }
+  ctx.globalAlpha = alpha;
 }
 
 const FREI = new Set(['.', ',', ':']);

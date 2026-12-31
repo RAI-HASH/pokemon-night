@@ -29,7 +29,7 @@ const BASIS = {
     reward: 250,
     intro: ['Mein Laubi und ich trainieren jeden Tag. Los geht\'s!'],
     win: ['Wow, du bist richtig gut!'],
-    after: ['Kira in der Arena setzt auf Pflanzen-Monster. Feuer wirkt da gut!'],
+    after: ['Kira wartet hinter den Hecken. Achte auf die Bodenschalter!'],
   },
   ben: {
     name: 'Lehrling Ben',
@@ -194,7 +194,7 @@ const BASIS = {
     reward: 1300,
     intro: ['Spürst du das? Ein Sturm zieht auf!'],
     win: ['Der Sturm hat sich gelegt.'],
-    after: ['Flug-Monster mögen keinen Strom und keine Steine!'],
+    after: ['Oben am Kamm weht es stark. Halte dich gut fest!'],
   },
   falko: {
     name: 'Flieger Falko',
@@ -221,7 +221,7 @@ const BASIS = {
     reward: 440,
     intro: ['Hey, hier beißt heute nichts! Dann kämpfen wir eben!'],
     win: ['Du hast ein gutes Händchen.'],
-    after: ['Meeri in der Arena setzt auf Wasser-Monster. Pflanzen und Strom wirken da gut!'],
+    after: ['In Meeris Halle steht das Wasser knöcheltief. Schau, wohin du trittst!'],
   },
   nora: {
     name: 'Taucherin Nora',
@@ -237,7 +237,7 @@ const BASIS = {
     reward: 560,
     intro: ['Wer zu Meeri will, muss durch mich durch!'],
     win: ['Platsch! Das war zu viel für mich.'],
-    after: ['Meeri ist bei Wasser-Monstern unschlagbar. Viel Glück!'],
+    after: ['Meeris Rätsel sind schwer. Viel Glück!'],
   },
   meeri: {
     name: 'Arenaleiterin Meeri',

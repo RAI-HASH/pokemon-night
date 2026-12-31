@@ -33,7 +33,7 @@ export default {
   interact: {
     '8,6': ['Route 5', 'Westen: Voltburg. Osten: Nebelmoor.', 'Der Fluss ist tief. Ein Floß hilft!'],
     '11,10': { item: 'lebenssaft', n: 2, id: 'route5_insel', leave: '.' },
-    '17,3': { item: 'goldstein', n: 2, id: 'route5_busch', leave: '.' },
+    '17,3': { item: 'edel_saphir', n: 2, id: 'route5_busch', leave: '.' },
   },
 
   npcs: [

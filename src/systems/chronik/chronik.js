@@ -2,30 +2,31 @@
 // Stand im Spielstand: flags.chronik = { ortId: Zahl der gehörten Kapitel }. Das letzte Kapitel gibt ein einmaliges Geschenk.
 
 import { DORF_CHRONIK, STADT_CHRONIK } from '../../../data/story/chroniken.js';
-import { ORTE, trainerId } from '../../../data/maps/orte.js';
+import { ORTE } from '../../../data/maps/orte.js';
 import { ORT_GEBER } from '../quests/quests-orte.js';
 
-const STEINE = ['blitzstein', 'flutstein', 'blattstein', 'erdstein', 'mondstein', 'windstein'];
+const STEINE = ['edel_topas', 'edel_saphir', 'edel_smaragd', 'edel_rubin', 'edel_amethyst', 'edel_saphir'];
 const orte = Object.fromEntries(ORTE.map((o) => [o.id, o]));
 
-/** Bedingung eines Kapitels: { quests: [ids] } (alle erledigt) oder { trainer: [ids] } (alle besiegt) oder null. */
+/** Bedingung eines Kapitels: { quests: [ids] } (alle erledigt) oder null. Kämpfe gegen Trainer gibt es nicht mehr: das letzte Kapitel kommt, wenn alle Aufträge des Ortes erledigt sind. */
 function bedingungen(o) {
   const geber = ORT_GEBER.filter((g) => g.ort === o.id).sort((a, b) => a.rang - b.rang);
-  if (o.typ === 'dorf') return [null, { quests: geber.flatMap((g) => g.quests) }, { trainer: [trainerId(o, 0)] }];
-  return [null, { quests: geber[0].quests }, { quests: geber[1].quests }, { trainer: [trainerId(o, 0), trainerId(o, 1)] }];
+  const alle = { quests: geber.flatMap((g) => g.quests) };
+  if (o.typ === 'dorf') return [null, alle, alle];
+  return [null, { quests: geber[0].quests }, { quests: geber[1].quests }, alle];
 }
 
 function baue() {
   const out = {};
   DORF_CHRONIK.forEach(([id, name, kapitel, danach], n) => {
     const o = orte[id];
-    const stufe = o.lv <= 12 ? { fangstein: 5, kraftelixier: 1 } : o.lv <= 35 ? { hyperheiler: 2, kraftelixier: 1 } : { lebenssaft: 2, hyperheiler: 1 };
+    const stufe = o.lv <= 12 ? { edel_topas: 5, kraftelixier: 1 } : o.lv <= 35 ? { kraftelixier: 3 } : { lebenssaft: 2, kraftelixier: 1 };
     const stein = n % 6 === 5 ? { [STEINE[Math.floor(n / 6) % STEINE.length]]: 1 } : {};
     out[id] = { id, ort: o, name, kapitel, danach, cond: bedingungen(o), geschenk: { money: o.lv * 40, items: { ...stufe, ...stein } }, look: n % 2 ? 'gelehrte' : 'granny' };
   });
   STADT_CHRONIK.forEach(([id, name, kapitel, danach, wahrzeichen], n) => {
     const o = orte[id];
-    out[id] = { id, ort: o, name, kapitel, danach, wahrzeichen, cond: bedingungen(o), geschenk: { money: o.lv * 80, items: { goldstein: 1, lebenssaft: 2, hyperheiler: 3, [STEINE[n % STEINE.length]]: 1 } }, look: 'gelehrte' };
+    out[id] = { id, ort: o, name, kapitel, danach, wahrzeichen, cond: bedingungen(o), geschenk: { money: o.lv * 80, items: { edel_saphir: 1, lebenssaft: 2, kraftelixier: 3, [STEINE[n % STEINE.length]]: 1 } }, look: 'gelehrte' };
   });
   return out;
 }
@@ -50,7 +51,7 @@ export function freigeschaltet(id, flags) {
 
 export const gehoert = (id, flags) => flags.chronik?.[id] ?? 0;
 
-const meisterSieg = (flags) => !!flags.defeated?.aeon;
+const meisterSieg = (flags) => !!flags.set?.glockenherr_boss;   // die Glocke ist gesprungen: die Chronisten erzählen, wie es danach weiterging
 
 /**
  * Der Spieler spricht den Chronisten an. Gibt { lines, gehoert, geschenk } zurück:
@@ -74,8 +75,7 @@ export function sprich(id, flags) {
   }
   const wer = c.cond[heard];
   const hinweis = wer?.quests ? 'Hilf erst den Leuten hier im Ort bei ihren Sorgen. Dann erzähle ich weiter.'
-    : c.ort.typ === 'dorf' ? 'Erst muss im Dorf Ruhe einkehren: Besiege den Trainer hier. Dann erzähle ich den Rest.'
-      : 'Erst müssen die Herausforderer der Stadt besiegt sein. Dann erzähle ich den Rest.';
+    : 'Hilf erst allen Leuten hier, dann erzähle ich den Rest.';
   return { lines: mit([`Du hast Teil ${heard} von ${total} gehört.`, hinweis]), gehoert: heard, geschenk: null };
 }
 
@@ -97,13 +97,11 @@ export function fortschritt(id, flags) {
   if (!c) return null;
   const geber = ORT_GEBER.filter((g) => g.ort === id);
   const quests = geber.flatMap((g) => g.quests);
-  const trainer = c.ort.typ === 'dorf' ? [trainerId(c.ort, 0)] : [trainerId(c.ort, 0), trainerId(c.ort, 1)];
   const qd = quests.filter((q) => flags.quests?.[q] === 'done').length;
-  const td = trainer.filter((t) => flags.defeated?.[t]).length;
   const hd = gehoert(id, flags);
   return {
-    quests: [qd, quests.length], trainer: [td, trainer.length], chronik: [hd, c.kapitel.length],
-    komplett: qd === quests.length && td === trainer.length && hd === c.kapitel.length,
+    quests: [qd, quests.length], chronik: [hd, c.kapitel.length],
+    komplett: qd === quests.length && hd === c.kapitel.length,
   };
 }
 

@@ -2,14 +2,8 @@
 // B oder nochmal Start = zurück ins Spiel (in Team/Beutel: zurück ins Menü).
 
 import { drawFrame, drawListBox } from './list-box.js';
-import { drawPartyList } from './party-list.js';
 import { C, text, pill, heading, cursor, selectBar } from './theme.js';
 import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
-import { DexView } from './dex-menu.js';
-import { isUsable, useItemOn } from '../systems/items/use-item.js';
-import { swapParty } from '../systems/team/team.js';
-import { drawMonsterReport, BERICHT_SEITEN } from './monster-report.js';
-import { nameOf } from '../monsters/monster.js';
 import { WorldMapView } from './world-map.js';
 
 
@@ -19,25 +13,17 @@ export class PauseMenu {
    * @param {() => boolean} opts.onSave       speichert, gibt true zurück wenn es geklappt hat
    * @param {() => void} opts.onNeuBetreten   „Raum neu betreten“: zurück an die Stelle, an der man den Raum zuletzt betreten hat (falls man feststeckt)
    * @param {() => number}  opts.getPlaytime  Spielzeit in Sekunden
-   * @param {() => object[]} opts.getParty    dein Team
    * @param {() => Object<string,number>} opts.getItems  deine Gegenstände
    * @param {() => number}  opts.getMoney     deine Münzen
-   * @param {() => boolean} opts.mitMonstern  Spielmodus: false = Menü ohne Team und Monsterdex
    */
-  constructor({ onSave, getPlaytime, getParty, getItems, getMoney, getBadges = () => 0, badgeTotal = 10, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], onEvolve = () => {}, getHere = () => 'startdorf', mitMonstern = () => true, onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null, onAusruestung = () => {}, getPartner = () => null }) {
+  constructor({ onSave, getPlaytime, getItems, getMoney, getAbilities = () => [], getFlyTargets = () => [], onFly = () => {}, getFlags = () => ({}), getQuests = () => [], getHere = () => 'startdorf', onNeuBetreten = () => {}, onHeim = () => {}, onZusammen = () => {}, onFoto = () => {}, onHerzen = null, onAusruestung = () => {}, getPartner = () => null }) {
     this.onHeim = onHeim;
     this.onHerzen = onHerzen;          // Abenteuer: Heiltränke füllen Herzen auf (gibt zurück, ob es geklappt hat)
     this.onFoto = onFoto;              // „Foto machen“ (src/ui/foto.js)
     this.onAusruestung = onAusruestung; // Abenteuer: Rüstung anlegen (src/abenteuer/ausruestung.js)
     this.onZusammen = onZusammen;      // „Zusammen spielen“: Anmeldung und gemeinsame Welt (src/online/online.js)              // „Nach Hause“: ins eigene Heimatdorf
-    this.teamIndex = 0;              // Auswahl in der Team-Liste
-    this.teamAct = 0;                // Auswahl im Kleinmenü (Bericht / Tauschen / Zurück)
-    this.swapFrom = -1;              // Platz, der gerade getauscht wird
     this.getQuests = getQuests;      // Auftragsbuch: [{ quest, done, progress }]
     this.questIndex = 0;
-    this.onEvolve = onEvolve;        // (monster, zielArt) -> startet die Entwicklungs-Szene (Stein benutzt)
-    this.dex = new DexView({ getFlags });
-    this.mitMonstern = mitMonstern;         // ohne Monster (data/spielmodus.js): kein Team, kein Monsterdex
     this.worldMap = new WorldMapView({           // Weltkarte: besuchte Orte, mit Flügelpass auch zum Hinfliegen
       getVisited: () => getFlags().visited ?? {},
       getFlags,
@@ -52,28 +38,21 @@ export class PauseMenu {
     this.flyIndex = 0;
     this.skillIndex = 0;
     this.bagIndex = 0;        // Auswahl im Beutel
-    this.targetIndex = 0;     // Auswahl des Monsters beim Benutzen
-    this.bagItem = null;      // Gegenstand, der gerade benutzt wird
     this.onSave = onSave;
     this.onNeuBetreten = onNeuBetreten;
     this.getPlaytime = getPlaytime;
-    this.getParty = getParty;
     this.getItems = getItems;
     this.getMoney = getMoney;
-    this.getBadges = getBadges;
-    this.badgeTotal = badgeTotal;
     this.active = false;
-    this.view = 'menu';       // 'menu' | 'team' | 'bag' | 'target' | 'skills' | 'fly' | 'dex' | 'map'
+    this.view = 'menu';       // 'menu' | 'bag' | 'skills' | 'quests' | 'fly' | 'map'
     this.index = 0;
     this.message = '';
     this.time = 0;
   }
 
-  /** Menüpunkte: "Reisen" gibt es erst mit dem Flügelpass. */
+  /** Menüpunkte: "Reisen" gibt es, sobald du einen Ort zum Hinreisen kennst. */
   labels() {
-    const l = this.mitMonstern()
-      ? ['Weiter', 'Team', 'Monsterdex', 'Beutel', 'Fähigkeiten', 'Aufträge', 'Karte']
-      : ['Weiter', 'Beutel', 'Ausrüstung', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Foto machen'];
+    const l = ['Weiter', 'Beutel', 'Ausrüstung', 'Aufträge', 'Karte', 'Nach Hause', 'Zusammen spielen', 'Foto machen'];
     if (this.getFlyTargets().length) l.push('Reisen');
     l.push('Speichern', 'Raum neu betreten');   // Raum neu betreten: Rettung, falls man irgendwo feststeckt
     return l;
@@ -103,17 +82,11 @@ export class PauseMenu {
       return;
     }
 
-    if (this.view === 'dex') {
-      if (this.dex.update(input, d)) this.view = 'menu';
-      return;
-    }
-
     if (this.view === 'map') {
       if (this.worldMap.update(input, d)) this.view = 'menu';
       return;
     }
 
-    if (['team', 'teamact', 'swap', 'report'].includes(this.view)) { this._updateTeam(input, d); return; }
 
     if (this.view === 'skills') {                                   // Liste scrollen (es gibt viele Fähigkeiten)
       const n = this.getAbilities().length;
@@ -126,7 +99,6 @@ export class PauseMenu {
       if (n && d === 'down') this.questIndex = (this.questIndex + 1) % n;
     }
     if (this.view === 'bag') { this._updateBag(input, d); return; }
-    if (this.view === 'target') { this._updateTarget(input, d); return; }
     if (this.view !== 'menu') {
       if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'menu';
       return;
@@ -143,8 +115,6 @@ export class PauseMenu {
     if (input.consume('a')) {
       const choice = labels[this.index];
       if (choice === 'Weiter') this.close();
-      if (choice === 'Team') { this.view = 'team'; this.teamIndex = 0; this.message = ''; }
-      if (choice === 'Monsterdex') { this.view = 'dex'; this.dex.open(); }
       if (choice === 'Beutel') { this.view = 'bag'; this.bagIndex = 0; this.message = ''; }
       if (choice === 'Fähigkeiten') { this.view = 'skills'; this.skillIndex = 0; }
       if (choice === 'Aufträge') { this.view = 'quests'; this.questIndex = 0; }
@@ -175,37 +145,12 @@ export class PauseMenu {
     ctx.fillStyle = 'rgba(8, 8, 20, 0.6)';
     ctx.fillRect(0, 0, W, H);
 
-    if (this.view === 'team' || this.view === 'teamact' || this.view === 'swap') {
-      const party = this.getParty();
-      const swapping = this.view === 'swap';
-      drawPartyList(ctx, W, H, T, {
-        party,
-        index: party.length ? this.teamIndex : -1,
-        title: swapping ? 'TAUSCHEN' : 'TEAM',
-        footer: swapping ? `${nameOf(party[this.swapFrom])}: A = hierher, B = abbrechen` : (this.message || 'A = wählen   B = zurück'),
-        time: this.time,
-      });
-      if (this.view === 'teamact') this._renderTeamAct(ctx, W, H, T);
-    } else if (this.view === 'report') {
-      const party = this.getParty();
-      if (party[this.teamIndex]) drawMonsterReport(ctx, W, H, T, { mon: party[this.teamIndex], time: this.time, seite: this.berichtSeite ?? 0 });
-    } else if (this.view === 'target') {
-      drawPartyList(ctx, W, H, T, {
-        party: this.getParty(), index: this.targetIndex, title: `${ITEMS[this.bagItem].name} BENUTZEN`,
-        footer: this.message || 'A = benutzen   B = zurück', time: this.time,
-      });
-    } else if (this.view === 'bag') this._renderBag(ctx, W, H, T);
+    if (this.view === 'bag') this._renderBag(ctx, W, H, T);
     else if (this.view === 'skills') this._renderSkills(ctx, W, H, T);
     else if (this.view === 'quests') this._renderQuests(ctx, W, H, T);
     else if (this.view === 'fly') this._renderFly(ctx, W, H, T);
-    else if (this.view === 'dex') this.dex.render(ctx, W, H, T);
     else if (this.view === 'map') this.worldMap.render(ctx, W, H, T);
     else this._renderMenu(ctx, W, H, T);
-  }
-
-  _renderTeamAct(ctx, W, H, T) {
-    const rows = [{ label: 'Bericht' }, { label: 'Tauschen' }, { label: 'Zurück' }];
-    drawListBox(ctx, W, H, T, { title: nameOf(this.getParty()[this.teamIndex]).toUpperCase(), rows, index: this.teamAct });
   }
 
   _renderFly(ctx, W, H, T) {
@@ -232,51 +177,13 @@ export class PauseMenu {
     const owned = this.getAbilities();
     const rows = owned.length
       ? owned.map((a) => ({ label: a.name, right: "✔" }))
-      : [{ label: 'Noch keine Fähigkeiten.', disabled: true }, { label: 'Besiege Arenaleiter!', disabled: true }];
+      : [{ label: 'Noch keine Fähigkeiten.', disabled: true }, { label: 'Löse die Rätsel der Hallen!', disabled: true }];
     drawListBox(ctx, W, H, T, { title: 'FÄHIGKEITEN', rows, index: owned.length ? this.skillIndex : -1, footer: 'Hoch/Runter = blättern   B = zurück' });
   }
 
   ownedItems() {
     const items = this.getItems();
     return Object.keys(ITEMS).filter((id) => (items[id] ?? 0) > 0);
-  }
-
-  /** Team-Ansicht: Monster wählen, dann Bericht ansehen oder Plätze tauschen. */
-  _updateTeam(input, d) {
-    const party = this.getParty();
-    const n = party.length;
-    if (n === 0) { if (input.consume('b') || input.consume('a') || input.consume('start')) this.view = 'menu'; return; }
-    this.teamIndex = Math.min(this.teamIndex, n - 1);
-    const ACTS = ['Bericht', 'Tauschen', 'Zurück'];
-    if (this.view === 'team') {
-      if (d === 'up') this.teamIndex = (this.teamIndex + n - 1) % n;
-      if (d === 'down') this.teamIndex = (this.teamIndex + 1) % n;
-      if (input.consume('b') || input.consume('start')) { this.view = 'menu'; this.message = ''; return; }
-      if (input.consume('a')) { this.view = 'teamact'; this.teamAct = 0; }
-    } else if (this.view === 'teamact') {
-      if (d === 'up') this.teamAct = (this.teamAct + ACTS.length - 1) % ACTS.length;
-      if (d === 'down') this.teamAct = (this.teamAct + 1) % ACTS.length;
-      if (input.consume('b') || input.consume('start')) { this.view = 'team'; return; }
-      if (input.consume('a')) {
-        const act = ACTS[this.teamAct];
-        if (act === 'Bericht') this.view = 'report';
-        else if (act === 'Tauschen' && n > 1) { this.view = 'swap'; this.swapFrom = this.teamIndex; this.message = ''; }
-        else this.view = 'team';
-      }
-    } else if (this.view === 'swap') {
-      if (d === 'up') this.teamIndex = (this.teamIndex + n - 1) % n;
-      if (d === 'down') this.teamIndex = (this.teamIndex + 1) % n;
-      if (input.consume('b') || input.consume('start')) { this.view = 'team'; this.teamIndex = this.swapFrom; return; }
-      if (input.consume('a')) {
-        if (swapParty(party, this.swapFrom, this.teamIndex)) this.message = `${nameOf(party[this.teamIndex])} steht jetzt auf Platz ${this.teamIndex + 1}.`;
-        this.view = 'team';
-      }
-    } else if (this.view === 'report') {
-      if (d === 'left') this.teamIndex = (this.teamIndex + n - 1) % n;     // mit links/rechts durchblättern
-      if (d === 'right') this.teamIndex = (this.teamIndex + 1) % n;
-      if (input.consume('a') || d === 'up' || d === 'down') this.berichtSeite = ((this.berichtSeite ?? 0) + 1) % BERICHT_SEITEN.length;   // Werte ↔ Attacken
-      else if (input.consume('b') || input.consume('start')) { this.view = 'team'; this.berichtSeite = 0; }
-    }
   }
 
   _updateBag(input, d) {
@@ -287,10 +194,11 @@ export class PauseMenu {
     if (input.consume('b') || input.consume('start')) { this.view = 'menu'; this.message = ''; return; }
     if (input.consume('a') && owned.length) {
       const id = owned[this.bagIndex];
-      if (this.onHerzen && ITEMS[id]?.kind === 'heal') {             // Abenteuer: kein Monster-Ziel, der Trank heilt dich selbst
+      if (this.onHerzen && ITEMS[id]?.kind === 'heal') {             // Heiltrank: füllt deine Herzen auf
         const n = ITEMS[id].heal >= 200 ? 99 : ITEMS[id].heal >= 60 ? 4 : 2;
-        if (this.onHerzen(n)) { this.getItems()[id]--; this.message = n >= 99 ? 'Alle Herzen sind wieder voll!' : `+${n} Herzen!`; }
-        else this.message = 'Deine Herzen sind schon voll.';
+        const ok = this.onHerzen(n);                                   // n zählt halbe Herzen
+        if (ok) { this.getItems()[id]--; this.message = n >= 99 ? 'Alle Herzen sind wieder voll!' : `+${n / 2} ${n === 2 ? 'Herz' : 'Herzen'}!`; }
+        else this.message = ok === null ? 'Du liegst am Boden. Erst muss dir jemand aufhelfen!' : 'Deine Herzen sind schon voll.';
         return;
       }
       if (this.onHerzen && ITEMS[id]?.herzen) {                     // Proviant aus dem Dorf: essen füllt Herzen auf
@@ -299,30 +207,7 @@ export class PauseMenu {
         else this.message = 'Du bist satt. Deine Herzen sind schon voll.';
         return;
       }
-      if (isUsable(id)) { this.bagItem = id; this.targetIndex = 0; this.message = ''; this.view = 'target'; }
-      else this.message = 'Das kann man hier nicht benutzen.';
-    }
-  }
-
-  _updateTarget(input, d) {
-    const party = this.getParty();
-    if (party.length && d === 'up') this.targetIndex = (this.targetIndex + party.length - 1) % party.length;
-    if (party.length && d === 'down') this.targetIndex = (this.targetIndex + 1) % party.length;
-    if (input.consume('b') || input.consume('start')) { this.view = 'bag'; this.message = ''; return; }
-    if (input.consume('a') && party.length) {
-      const r = useItemOn(this.bagItem, party[this.targetIndex]);
-      this.message = r.message;
-      if (r.ok) {
-        const items = this.getItems();
-        items[this.bagItem]--;
-        if (r.evolveTo) {                                        // Stein: Menü zu, Entwicklungs-Szene
-          this.view = 'bag';
-          this.close();
-          this.onEvolve(party[this.targetIndex], r.evolveTo);
-          return;
-        }
-        if (!(items[this.bagItem] > 0)) this.view = 'bag';       // aufgebraucht: zurück in den Beutel
-      }
+      this.message = 'Das kann man hier nicht benutzen.';
     }
   }
 
@@ -337,7 +222,7 @@ export class PauseMenu {
       title: 'BEUTEL',
       rows,
       index: owned.length ? Math.min(this.bagIndex, owned.length - 1) : -1,
-      footer: this.message || (cur ? `${ITEMS[cur].desc}${isUsable(cur) ? '  A = benutzen' : ''}` : `${this.getMoney()} ${MONEY_NAME}      B = zurück`),
+      footer: this.message || (cur ? `${ITEMS[cur].desc}${ITEMS[cur].kind === 'heal' || ITEMS[cur].herzen ? '  A = benutzen' : ''}` : `${this.getMoney()} ${MONEY_NAME}      B = zurück`),
     });
   }
 
@@ -357,13 +242,12 @@ export class PauseMenu {
       text(ctx, label, x + pad + fontSize * 1.2, ly, { size: fontSize, color: C.ink });
     });
 
-    // Spielzeit, Geld, Orden als Plaketten, darunter die Rückmeldung
+    // Spielzeit und Geld als Plaketten, darunter die Rückmeldung
     const small = Math.round(fontSize * 0.72);
     const py = y + boxH - pad - small * 1.5 * 2 - small * 0.4;
     let px = x + pad;
     px += pill(ctx, px, py, `⏱ ${formatTime(this.getPlaytime())}`, { size: small, bg: C.night2 }) + small * 0.5;
-    px += pill(ctx, px, py, `${this.getMoney()} ${MONEY_NAME}`, { size: small, bg: C.goldDark }) + small * 0.5;
-    if (this.mitMonstern()) pill(ctx, px, py, `Orden ${this.getBadges()}/${this.badgeTotal}`, { size: small, bg: C.blue });   // Orden gibt es nur mit Monster-Kämpfen
+    pill(ctx, px, py, `${this.getMoney()} ${MONEY_NAME}`, { size: small, bg: C.goldDark });
     if (this.message) text(ctx, this.message, x + pad, y + boxH - pad - small * 1.3, { size: small, color: '#2f7d32' });
   }
 }

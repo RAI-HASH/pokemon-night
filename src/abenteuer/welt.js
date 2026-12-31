@@ -26,7 +26,7 @@ export function weltstufe(id, nacht = false, ersatz = 1) {
 
 /** Wörter aus dem alten Monster-Spiel, die es in der dunklen Welt nicht mehr gibt (Weltbuch Kapitel 13). */
 export const WORTE = [
-  [/Pflegeh(a|ä)us/g, (_, a) => (a === 'a' ? 'Heilerhaus' : 'Heilerhäus')],
+  [/Pflegeh(a|ä)us/g, (_, a) => (a === 'a' ? 'Gasthaus' : 'Gasthäus')],
   [/Arena-Orden/g, 'Hüterstrophen'],
   [/\bOrden\b/g, 'Strophen'],
   [/\bTrainern\b/g, 'Kriegern'],

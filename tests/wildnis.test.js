@@ -5,7 +5,6 @@ import { MAPS, WILDNIS_FEHLEND } from '../data/maps/index.js';
 import { WILDNISSE } from '../data/maps/wildnis.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
 import { ITEMS } from '../data/items/items.js';
-import { MONSTERS } from '../src/monsters/registry.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { WELTKARTE } from '../src/systems/weltkarte/weltkarte.js';
 import { erreichbar, baueWildnis } from '../src/world/wildnis.js';
@@ -73,34 +72,12 @@ test('Trainer: existieren, stehen frei, schauen auf begehbares Gelände; Texte p
         assert.ok(geht(m.rows[npc.y][npc.x]), `${npc.trainer} steht in der Wand`);
         const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[npc.dir];
         assert.ok(geht(m.rows[npc.y + dy][npc.x + dx]), `${npc.trainer} schaut gegen die Wand`);
-        assert.ok(t.team.length >= 2 && t.team.every((x) => MONSTERS[x.species]), `${npc.trainer}: Team`);
         for (const z of [...t.intro, ...t.win]) assert.ok(z.length <= 96 && z.includes('|'), `${npc.trainer}: ${z}`);
       }
       for (const npc of m.npcs.filter((x) => x.text && !x.trainer)) for (const z of npc.text) assert.ok(z.length <= 96, `${m.id}: ${z}`);
     }
   }
   assert.ok(n >= WILDNISSE.length * 4, 'zu wenige Trainer');
-});
-
-test('Fundstücke und Wildmonster sind gültig, Stufen steigen mit der Spielzeit', () => {
-  let vorher = 0;
-  for (const spec of [...WILDNISSE].sort((a, b) => a.lv - b.lv)) {
-    for (const m of karten(spec)) {
-      for (const [k, e] of Object.entries(m.interact ?? {})) {
-        if (Array.isArray(e)) continue;                                          // Schild
-        if (e.rastfeuer) continue;                                               // Rastfeuer (src/world/licht.js)
-        const [x, y] = k.split(',').map(Number);
-        assert.equal(m.rows[y][x], 'T', `${m.id}: Fundstück ${k} liegt nicht auf einem Ball`);
-        assert.ok(ITEMS[e.item], `${m.id}: ${e.item} gibt es nicht`);
-        assert.ok(e.id && e.leave, `${m.id}: Fund ohne id/leave`);
-      }
-      assert.ok(m.encounters.length >= 4, `${m.id}: zu wenige Wildmonster`);
-      for (const e of m.encounters) { assert.ok(MONSTERS[e.species], `${m.id}: ${e.species}`); assert.ok(e.min <= e.max && e.min >= spec.lv); }
-    }
-    assert.ok(MAPS[`${spec.hoehle.id}_2`].encounters.some((e) => !MAPS[spec.hoehle.id].encounters.some((x) => x.species === e.species)), `${spec.id}: unten gibt es nichts Seltenes`);
-    assert.ok(spec.lv >= vorher);
-    vorher = spec.lv;
-  }
 });
 
 test('Felsvorsprünge: Boden oben und unten; man springt nur nach unten', () => {

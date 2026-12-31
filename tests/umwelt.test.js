@@ -5,15 +5,9 @@ import assert from 'node:assert/strict';
 
 import { phaseOf, weatherFor, weatherFactor, isOutdoor, CLIMATE, hash01 } from '../src/systems/zeit/zeit.js';
 import { berryAt, berryReady, pickBerry, minutesLeft, BERRY_REGROW_MINUTES } from '../src/systems/beeren/beeren.js';
-import { calcDamage, pickEncounter } from '../src/battle/battle-logic.js';
-import { sceneFor } from '../src/battle/battle-scene.js';
-import { Battle } from '../src/battle/battle.js';
 import { drawAtmosphere } from '../src/world/atmosphere.js';
-import { createMonster as erschaffe } from '../src/monsters/monster.js';
 
 // Feste Anlagen (0) für Test-Monster: Kampf-Vergleiche sollen nicht vom Zufall abhängen
-const createMonster = (art, lv, mehr = {}) => erschaffe(art, lv, { anlagen: { hp: 0, atk: 0, def: 0, spd: 0 }, ...mehr });
-import { MOVES } from '../data/moves/moves.js';
 import { ITEMS } from '../data/items/items.js';
 import { MAPS } from '../data/maps/index.js';
 import { TILE_INFO } from '../data/maps/tiles.js';
@@ -53,64 +47,6 @@ test('Wetter: Klima bestimmt die Möglichkeiten und die Verteilung stimmt grob',
   assert.ok(hash01('a', 1) >= 0 && hash01('a', 1) < 1);
 });
 
-test('Kampf-Wetter: Regen stärkt Wasser und schwächt Feuer, Nebel stärkt Geist', () => {
-  assert.equal(weatherFactor('regen', 'wasser'), 1.3);
-  assert.equal(weatherFactor('regen', 'feuer'), 0.7);
-  assert.equal(weatherFactor('klar', 'wasser'), 1);
-  const a = createMonster('tropfi', 30);
-  const d = createMonster('fluffo', 30);
-  const dry = calcDamage(a, d, MOVES.wasserstrahl, never, 'klar').damage;
-  const wet = calcDamage(a, d, MOVES.wasserstrahl, never, 'regen').damage;
-  assert.ok(wet > dry);
-  const fire = createMonster('glimmo', 30);
-  assert.ok(calcDamage(fire, d, MOVES.funken, never, 'regen').damage < calcDamage(fire, d, MOVES.funken, never, 'klar').damage);
-  const geist = createMonster('schemi', 30);                 // ein und dasselbe Monster (Anlagen sind zufällig)
-  assert.ok(calcDamage(geist, d, MOVES.schreck, never, 'nebel').damage > calcDamage(geist, d, MOVES.schreck, never, 'klar').damage);
-});
-
-test('Sandsturm und Aschefall: Kampf-Wirkung, Text und Zeichnung', () => {
-  assert.equal(weatherFactor('sand', 'gestein'), 1.3);
-  assert.equal(weatherFactor('sand', 'flug'), 0.8);
-  assert.equal(weatherFactor('asche', 'feuer'), 1.2);
-  assert.equal(weatherFactor('asche', 'pflanze'), 0.8);
-  const mk = (weather) => new Battle({ party: [createMonster('glimmo', 5)], items: {}, enemy: createMonster('fluffo', 3), weather, addCaught: () => 'party', addMoney() {}, onEnd() {} });
-  const texts = (b) => [...b.intro()].map((s) => s.text);
-  assert.ok(texts(mk('sand')).includes('Ein Sandsturm tobt.'));
-  assert.ok(texts(mk('asche')).includes('Asche regnet vom Himmel.'));
-});
-
-test('Kampf: Wettertext zu Beginn, nur wenn es etwas gibt', () => {
-  const mk = (weather) => new Battle({ party: [createMonster('glimmo', 5)], items: {}, enemy: createMonster('fluffo', 3), weather, addCaught: () => 'party', addMoney() {}, onEnd() {} });
-  const texts = (b) => [...b.intro()].map((s) => s.text);
-  assert.ok(texts(mk('regen')).includes('Es regnet.'));
-  assert.ok(!texts(mk('klar')).some((t) => /regnet|schneit|Nebel/.test(t)));
-});
-
-test('Nacht-Monster: nur nachts in der Tabelle, bei Tag nie', () => {
-  const night = ['fluesterwald', 'route2', 'route3', 'route5', 'route6', 'nebelmoor'];
-  for (const id of night) {
-    const nightEntries = MAPS[id].encounters.filter((e) => e.when === 'nacht');
-    assert.ok(nightEntries.length >= 1, id);
-    for (let i = 0; i < 300; i++) {
-      const day = pickEncounter(MAPS[id].encounters, Math.random, 'tag').species;
-      assert.ok(!nightEntries.some((e) => e.species === day) || MAPS[id].encounters.some((e) => !e.when && e.species === day), `${id}: ${day} tagsüber`);
-    }
-    const seen = new Set();
-    for (let i = 0; i < 600; i++) seen.add(pickEncounter(MAPS[id].encounters, Math.random, 'nacht').species);
-    assert.ok(nightEntries.every((e) => seen.has(e.species)), `${id}: Nacht-Monster erscheinen`);
-  }
-  const t = [{ species: 'a', min: 1, max: 1, weight: 1 }, { species: 'b', min: 1, max: 1, weight: 1, when: 'nacht' }];
-  assert.equal(pickEncounter(t, () => 0.99, 'tag').species, 'a');
-  assert.equal(pickEncounter(t, () => 0.99, 'nacht').species, 'b');
-});
-
-test('Kampf-Bühne: Wiese wird abends und nachts zur Abend-Bühne, Arenen bleiben', () => {
-  assert.equal(sceneFor('route2', 'tag'), 'wiese');
-  assert.equal(sceneFor('route2', 'nacht'), 'abend');
-  assert.equal(sceneFor('arena_eis', 'nacht'), 'arena');
-  assert.equal(sceneFor('fluesterwald', 'nacht'), 'wald');
-});
-
 test('Beeren: pflücken, Pause, Nachwachsen, immer dieselbe Beere pro Busch', () => {
   const flags = {};
   const t0 = 1_700_000_000_000;
@@ -122,13 +58,6 @@ test('Beeren: pflücken, Pause, Nachwachsen, immer dieselbe Beere pro Busch', ()
   assert.equal(minutesLeft(flags, 'route2', 5, 6, t0 + 60000), BERRY_REGROW_MINUTES - 1);
   assert.ok(pickBerry(flags, 'route2', 5, 6, t0 + BERRY_REGROW_MINUTES * 60000));
   assert.equal(berryReady(flags, 'route2', 9, 9, t0), true, 'anderer Busch unabhängig');
-});
-
-test('Beeren-Items: zwei heilen KP, eine heilt Zustände', () => {
-  assert.equal(ITEMS.heilbeere.kind, 'heal');
-  assert.equal(ITEMS.saftbeere.kind, 'heal');
-  assert.equal(ITEMS.klarbeere.cures, 'all');
-  assert.ok(!ITEMS.heilbeere.price, 'nicht im Laden');
 });
 
 test('Beerenbüsche stehen auf Außenkarten, frei zugänglich, ohne Weg zu versperren', () => {

@@ -42,7 +42,7 @@ export default {
 
   warps: {
     '12,29': { map: 'aeternum', x: 26, y: 1, dir: 'down' },
-    '12,4': { map: 'liga_1', x: 4, y: 7, dir: 'up' },
+    '12,4': { map: 'liga_1', x: 4, y: 7, dir: 'up', requires: { flag: 'liga_tore_offen' }, lockedText: ['Die alten Hallentore sind eingestürzt.', 'Hier kommt keiner mehr hinein.'] },   // die alte Liga gibt es nicht mehr
     '4,6': { map: 'schlafkammer', x: 6, y: 8, dir: 'up', requires: { defeated: 'aeon' }, lockedText: ['Eine Tür im Fels. Sie ist kalt und still.', 'Sie gibt nicht nach. Noch nicht: Erst muss die Liga gewonnen sein.'] },
   },
 

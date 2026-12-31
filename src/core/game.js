@@ -5,6 +5,7 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
+import { TILE_INFO } from '../../data/maps/tiles.js';
 import { kraftUmstellen, rang, FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
 import { AufwertSzene } from '../ui/aufwertszene.js';
 import { kopfgeldZaehlen, pechVorbei } from '../abenteuer/kopfgeld.js';
@@ -19,31 +20,19 @@ import { Dialog } from '../ui/dialog.js';
 import { pill } from '../ui/theme.js';
 import { PauseMenu } from '../ui/pause.js';
 import { Shop } from '../ui/shop.js';
-import { FusionMenu } from '../ui/fusion-menu.js';
-import { BoxMenu } from '../ui/box-menu.js';
-import { MAX_PARTY } from '../systems/box/box.js';
 import { beep, jingle, klang, rumms } from './audio.js';
 import { Film } from '../world/film.js';
 import { FILME } from '../../data/story/filme.js';
-import { sceneFor } from '../battle/battle-scene.js';
-import { Battle } from '../battle/battle.js';
-import { pickEncounter } from '../battle/battle-logic.js';
-import { syncDex, markSeen, markCaught } from '../systems/dex/dex.js';
-import { EvolutionScene } from '../ui/evolution-scene.js';
 import { weatherFor, isOutdoor, weltZeit } from '../systems/zeit/zeit.js';
 import { pickBerry, berryReady, minutesLeft } from '../systems/beeren/beeren.js';
 import { talkToGiver, questLog } from '../systems/quests/quests.js';
-import { SAFARI_FEE, SAFARI_STEPS, SAFARI_BALLS, SAFARI_MAP, SAFARI_GATE, SAFARI_BALL_ID, startSafari, safariStep, endSafari } from '../systems/safari/safari.js';
-import { TOWER_ROUNDS, TOWER_CHAMPION_FLAG, towerLevel, towerTrainer, towerPrize, ensureTower } from '../systems/kampfturm/kampfturm.js';
-import { createMonster, nameOf, typeOf, isAlive, healAll, ensurePP, ensureAnlagen, maxHp } from '../monsters/monster.js';
-import { TYPES } from '../../data/types/types.js';
-import { ITEMS, MONEY_NAME } from '../../data/items/items.js';
+import { ITEMS, MONEY_NAME, alteSachenRaus } from '../../data/items/items.js';
 import startdorf from '../../data/maps/startdorf.js';
-import { TRAINERS, BADGE_TOTAL } from '../../data/trainers/trainers.js';
+import { TRAINERS } from '../../data/trainers/trainers.js';
 import { RASTFEUER, STORY_BOSSE, MAPS } from '../../data/maps/index.js';
 import { ABILITIES } from '../../data/world/abilities.js';
-import { meets, meetsOhneKampf } from '../world/gates.js';
-import { MIT_MONSTERN, ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
+import { meetsOhneKampf } from '../world/gates.js';
+import { ABENTEUER_SPERREN, OHNE_LEUTE } from '../../data/spielmodus.js';
 import { ODA_ABSCHIED } from '../../data/story/geschichte.js';
 import { WAECHTER, trophaeId } from '../../data/abenteuer/gegner.js';
 import { aktVon } from '../abenteuer/balance.js';
@@ -71,9 +60,6 @@ import { Online } from '../online/online.js';
 import { fotoMachen } from '../ui/foto.js';
 
 const FADE_SECONDS = 0.18;          // Überblendung beim Betreten von Türen
-const HEAL_BALL_SECONDS = 0.18;     // so lange dauert es, bis ein Ball im Heilgerät liegt
-const HEAL_BEEPS = [1.3, 1.9, 2.5]; // Piep, Piep, Piep
-const HEAL_SECONDS = 3.0;           // nach so vielen Sekunden sind alle Monster fit
 const AUTOSAVE_SECONDS = 5;
 const GLOCKE_ABSTAND = 25 * 60;   // so viele Sekunden Wildnis bis zum nächsten Glockenschlag
 const TILES_ACROSS_PORTRAIT = 11;   // Maßstab für Menüs, Kampf und Texte: so viele Felder breit im Hochformat
@@ -140,11 +126,17 @@ const ABENTEUER_TOENE = {          // kurze Geräusche für Schwert und Co.
   kFluegel: () => { rumms(0.28, 700, 0.16); rumms(0.22, 1100, 0.08, 0.12); },   // schwerer Flügelschlag
   kKosmos: () => { klang(1200, 2400, 0.4, { typ: 'sine', volume: 0.05 }); klang(60, 40, 1, { typ: 'sine', volume: 0.15 }); beep(2637, 0.2, 0.1, 0.03); beep(3136, 0.3, 0.2, 0.03); },   // der Himmel reißt
 };
+/** Was die Wirtsleute in den Gasthäusern sagen (je Ort und Akt anders). */
+const GASTHAUS_SPRUECHE = [
+  'Setz dich ans Feuer. Die Suppe ist heiß und das Bett frisch bezogen.',
+  'Draußen heulen die Wölfe. Hier drin bist du sicher, bis die Sonne aufgeht.',
+  'Ein Krug Met und ein Zimmer unterm Dach? Für Hüter ist es umsonst.',
+  'Die Betten sind oben unterm Dach. Pass auf die knarrende Stufe auf.',
+  'Du siehst aus, als hättest du seit Tagen nicht geschlafen. Ab ins Bett!',
+];
+/** Kann man auf diesem Feld stehen (keine feste Kachel, keine Figur)? */
+const platzFrei = (map, p) => { const t = TILE_INFO[map.rows[p.y]?.[p.x]]; return !!t && !t.solid && !(map.npcs ?? []).some((n) => n.x === p.x && n.y === p.y); };
 const GEMEINSAM_GLUECK = 0.5;       // zu zweit: der andere bekommt die Hälfte deiner Münzen obendrauf (dir wird nichts abgezogen)
-const ENCOUNTER_CHANCE = 0.12;      // Wahrscheinlichkeit pro Schritt im hohen Gras
-const SAFE_STEPS_AFTER_BATTLE = 4;  // nach einem Kampf ein paar Schritte Ruhe
-const START_GIFT = { fangstein: 5, heiltrank: 2 };   // Geschenk zum Start-Monster
-const START_MONEY = 300;
 
 /**
  * Sicherheitsnetz: ein negativer Radius bei arc/ellipse/createRadialGradient wirft im Browser einen Fehler
@@ -166,21 +158,14 @@ export class Game {
     this.screenEl = screenEl;
     this.ctx = kreiseAbsichern(canvas.getContext('2d'));
     this.input = input;
-    this.mitMonstern = MIT_MONSTERN;   // Spielmodus (data/spielmodus.js): Monster-Kämpfe an oder aus
-    if (!this.mitMonstern) {                                     // Abenteuer: Leute nur in Städten und Dörfern, sonst nur Monster
-      const doerfer = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
-      for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m, doerfer) || istKampf(m.id)) m.npcs = [];   // Weltbuch: verlassene Orte sind Wildnis
-    }
+    const doerfer = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));   // Leute nur in Städten und Dörfern
+    for (const m of Object.values(MAPS)) if (OHNE_LEUTE(m, doerfer) || istKampf(m.id)) m.npcs = [];   // Weltbuch: verlassene Orte sind Wildnis
     this.playtime = 0;
     this.sinceSave = 0;
-    this.T = 32;            // Maßstab für Menüs, Kampf und Texte (Bildschirm-Pixel)
+    this.T = 32;            // Maßstab für Menüs und Texte (Bildschirm-Pixel)
     this.weltT = 32;        // Feldgröße der Welt (kleiner und schärfer als T)
     this.lastFrame = 0;
-    this.battle = null;
-    this.safeSteps = 0;
     this.fade = null;       // Überblendung beim Kartenwechsel
-    this.heal = null;       // läuft gerade die Heil-Animation im Pflegehaus?
-    this.beepAge = 99;      // Sekunden seit dem letzten Piep (für die "Piep!"-Anzeige)
   }
 
   start() {
@@ -189,20 +174,18 @@ export class Game {
     MAPS.heimatdorf = dorfKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // Heimatdorf (src/dorf/): Karte aus dem gespeicherten Dorf
     MAPS.hausinnen = hausKarte(saved?.flags?.dorf ?? neuesDorf(), saved?.flags?.profil);   // dein Haus von innen (src/dorf/haus.js)
     const map = MAPS[saved?.player?.map] ?? (['freundesdorf', 'freundeshaus'].includes(saved?.player?.map) || !saved ? MAPS.heimatdorf : MAPS.startdorf);
-    const player = umrechnen(saved?.player, map) ?? map.spawn;
-
-    // Team, Box, Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
-    this.party = saved?.party ?? [];
-    this.box = saved?.box ?? [];
-    this.items = saved?.items ?? {};
-    if ('stone' in this.items) {                       // alter Spielstand: "stone" heißt jetzt "fangstein"
-      this.items.fangstein = (this.items.fangstein ?? 0) + this.items.stone;
-      delete this.items.stone;
+    let player = umrechnen(saved?.player, map) ?? map.spawn;
+    if (player && !platzFrei(map, player)) {                          // Raum umgebaut (z. B. Pflegehaus → Gasthaus): nicht in Möbeln aufwachen
+      const tuer = Object.values(MAPS).flatMap((m) => Object.values(m.warps ?? {})).find((z) => z.map === map.id && platzFrei(map, z));
+      player = tuer ? { ...player, x: tuer.x, y: tuer.y, dir: tuer.dir ?? 'down' } : (map.spawn ?? player);
     }
+
+    // Gegenstände und Story-Merker (ältere Spielstände ohne diese Felder starten leer)
+    this.items = alteSachenRaus(saved?.items ?? {});   // Sachen aus der Monster-Zeit (Fangsteine, Entwicklungssteine ...) fliegen raus
     this.money = saved?.money ?? 0;
     this.flags = saved?.flags ?? {};
-    this.flags.defeated ??= {};     // besiegte Trainer: { id: true }
-    this.flags.badges ??= [];       // Orden
+    const abschied = !!saved?.party?.length && !this.flags.monsterAbschied;   // alter Spielstand mit Monstern: einmal Bescheid sagen
+    for (const alt of ['defeated', 'badges', 'dex', 'starter', 'safari', 'tower']) delete this.flags[alt];   // Monster-Zeit: Trainer, Orden, Monsterdex
     this.flags.abilities ??= {};    // Fähigkeiten: { sichel: true, ... } (data/world/abilities.js)
     this.flags.taken ??= {};        // aufgehobene Fundstücke: { id: true }
     this.flags.visited ??= {};      // besuchte Orte (Städte, Dörfer, Routen; Weltkarte und Schnellreise): { voltburg: true }
@@ -218,7 +201,7 @@ export class Game {
     this.jingle = jingle;
     this.warp = (t) => this._warp(t);
     this.online = new Online(this);  // Zusammen spielen über Supabase (src/online/online.js)
-    this.abenteuer = this.mitMonstern ? null : new Abenteuer({   // Spielmodus ohne Monster: Herzen, Schwert, Gegner
+    this.abenteuer = new Abenteuer({                             // Herzen, Schwert, Zauber, Gegner (src/abenteuer/)
       flags: this.flags,
       onGeld: (n) => { this.money += n; this._teilen({ muenzen: n }, true); },   // zu zweit: der andere bekommt die Hälfte dazu
       onTod: () => this._zusammenbruch(),
@@ -254,7 +237,7 @@ export class Game {
         this.money += gold;
         const waffe = beute ? zufallsWaffe(this.flags, Math.random, flag === 'schlafkammer_boss' ? 3 : 2) : null;   // der Schlafende gibt die besten Waffen
         const geteilt = beute ? this._teilen({ muenzen: gold, items: beute.steine, waffe }) : null;
-        this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : [MIT_MONSTERN ? 'Die Kammer wird still. Der Schlafende ruht jetzt für immer.' : 'Die Gießgrube wird still. Das Erz der Glocke glüht nicht mehr.']),
+        this.dialog.open(['Der große Schatten zerfällt zu Staub!', ...(flag === 'wurzel_boss' ? ['Oben im Raum öffnet sich ein Ausgang.'] : ['Die Gießgrube wird still. Das Erz der Glocke glüht nicht mehr.']),
           ...(beute ? ['Er hinterlässt funkelnde Edelsteine!', ...beute.zeilen, `+${gold} ${MONEY_NAME}`] : []),
           ...(waffe ? waffeFinden(this.flags, waffe, this.items) : []),
           ...(geteilt ? [`Gemeinsam-Glück: ${this.online.freund()?.name ?? 'Dein Mitspieler'} bekommt ${beuteText(geteilt)}.`] : [])]);
@@ -329,9 +312,6 @@ export class Game {
       };
       this.abenteuer.onContainer = () => { jingle(); this.dialog.open(`Ein Herzcontainer! Du hast jetzt ${this.flags.herzen.max / 2} Herzen.`); this.save(); };
     }
-    syncDex(this.flags, [...this.party, ...this.box]);   // Monsterdex: alles im Team/in der Box zählt als gefangen
-    [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
-    [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
 
     this.film = this.film ?? new Film();                              // Zwischenszenen mit Kinobalken (src/world/film.js)
     this.world = new World(MAPS[map.id] ?? map, player);              // MAPS[...]: das Dorf kann sich beim Laden noch geändert haben (neue Portale)
@@ -354,9 +334,6 @@ export class Game {
       getMoney: () => this.money,
       setMoney: (n) => { this.money = n; },
     });
-    this.evolution = new EvolutionScene();
-    this.fusionMenu = new FusionMenu({ getParty: () => this.party });
-    this.boxMenu = new BoxMenu({ getParty: () => this.party, getBox: () => this.box });
     this.pause = new PauseMenu({
       onSave: () => this.save(),
       onNeuBetreten: () => this._neuBetreten(),
@@ -365,7 +342,8 @@ export class Game {
       onFoto: () => fotoMachen(this),
       onAusruestung: () => ausruestungMenue(this),
       getPartner: () => this.online?.partnerOrt?.() ?? null,
-      onHerzen: MIT_MONSTERN ? null : (n) => {                         // Heiltrank im Abenteuer: Herzen auffüllen
+      onHerzen: (n) => {                                               // Heiltrank: Herzen auffüllen
+        if (this.abenteuer?.ohnmacht) return null;                     // umgefallen: erst muss dir jemand aufhelfen (sonst wäre der Trank verloren)
         const h = this.abenteuer?.herzen;
         if (!h || h.hp >= h.max) return false;
         h.hp = Math.min(h.max, h.hp + n);
@@ -374,19 +352,12 @@ export class Game {
         return true;
       },
       getPlaytime: () => this.playtime,
-      getParty: () => this.party,
       getItems: () => this.items,
       getMoney: () => this.money,
-      getBadges: () => this.flags.badges.length,
-      badgeTotal: BADGE_TOTAL,
       getHere: () => this.world.map.id,
-      mitMonstern: () => this.mitMonstern,
-      getFlags: () => { syncDex(this.flags, [...this.party, ...this.box]); return this.flags; },
-      getQuests: () => questLog({ flags: this.flags, party: this.party, box: this.box, items: this.items }),
-      onEvolve: (mon, to) => this.evolution.startForced(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() }),
-      getFlyTargets: () => (!this.mitMonstern || this.flags.abilities.fluegelpass          // Abenteuer: Schnellreise in besuchte Städte ohne Pass
-        ? Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name }))
-        : []),
+      getFlags: () => this.flags,
+      getQuests: () => questLog({ flags: this.flags, items: this.items }),
+      getFlyTargets: () => Object.values(MAPS).filter((m) => m.fly && this.flags.visited[m.id] && m.id !== this.world.map.id).map((m) => ({ id: m.id, name: m.name })),   // Schnellreise in besuchte Orte
       onFly: (t) => { const m = MAPS[t.id]; this._warp({ map: m.id, ...m.fly }); },
       getAbilities: () => Object.keys(ABILITIES).filter((id) => this.flags.abilities[id]).map((id) => ({ id, ...ABILITIES[id] })),
     });
@@ -397,6 +368,10 @@ export class Game {
     this._resize();
     requestPersistentStorage();
     if (!this.flags.profil) this._profilNeu(!saved);      // noch keine Figur: erst erstellen
+    if (abschied) {
+      this.flags.monsterAbschied = true;
+      this.dialog.open(['Die Welt hat sich verändert.', 'Deine alten Begleiter sind in die Wildnis zurückgekehrt.', 'Jetzt zählen nur noch deine Klinge, deine Zauber und dein Mut.']);
+    }
     this.online.start();                                 // schon angemeldet? Dann im Hintergrund verbinden
 
     this.lastFrame = performance.now();
@@ -420,16 +395,16 @@ export class Game {
     w.film = this.film;
     this.abenteuer?.neueKarte(w);
     w.onStep = (x, y) => this._onStep(x, y);
-    w.can = (id) => (this.mitMonstern ? !!this.flags.abilities[id] : !ABENTEUER_SPERREN[id]);   // ohne Monster: Fähigkeiten gelten als vorhanden, außer den Abenteuer-Sperren (Büsche: Schwert)
+    w.can = (id) => !ABENTEUER_SPERREN[id];                            // Fähigkeiten gelten als vorhanden, außer den Abenteuer-Sperren (Büsche: Schwert)
     w.check = (req) => this._bedingung(req);
-    w.checkFrom = (req) => (this.mitMonstern ? meets(this.flags, req) : meetsOhneKampf(this.flags, req, true));
+    w.checkFrom = (req) => meetsOhneKampf(this.flags, req, true);
     w.taken = this.flags.taken;
     w.fx.abilities = new Proxy({}, { get: (_, id) => (typeof id === 'string' ? w.can(id) : undefined) });   // Zeichnen: Sperre sieht offen aus, wenn sie gerade wirklich offen ist (auch im Abenteuer)
     w.fx.laterne = (this.items.laterne ?? 0) > 0;            // Laterne: Höhlen sind heller
-    w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
+    w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Kräuterbusch trägt Blüten?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
     w.fx.stil = (x, y) => w.map.stil?.[`${x},${y}`];   // Heimatdorf: umgefärbte Wände, Zäune, Fahnen ...
-    w.fx.mittelalter = !MIT_MONSTERN;                       // Abenteuer: Fachwerkhäuser mit Schindel- und Strohdach (draw.js)
+    w.fx.mittelalter = true;                                // Fachwerkhäuser mit Schindel- und Strohdach, Völker je Gegend (draw.js)
     w.fx.outfit = () => outfitVon(this.flags);   // Magier- oder Krieger-Outfit (Runenstein)
     w.fx.klasse = () => (this.flags.klasse === 'magier' ? 'magier' : 'krieger');   // Runenstein leuchtet in der Farbe deiner Klasse
     w.fx.innen = () => w.map.innen;                       // Haus von innen: Tapete, Boden, Regal, Fische
@@ -440,17 +415,15 @@ export class Game {
     w.zusatz = (ctx, camX, camY, T) => [...this.dorf.leben.figuren(ctx, camX, camY, T), ...this.online.figuren(ctx, camX, camY, T)];   // Dorfleben und der Mitspieler
     const setMap2 = w.setMap;
     w.setMap = (map, pos) => {
-      const from = w.map?.id;
       setMap2(map, pos);
       this.flags.raumEingang = { map: map.id, x: w.p.x, y: w.p.y, dir: w.p.dir };   // für „Raum neu betreten“
       this._refreshEnv();
       this.abenteuer?.neueKarte(w);
       this.dungeon?.neueKarte(w);
-      if (this.flags.safari && map.id !== SAFARI_MAP && (map.id !== SAFARI_GATE || from === SAFARI_MAP)) endSafari(this);   // die Safari endet beim Verlassen der Zone (auch zurück ins Tor-Gebäude)
     };
     this._refreshEnv();
     w.onHazard = () => { beep(160, 0.25); beep(110, 0.25, 0.1); this.abenteuer?.schaden(1); };   // Flammen kosten im Abenteuer ein halbes Herz
-    w.onBlocked = (tile) => this.dialog.open((!this.mitMonstern && ABENTEUER_SPERREN[tile.requires]?.hint) || ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
+    w.onBlocked = (tile) => this.dialog.open(ABENTEUER_SPERREN[tile.requires]?.hint || ABILITIES[tile.requires]?.hint || 'Hier kommst du noch nicht durch.');
   }
 
   /** Tageszeit und Wetter jetzt. Zum Testen am Laptop überschreibbar: window.__game.zeit = { phase: 'nacht', weather: 'regen' }. */
@@ -461,21 +434,15 @@ export class Game {
     return {
       phase: p ?? wz.phase,
       weather: this.zeit?.weather ?? weatherFor(this.world.map, now),
-      nacht: this.mitMonstern ? null : p ? (p === 'nacht' ? 1 : p === 'tag' ? 0 : 0.5) : wz.nacht,
-      rot: this.mitMonstern ? 0 : p ? (p === 'abend' || p === 'morgen' ? 1 : 0) : wz.rot,
+      nacht: p ? (p === 'nacht' ? 1 : p === 'tag' ? 0 : 0.5) : wz.nacht,
+      rot: p ? (p === 'abend' || p === 'morgen' ? 1 : 0) : wz.rot,
     };
   }
 
   _refreshEnv() {
     this.world.env = this.env();
     this.world.fx.phase = this.world.env.phase;   // z. B. Laternen leuchten abends
-  }
-
-  /** Für den Kampf: im Freien gelten Tageszeit und Wetter, drinnen nicht. */
-  _battleEnv() {
-    const outdoor = isOutdoor(this.world.map);
-    const e = this.env();
-    return { weather: outdoor ? e.weather : 'klar', scene: sceneFor(this.world.map.id, outdoor ? e.phase : 'tag') };
+    this.world.fx.nachtWert = this.world.env.nacht ?? 0;   // 0 = Tag, 1 = tiefe Nacht (Lichterketten gehen sanft an)
   }
 
   /** Spielstand speichern. */
@@ -490,8 +457,6 @@ export class Game {
     return {
       player: this.world.snapshot(),
       playtime: Math.floor(this.playtime),
-      party: this.party,
-      box: this.box,
       items: this.items,
       money: this.money,
       flags: this.flags,
@@ -501,14 +466,14 @@ export class Game {
   // ---------------- Spielereignisse ----------------
 
   /** A vor einem Feld mit Eintrag in map.interact: Text oder Aktion. */
-  /** Bedingung (gates.js) im aktuellen Spielmodus: ohne Monster gilt alles Kampfabhängige als erfüllt. */
+  /** Bedingung (gates.js): alles, was früher einen Kampf brauchte, gilt als erfüllt. */
   /** Dungeonportal im Heimatdorf: in den Vorraum. */
-  dungeonBetreten() { if (this.abenteuer) this.dungeon.betreten(); else this.dialog.open('Das Portal bleibt dunkel.'); }
+  dungeonBetreten() { this.dungeon.betreten(); }
 
   _bedingung(req) {
     if (req?.dgKlar) return this.dungeon.klar(req.dgKlar);                // Dämonentor: Kammer leer gekämpft
     if (req?.not?.dgKlar) return !this.dungeon.klar(req.not.dgKlar);
-    return this.mitMonstern ? meets(this.flags, req) : meetsOhneKampf(this.flags, req);
+    return meetsOhneKampf(this.flags, req);
   }
 
   _interact(entry) {
@@ -520,21 +485,21 @@ export class Game {
     if (entry.dorf || entry.portal) { this.dorf.interact(entry); return; }   // Heimatdorf und Portale
     if (entry.dg) { this.dungeon.interact(entry.dg); return; }           // Vorraum des Dungeons: Lagertruhe, Heilbrunnen, Portal
     if (entry.berry) this._pickBerryAt(entry.berry.x, entry.berry.y);
-    if (entry.tower) this._towerTalk();
-    if (entry.safari) this._safariTalk();
+    if (entry.tower || entry.safari) this.dialog.open(['Die Tore sind mit schweren Ketten verschlossen.', 'Hier ist schon lange niemand mehr gewesen.']);
     if (entry.secret) this.dialog.open(['Der Baum ist hohl!', 'Du schlüpfst durch einen Spalt ...'], () => this._warp(entry.secret));
-    if (entry.heal) this.dialog.open(['Ein altes, aber treues Heilgerät.'], () => { healAll(this.party); this.abenteuer?.heilen(); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open(this.mitMonstern ? 'Deine Monster sind wieder fit!' : 'Du bist wieder voll bei Kräften!'); this.save(); });
-    if (entry.give) this._giveStarter(entry.give);
+    if (entry.heal) this.dialog.open(['Eine Quelle mit klarem, kühlem Wasser.'], () => { this.abenteuer.heilen(); beep(880, 0.12); beep(1175, 0.2, 0.12); this.dialog.open('Du bist wieder voll bei Kräften!'); this.save(); });
+    if (entry.give) this.dialog.open(['Ein leerer Tisch. Hier stand einmal etwas.']);
     if (entry.item) this._pickUp(entry);
     if (entry.trainerNpc) this._talkTrainer(entry.trainerNpc);
     if (entry.questNpc) this._talkQuest(entry.questNpc.quest);
     if (entry.questGroup) this._talkQuestGroup(entry.questGroup);
     if (entry.chronikNpc) this._talkChronik(entry.chronikNpc.chronik);
     if (entry.nurse) this._talkToNurse();
-    if (entry.gasthof) {                                             // Gasthof: ausruhen heilt das Team (ohne Pflegehaus-Maschine)
-      this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du ruhst dich mit deinen Monstern aus ...'], () => {
-        healAll(this.party); this.abenteuer?.heilen(); jingle();
-        this.dialog.open(this.mitMonstern ? 'Gut geschlafen! Deine Monster sind wieder fit.' : 'Gut geschlafen! Du bist wieder voll bei Kräften.');
+    if (entry.gasthof) {                                             // Gasthof: ausruhen heilt
+      this.dialog.open(entry.text ?? ['Ein Zimmer für die Nacht? Für Reisende ist es heute umsonst.', 'Du legst dich in ein frisch bezogenes Bett ...'], () => {
+        this.abenteuer.heilen(); jingle();
+        if (this.world.map.respawn) this.flags.respawn = this.world.map.respawn;   // Gasthaus: hier wachst du nach dem Umfallen auf
+        this.dialog.open('Gut geschlafen! Du bist wieder voll bei Kräften.');
         this.save();
       });
     }
@@ -542,8 +507,8 @@ export class Game {
     if (entry.lesen) this._lesen(entry.lesen);
     if (entry.truhe) this._truhe(entry.truhe);
     if (entry.tuer) this._tuer(entry.tuer);
-    if (entry.fusion) this._useAltar();
-    if (entry.box) this._usePc();
+    if (entry.fusion) this.dialog.open(['Ein uralter Kristall-Altar. Er summt leise ...', 'Seine Kraft ist längst erloschen.']);
+    if (entry.box) this.dialog.open(['Ein Schreibpult mit Tintenfass und Federkiel.', 'Jemand hat hier Briefe geschrieben.']);
     if (entry.shop) {
       this.dialog.open(['Willkommen im Laden! Was darf es sein?'], () => this.shop.open(entry.shop, () => {
         this.dialog.open('Vielen Dank! Komm bald wieder!');
@@ -569,7 +534,6 @@ export class Game {
 
   /** Nebenquest-Figur (data/story/quests.js): nimmt Aufgaben an, prüft sie und zahlt die Belohnung aus. */
   _talkQuestGroup(npc) {
-    syncDex(this.flags, [...this.party, ...this.box]);
     const r = talkToGiver({ quests: npc.questIds }, this);
     this.dialog.open(r.lines);
     if (r.finished) jingle();
@@ -606,112 +570,17 @@ export class Game {
     this.dialog.open(q.ask);
   }
 
-  // ---------------- Safari-Zone ----------------
-
-  _safariTalk() {
-    if (!this.mitMonstern) { this.dialog.open(['Die Safari ist zurzeit geschlossen.']); return; }
-    if (this.flags.safari) {
-      this.dialog.open([`Deine Safari läuft noch: ${this.flags.safari.steps} Schritte übrig.`, 'Durch das Tor im Norden geht es in die Zone.']);
-      return;
-    }
-    if (this.money < SAFARI_FEE) {
-      this.dialog.open([`Eine Safari kostet ${SAFARI_FEE} ${MONEY_NAME}. Komm wieder, wenn du genug hast.`]);
-      return;
-    }
-    this.dialog.open([
-      `Eine Safari kostet ${SAFARI_FEE} ${MONEY_NAME}. Dafür gibt es ${SAFARI_BALLS} Safari-Steine und ${SAFARI_STEPS} Schritte Zeit.`,
-      'Abgemacht! Das Tor im Norden ist offen. Viel Glück!',
-    ], () => { if (startSafari(this)) this.save(); });
-  }
-
-  /** Ein Schritt in der Safari-Zone: Die Zeit läuft. */
-  _safariTick() {
-    if (this.world.map.id !== SAFARI_MAP) return false;
-    if (!this.flags.safari) {                                  // Spielstand liegt in der Zone, aber ohne Safari: zurück zum Tor
-      this._warp({ map: SAFARI_GATE, x: 4, y: 6, dir: 'up' });
-      return true;
-    }
-    if (safariStep(this.flags) > 0) return false;
-    this.dialog.open(['Piiiiep! Die Safari-Zeit ist abgelaufen.', 'Ein Ranger bringt dich zum Tor zurück.'], () => this._warp({ map: SAFARI_GATE, x: 4, y: 6, dir: 'up' }));
-    return true;
-  }
-
-  // ---------------- Kampfturm (Endgame) ----------------
-
-  _towerTalk() {
-    if (!this.mitMonstern) { this.dialog.open(['Der Kampfturm ist zurzeit geschlossen.']); return; }
-    const t = ensureTower(this.flags);
-    if (!this.flags.defeated[TOWER_CHAMPION_FLAG]) {
-      this.dialog.open(['Der Kampfturm ist nur für Champions.', 'Besiege erst den Champion in der Liga, dann darfst du dein Glück versuchen.']);
-      return;
-    }
-    const record = t.best ? `Deine beste Serie: ${t.best} von ${TOWER_ROUNDS} Kämpfen. Serien gewonnen: ${t.wins}.` : 'Du hast noch keine Serie gespielt.';
-    this.dialog.open([
-      `Bereit für ${TOWER_ROUNDS} Kämpfe am Stück? ${record}`,
-      'Dein Team wird jetzt gesund gepflegt. Zwischen den Kämpfen gibt es keine Pause!',
-    ], () => this._towerBegin());
-  }
-
-  _towerBegin() {
-    healAll(this.party);
-    this.tower = { round: 1 };
-    this._towerBattle();
-  }
-
-  _towerBattle() {
-    const round = this.tower.round;
-    const level = towerLevel(this.party, round);
-    const t = towerTrainer(round, level);
-    const [first, ...queue] = t.team.map((m) => createMonster(m.species, m.level));
-    this.battle = new Battle({
-      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
-      party: this.party,
-      items: this.items,
-      enemy: first,
-      onSeen: (m) => markSeen(this.flags, m),
-      ...this._battleEnv(),
-      trainer: { name: t.name, queue, reward: t.reward },
-      addCaught: () => 'party',
-      addMoney: (n) => { this.money += n; },
-      onEnd: (result) => this._towerEnd(result),
-    });
-  }
-
-  _towerEnd(result) {
-    this._endBattle(result);                                     // Niederlage: zurück ins Pflegehaus; Sieg: Entwicklungen prüfen
-    const t = ensureTower(this.flags);
-    const round = this.tower?.round ?? 0;
-    if (result !== 'win' || !round) { this.tower = null; return; }
-    t.best = Math.max(t.best, round);
-    if (round < TOWER_ROUNDS) {
-      this.tower.round++;
-      this.dialog.open([`Runde ${round} von ${TOWER_ROUNDS} geschafft!`, 'Der nächste Gegner betritt die Halle ...'], () => { this.towerNext = true; });
-      return;
-    }
-    const prize = towerPrize(towerLevel(this.party, TOWER_ROUNDS));
-    t.wins++;
-    this.money += prize.money;
-    const lines = [`Alle ${TOWER_ROUNDS} Kämpfe gewonnen! Das ist eine Serie für die Ruhmeshalle!`, `Du erhältst ${prize.money} ${MONEY_NAME}.`];
-    for (const [id, n] of Object.entries(prize.items)) {
-      this.items[id] = (this.items[id] ?? 0) + n;
-      lines.push(`Du bekommst ${n}× ${ITEMS[id].name}.`);
-    }
-    this.tower = null;
-    this.dialog.open(lines);
-    this.save();
-  }
-
-  /** Beerenbusch: pflücken, wenn Beeren dran sind. */
+  /** Kräuterbusch (früher Beerenbusch): pflücken gibt Heiltränke. */
   _pickBerryAt(x, y) {
     const id = this.world.map.id;
     const got = pickBerry(this.flags, id, x, y, Date.now());
     if (!got) {
       const m = minutesLeft(this.flags, id, x, y, Date.now());
-      this.dialog.open(`Der Busch trägt gerade keine Beeren. Komm in etwa ${m} Minute${m === 1 ? '' : 'n'} wieder.`);
+      this.dialog.open(`An diesem Kräuterbusch ist gerade nichts zu holen. Komm in etwa ${m} Minute${m === 1 ? '' : 'n'} wieder.`);
       return;
     }
     this.items[got.id] = (this.items[got.id] ?? 0) + got.n;
-    this.dialog.open(`Du pflückst ${got.n}× ${ITEMS[got.id].name}!`);
+    this.dialog.open([`Du pflückst Heilkräuter und braust daraus ${got.n}× ${ITEMS[got.id].name}!`]);
     jingle();
     this.save();
   }
@@ -737,7 +606,7 @@ export class Game {
     this.save();
   }
 
-  // ---------------- Trainer ----------------
+  // ---------------- Leute mit Rolle (früher Trainer) ----------------
 
   /** Abenteuer: Arena gemeistert. Beim ersten Mal ein Herzteil (jede zweite Arena) oder zwei Edelsteine, fair geteilt. */
   _arenaPreis(id, t) {
@@ -767,74 +636,17 @@ export class Game {
     this.save();
   }
 
-  /** Trainer spricht dich an (A gedrückt oder dich gesehen). */
+  /** Jemand mit Rolle spricht dich an (data/trainers/trainers.js: nur noch Texte). Hallenmeister geben einmal einen Preis. */
   _talkTrainer(npc) {
     const t = TRAINERS[npc.trainer];
-    if (!this.mitMonstern) {                                         // ohne Monster: nur reden, kein Kampf
-      if (t.badge) return this._arenaPreis(npc.trainer, t);          // Arenaleiter: einmal eine Belohnung fürs gemeisterte Rätsel
-      this.dialog.open(t.after ?? t.intro); return;
-    }
-    if (this.flags.defeated[npc.trainer]) {
-      this.dialog.open(t.after);
-      return;
-    }
-    if (!this.party.some(isAlive)) {
-      this.dialog.open('Deine Monster sind erschöpft. Heile sie erst im Pflegehaus!');
-      return;
-    }
-    this.dialog.open(t.intro, () => this._startTrainerBattle(npc.trainer));
-  }
-
-  _startTrainerBattle(id) {
-    const t = TRAINERS[id];
-    const list = (t.teamBy && t.teamBy[this.flags.starter]) || t.team;      // Rivale wählt je nach deinem Start-Monster
-    const [first, ...queue] = list.map((m) => createMonster(m.species, m.level));
-    this.battle = new Battle({
-      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
-      party: this.party,
-      items: this.items,
-      enemy: first,
-      onSeen: (m) => markSeen(this.flags, m),
-      ...this._battleEnv(),
-      trainer: { name: t.name, queue, reward: t.reward },
-      addCaught: () => 'party',
-      addMoney: (n) => { this.money += n; },
-      onEnd: (result) => this._endTrainerBattle(id, result),
-    });
-  }
-
-  _endTrainerBattle(id, result) {
-    const t = TRAINERS[id];
-    this._endBattle(result);
-    if (result !== 'win') return;
-    const firstWin = !this.flags.defeated[id];
-    this.flags.defeated[id] = true;
-    for (const f of [t.sets ?? []].flat()) this.flags.set[f] = true;           // Story-Merker (z. B. 'vael_besiegt')
-    const lines = [...(t.win ?? [])];
-    if (t.badge && !this.flags.badges.includes(t.badge)) {
-      this.flags.badges.push(t.badge);
-      lines.push(`Du erhältst das ${t.badge}! (${this.flags.badges.length}/${BADGE_TOTAL} Orden)`);
-      for (const [item, n] of Object.entries(t.gift ?? {})) {
-        this.items[item] = (this.items[item] ?? 0) + n;
-        lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
-      }
-    } else if (!t.badge && firstWin) {                  // Geschenk eines Story-Gegners (ohne Orden): einmalig beim ersten Sieg
-      for (const [item, n] of Object.entries(t.gift ?? {})) {
-        this.items[item] = (this.items[item] ?? 0) + n;
-        lines.push(`Du bekommst ${n}× ${ITEMS[item].name}.`);
-      }
-    }
-    if (t.ability && !this.flags.abilities[t.ability]) {
-      this.flags.abilities[t.ability] = true;
-      lines.push(`Du erhältst: ${ABILITIES[t.ability].name}! ${ABILITIES[t.ability].desc}`);
-    }
-    if (lines.length) this.dialog.open(lines);
-    this.save();
+    if (!t) return;
+    if (t.badge) { this._arenaPreis(npc.trainer, t); return; }       // Hallenmeister: einmal eine Belohnung fürs gemeisterte Rätsel
+    this.dialog.open(t.after ?? t.intro);
   }
 
   /**
    * Story-Szenen: Betritt man das Gebiet (area) eines Ereignisses, spielt der Text einmal ab.
-   * Ereignis: { id, area: {x,y,w,h}, requires?, lines: [...], sets?: 'merker', battle?: 'trainerId' }
+   * Ereignis: { id, area: {x,y,w,h}, requires?, lines: [...], sets?: 'merker', film?: [...] }
    * Der Merker "ev_<id>" wird gesetzt, damit die Szene nur einmal läuft (und andere Figuren darauf reagieren können).
    */
   _checkEvents(x, y) {
@@ -843,8 +655,7 @@ export class Game {
       if (this.flags.set[key]) continue;
       const a = ev.area;
       if (x < a.x || y < a.y || x >= a.x + a.w || y >= a.y + a.h) continue;
-      if (ev.battle && this.flags.defeated[ev.battle]) continue;
-      if (ev.battle && !this.mitMonstern) continue;                  // ohne Monster: keine Kampf-Szenen
+      if (ev.battle) continue;                                        // alte Kampf-Szenen aus der Monster-Zeit
       if (!this._bedingung(ev.requires)) continue;
       this._eventStarten(ev);
       this.online?.szeneSenden?.(ev.id);                                 // zu zweit: der andere schaut mit
@@ -853,16 +664,13 @@ export class Game {
     return false;
   }
 
-  /** Spielt eine Story-Szene ab: Merker setzen, Lohn geben, Film oder Text, danach Kampf oder neue Gegner. */
+  /** Spielt eine Story-Szene ab: Merker setzen, Lohn geben, Film oder Text, danach neue Gegner. */
   _eventStarten(ev, zweiter = false) {
     this.flags.set[`ev_${ev.id}`] = true;
     for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
     this._geschichteLohn(ev);                                          // neue Geschichte: Akt, Gegenstände
-    const danach = () => {
-      if (ev.battle && !this.flags.defeated[ev.battle]) this._startTrainerBattle(ev.battle);
-      else { if (ev.danach === 'gegner') this.abenteuer?.neueKarte(this.world); this.save(); }
-    };
-    const film = this.mitMonstern ? null : ev.film ?? FILME[ev.id];   // Abenteuer: kleine Filmsequenz statt nur Text
+    const danach = () => { if (ev.danach === 'gegner') this.abenteuer?.neueKarte(this.world); this.save(); };
+    const film = ev.film ?? FILME[ev.id];                              // kleine Filmsequenz statt nur Text
     if (film) this.spieleFilm(film, danach, zweiter);
     else this.dialog.open(ev.lines, danach);
     this.save();
@@ -875,7 +683,7 @@ export class Game {
   szeneVomFreund(id) {
     const ev = (this.world.map.events ?? []).find((e) => e.id === id);
     if (!ev || this.flags.set[`ev_${id}`] || !this._bedingung(ev.requires) || ev.battle) return false;
-    if (this.battle || this.fade || this.dialog.active || this.film.aktiv || this.auswahl.active || this.shop.active) { this._szeneWartet = { id, t: 8 }; return false; }
+    if (this.fade || this.dialog.active || this.film.aktiv || this.auswahl.active || this.shop.active) { this._szeneWartet = { id, t: 8 }; return false; }
     this._eventStarten(ev, true);
     return true;
   }
@@ -913,6 +721,7 @@ export class Game {
     const f = RASTFEUER[map.id];
     if (f) lichter.push({ x: (f[0] + 0.5) * T - k.camX, y: (f[1] + 0.5) * T - k.camY, r: 3.4 * T, warm: true });
     for (const [x, y] of this.world.fackeln ?? []) lichter.push({ x: (x + 0.5) * T - k.camX, y: (y + 0.9) * T - k.camY, r: 2.6 * T, warm: true });   // Wandfackeln
+    for (const [x, y] of this.world.fx?.lichter ?? []) lichter.push({ x: (x + 0.5) * T - k.camX, y: (y + 0.3) * T - k.camY, r: 2.2 * T, warm: true });   // Laternen, Feuerschalen
     const pm = this.online?.partnerMitte?.();                          // zu zweit: der andere trägt auch Licht
     if (pm) lichter.push({ x: pm[0] * T - k.camX, y: pm[1] * T - k.camY, r: lichtRadius(false) * T });
     zeichneLicht(ctx, W, H, st, lichter, this.world.time);
@@ -947,7 +756,7 @@ export class Game {
   /** Glockenschlag (Weltbuch, Phase 3): alle 25 Minuten Spielzeit in der Wildnis schlägt die Glocke. Tote stehen auf, es wird kurz finster. */
   _glockeZaehlen(dt) {
     if (this.glockeDunkel > 0) this.glockeDunkel -= dt;
-    if (!this.abenteuer || !this.flags.set?.prolog_ende || this.battle || this.dialog.active || this.fade || this.pause.active || this.shop.active || this.heal || this.auswahl.active || this.profilOffen || !istKampf(this.world.map.id) || this.world.map.dg) return;
+    if (!this.abenteuer || !this.flags.set?.prolog_ende || this.dialog.active || this.fade || this.pause.active || this.shop.active || this.auswahl.active || this.profilOffen || !istKampf(this.world.map.id) || this.world.map.dg) return;
     if (this.abenteuer.gegner.some((g) => g.boss)) { this.flags.glockeT = Math.min(this.flags.glockeT ?? 0, GLOCKE_ABSTAND - 30); return; }   // nicht mitten im Bosskampf
     const vorher = this.flags.glockeT ?? 0;
     this.flags.glockeT = vorher + dt;
@@ -980,29 +789,6 @@ export class Game {
     if (l.strophe) { this.flags.strophen = Math.max(this.flags.strophen ?? 0, l.strophe); this.flags.set[`strophe_${l.strophe}`] = true; }
   }
 
-  /** Prüft nach jedem Schritt, ob dich ein Trainer sieht. true = Kampf-Dialog beginnt. */
-  _checkSight(x, y) {
-    if (!this.mitMonstern) return false;
-    const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-    for (const npc of this.world.visibleNpcs()) {
-      if (!npc.trainer || !npc.sight || this.flags.defeated[npc.trainer]) continue;
-      const [dx, dy] = vec[npc.dir];
-      for (let i = 1; i <= npc.sight; i++) {
-        const tx = npc.x + dx * i;
-        const ty = npc.y + dy * i;
-        if (this.world.tileAt(tx, ty)?.solid ?? true) break;       // Wand versperrt die Sicht
-        if (tx === x && ty === y) {
-          this.world.p.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[npc.dir];
-          this._talkTrainer(npc);
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  // ---------------- PC / Box ----------------
-
   /**
    * Zu zweit am selben Ort: die Hälfte der Beute geht an den anderen (src/abenteuer/beute.js teilen).
    * Ich habe schon alles bekommen, hier wird seine Hälfte wieder abgezogen und geschickt. Münzen sammeln sich kurz (puffer = true).
@@ -1022,84 +808,21 @@ export class Game {
     return seins;
   }
 
-  _usePc() {
-    if (!this.mitMonstern) { this.dialog.open(['Der alte PC summt leise.', 'Hier ist nichts gespeichert.']); return; }   // Abenteuer: keine Monster-Box
-    this.dialog.open('Du schaltest den PC an ...', () => this.boxMenu.open((changed) => {
-      if (changed) this.save();
-    }));
-  }
+  // ---------------- Gasthaus (früher Pflegehaus) ----------------
 
-  // ---------------- Fusions-Altar ----------------
-
-  _useAltar() {
-    if (this.party.length < 2) {
-      this.dialog.open(['Ein uralter Kristall-Altar. Er summt leise ...', 'Du brauchst mindestens zwei Monster im Team, um sie zu verschmelzen.']);
-      return;
-    }
-    this.dialog.open(
-      ['Ein uralter Kristall-Altar. Er summt leise ...', 'Hier können zwei Monster für immer zu einem neuen Wesen verschmelzen.'],
-      () => this.fusionMenu.open((child) => {
-        if (!child) return;
-        const { parents, level } = child.custom.fusion;
-        this.dialog.open([
-          `${parents[0]} und ${parents[1]} sind verschmolzen!`,
-          `Neu: ${nameOf(child)} (Fusions-Stufe ${level}${level >= 3 ? ', Endstufe' : ''}).`,
-        ]);
-        beep(523, 0.15); beep(659, 0.15, 0.15); beep(784, 0.15, 0.3); beep(1047, 0.3, 0.45);
-        this.save();
-      }),
-    );
-  }
-
-  // ---------------- Pflegehaus ----------------
-
+  /** Wirtin im Gasthaus: Herzen voll, hier wachst du nach dem Umfallen auf. */
   _talkToNurse() {
-    if (!this.mitMonstern) {                                           // Abenteuer: Herzen auffüllen und hier wieder aufwachen
-      this.dialog.open(['Willkommen im Pflegehaus!', 'Komm, ich verbinde deine Wunden ...'], () => {
-        this.abenteuer?.heilen();
-        jingle();
-        if (this.world.map.respawn) this.flags.respawn = this.world.map.respawn;
-        this.dialog.open(['Du bist wieder voll bei Kräften!', 'Wenn du umfällst, wachst du jetzt hier auf.']);
-        this.save();
-      });
-      return;
-    }
-    if (this.party.length === 0) {
-      this.dialog.open(['Willkommen im Pflegehaus!', 'Du hast noch kein Monster. Hol dir erst eins im Dorf!']);
-      return;
-    }
-    this.dialog.open(
-      ['Willkommen im Pflegehaus!', 'Gib mir deine Monster, ich päppele sie wieder auf.'],
-      () => {
-        this.heal = { t: 0 };
-        if (this.world.map.respawn) this.flags.respawn = this.world.map.respawn;     // hier wachst du nach einer Niederlage auf
-      },
-    );
-  }
-
-  /** Läuft jeden Frame, solange die Heil-Animation läuft: Bälle rein, Piep Piep Piep, fertig. */
-  _updateHeal(dt) {
-    const h = this.heal;
-    const before = h.t;
-    h.t += dt;
-    const balls = Math.min(this.party.length, 6);
-    const placed = Math.min(balls, Math.floor(h.t / HEAL_BALL_SECONDS) + 1);
-    const glow = h.t > balls * HEAL_BALL_SECONDS + 0.1;
-    this.world.fx.heal = { balls: placed, glow };
-    for (const at of HEAL_BEEPS) {
-      if (before < at && h.t >= at) {
-        beep(988, 0.2);
-        this.beepAge = 0;
-      }
-    }
-    if (h.t >= HEAL_SECONDS) {
-      healAll(this.party); this.abenteuer?.heilen();   // KP voll UND alle Attacken (PP) wieder aufgeladen
-      this.world.fx.heal = null;
-      this.heal = null;
+    const id = this.world.map.id;
+    const nr = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const wirtin = GASTHAUS_SPRUECHE[(nr + (this.flags.akt ?? 0)) % GASTHAUS_SPRUECHE.length];
+    const name = this.world.map.gasthaus?.name;
+    this.dialog.open([name ? `Willkommen in „${name}“!` : 'Willkommen im Gasthaus!', wirtin], () => {
+      this.abenteuer.heilen();
       jingle();
-      this.dialog.open(['Fertig! Deine Monster sind wieder topfit.', 'Auf bald!']);
+      if (this.world.map.respawn) this.flags.respawn = this.world.map.respawn;
+      this.dialog.open(['Du schläfst tief und fest. Herzen voll!', 'Wenn du umfällst, wachst du jetzt hier auf.']);
       this.save();
-    }
+    });
   }
 
   // ---------------- Kartenwechsel ----------------
@@ -1116,7 +839,6 @@ export class Game {
       const { map, x, y, dir } = f.target;
       this.world.setMap(MAPS[map], { x, y, dir });
       if (this.dorf) this.dorf.platz = null;                             // Bauen/Einrichten endet beim Ortswechsel
-      this.safeSteps = Math.max(this.safeSteps, 1);
       f.phase = 'in';
       f.t = 0;
     } else if (f.phase === 'in' && f.t >= FADE_SECONDS) {
@@ -1125,29 +847,8 @@ export class Game {
     }
   }
 
-  _giveStarter(species) {
-    if (!this.mitMonstern) { this.dialog.open(['Eine leere Kugel auf dem Tisch.', 'Im Moment gibt es hier keine Monster.']); return; }
-    if (this.flags.starter) {
-      this.dialog.open('Du hast schon dein Monster. Pass gut auf es auf!');
-      return;
-    }
-    const m = createMonster(species, 5);
-    this.party.push(m);
-    this.flags.starter = species;
-    for (const [id, n] of Object.entries(START_GIFT)) this.items[id] = (this.items[id] ?? 0) + n;
-    this.money += START_MONEY;
-    this.dialog.open([
-      `Du nimmst ${nameOf(m)} mit! Es ist ein ${TYPES[typeOf(m)].name}-Monster.`,
-      `Du bekommst außerdem 5 Fangsteine, 2 Heiltränke und ${START_MONEY} Münzen.`,
-      'Im hohen Gras warten wilde Monster. Viel Glück!',
-    ]);
-    this.save();
-  }
-
-  /** Nach jedem Schritt. true = ein Kampf beginnt, die Figur bleibt stehen. */
+  /** Nach jedem Schritt. true = etwas passiert (Tür, Schalter, Szene), die Figur bleibt stehen. */
   _onStep(x, y) {
-    if (this.safeSteps > 0) this.safeSteps--;
-    if (this._safariTick()) return true;
     const warp = this.world.map.warps?.[`${x},${y}`];
     if (warp) {
       if (!this._bedingung(warp.requires)) {            // verschlossene Tür (z. B. Einbahn-Tür von der falschen Seite)
@@ -1169,48 +870,7 @@ export class Game {
       this.save();
       return true;
     }
-    if (this._checkEvents(x, y)) return true;
-    if (this._checkSight(x, y)) return true;
-    const tile = this.world.tileAt(x, y);
-    // Verlängerte Routen haben eigene Wildmonster in den neuen Abschnitten (map.zonen, src/world/strecken.js)
-    const zone = this.world.map.zonen?.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
-    const table = zone?.encounters ?? this.world.map.encounters;
-    if (!this.mitMonstern || !tile?.encounter || !table || this.safeSteps > 0) return false;   // ohne Monster: keine wilden Monster
-    if (!this.party.some(isAlive) || Math.random() >= ENCOUNTER_CHANCE) return false;
-
-    const { species, level } = pickEncounter(table, Math.random, this.env().phase);
-    this.startBattle(createMonster(species, level));
-    return true;
-  }
-
-  startBattle(enemy) {
-    this.battle = new Battle({
-      onEvolve: (mon, to, weiter) => this._battleEvolve(mon, to, weiter),
-      party: this.party,
-      items: this.items,
-      enemy,
-      onSeen: (m) => markSeen(this.flags, m),
-      ...this._battleEnv(),
-      safari: !!this.flags.safari && this.world.map.id === SAFARI_MAP,
-      addCaught: (m) => this._addCaught(m),
-      addMoney: (n) => { this.money += n; },
-      onEnd: (result) => this._endBattle(result),
-    });
-  }
-
-  _addCaught(monster) {
-    markCaught(this.flags, monster);
-    if (this.party.length < MAX_PARTY) {
-      this.party.push(monster);
-      return 'party';
-    }
-    this.box.push(monster);
-    return 'box';
-  }
-
-  /** Entwicklung mitten im Kampf: erst die Szene mit Animation, danach geht der Kampf weiter. */
-  _battleEvolve(mon, to, weiter) {
-    this.evolution.startOne(mon, to, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => { this.save(); weiter(); } });
+    return this._checkEvents(x, y);
   }
 
   /** Truhe im Dungeon öffnen. */
@@ -1258,7 +918,7 @@ export class Game {
         if (z.map === hier.id) return { map: hier.id, x: z.x, y: z.y, dir: z.dir ?? 'down' };
       }
     }
-    const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };   // nichts gefunden: Pflegehaus
+    const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };   // nichts gefunden: Gasthaus
     return { map: r.map, x: r.x, y: r.y, dir: r.dir ?? 'down' };
   }
 
@@ -1266,7 +926,6 @@ export class Game {
     this._warp(this.raumEingang());                                  // nach dem Überblenden wird automatisch gespeichert
   }
 
-  /** Abenteuer: alle Herzen weg. Aufwachen im zuletzt besuchten Pflegehaus. */
   /** Neue Figur erstellen (beim ersten Start oder bei alten Spielständen ohne Figur). */
   _profilNeu(neuesSpiel) {
     this.profilOffen = true;
@@ -1312,22 +971,7 @@ export class Game {
     }
     const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };
     this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
-    this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du kommst vor dem Pflegehaus wieder zu dir.']);
-    this.save();
-  }
-
-  _endBattle(result) {
-    this.battle = null;
-    this.safeSteps = SAFE_STEPS_AFTER_BATTLE;
-    if (result === 'lose') {
-      healAll(this.party);
-      const r = this.flags.respawn ?? { map: 'startdorf', ...startdorf.respawn };      // zuletzt besuchtes Pflegehaus
-      this.world.setMap(MAPS[r.map] ?? MAPS.startdorf, r);
-      this.dialog.open(['Du wurdest ohnmächtig ...', 'Deine Monster wurden im Pflegehaus gesund gepflegt.']);
-    } else {
-      // Hat ein Monster das Entwicklungs-Level erreicht? Dann folgt die Entwicklungs-Szene.
-      this.evolution.start(this.party, { onEvolved: () => syncDex(this.flags, this.party), onDone: () => this.save() });
-    }
+    this.dialog.open(['Dir wird schwarz vor Augen ...', 'Du wachst im Gasthaus wieder auf.']);
     this.save();
   }
 
@@ -1335,13 +979,13 @@ export class Game {
 
   /** Antippen auf dem Spielbild: im Heimatdorf reagieren Tiere (Muh, Gack) und Leute. Nur, wenn gerade kein Menü offen ist. */
   _tippen(e) {
-    if (this.pause.active && !this.battle) {                                // Reisekarte: Orte antippen
+    if (this.pause.active) {                                // Reisekarte: Orte antippen
       const r = this.canvas.getBoundingClientRect();
       if (this.pause.tippen((e.clientX - r.left) * (this.canvas.width / r.width), (e.clientY - r.top) * (this.canvas.height / r.height), this.T)) e.preventDefault();
       return;
     }
-    if (this.dialog.active && !this.battle && !this.fade && !this.auswahl.active) { this.input.presses.add('a'); e.preventDefault(); return; }   // Text antippen blättert weiter
-    if (this.battle || this.fade || this.dialog.active || this.auswahl.active || this.pause.active || this.profilOffen || this.shop.active || this.dorf.platz) return;
+    if (this.dialog.active && !this.fade && !this.auswahl.active) { this.input.presses.add('a'); e.preventDefault(); return; }   // Text antippen blättert weiter
+    if (this.fade || this.dialog.active || this.auswahl.active || this.pause.active || this.profilOffen || this.shop.active || this.dorf.platz) return;
     if (!this.world?.map?.dorf) return;
     const r = this.canvas.getBoundingClientRect();
     const px = (e.clientX - r.left) * (this.canvas.width / r.width);
@@ -1420,7 +1064,6 @@ export class Game {
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
 
-    this.beepAge += dt;
     this.banner.update(dt);
     this.film.update(dt);                                              // Zwischenszene: wartet selbst, solange Text offen ist
     if (this._szeneWartet && (this._szeneWartet.t -= dt) > 0) { if (this.szeneVomFreund(this._szeneWartet.id)) this._szeneWartet = null; }
@@ -1431,24 +1074,8 @@ export class Game {
     }
     this.envTimer = (this.envTimer ?? 0) + dt;
     if (this.envTimer >= 0.25) { this.envTimer = 0; this._refreshEnv(); }    // Uhr und Wetter regelmäßig ansehen (Dämmerung blendet weich)
-    if (this.towerNext && !this.battle && !this.fade && !this.evolution.active && !this.dialog.active) {   // nächster Turm-Kampf
-      this.towerNext = false;
-      if (this.tower) this._towerBattle();
-    }
-    if (this.battle && this.evolution.active) {              // Entwicklung mitten im Kampf: erst die Szene, dann geht der Kampf weiter
-      this.evolution.update(dt, this.input);
-    } else if (this.battle) {
-      this.battle.update(dt, this.input);
-    } else if (this.fade) {
+    if (this.fade) {
       this._updateFade(dt);
-    } else if (this.evolution.active) {
-      this.evolution.update(dt, this.input);
-    } else if (this.heal) {
-      this._updateHeal(dt);
-    } else if (this.fusionMenu.active) {
-      this.fusionMenu.update(dt, this.input);
-    } else if (this.boxMenu.active) {
-      this.boxMenu.update(dt, this.input);
     } else if (this.shop.active) {
       this.shop.update(this.input);
     } else if (this.profilOffen) {
@@ -1551,30 +1178,11 @@ export class Game {
 
   _render() {
     const { ctx, canvas, T } = this;
-    if (this.battle && this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
-    if (this.battle) {
-      this.battle.render(ctx, canvas.width, canvas.height, T);
-      return;
-    }
     this.world.render(ctx, canvas.width, canvas.height, this.weltT);
     zeichneStimmung(ctx, canvas.width, canvas.height, this.world.map, this.world.time, this.world.fx?.phase, this.world.kamera, this.world);   // Düsterwald-Stimmung (src/world/stimmung.js)
     if (this.abenteuer) this._licht(ctx, canvas.width, canvas.height, this.world.kamera?.T ?? this.weltT);   // Dunkelheit mit Lichtkreisen (src/world/licht.js)
     if (isOutdoor(this.world.map) && this.world.env?.nacht > 0.05) zeichneNachtlichter(ctx, canvas.width, canvas.height, this.world, this.world.env.nacht, this.world.time);   // Wunderwald bei Nacht
     this.world.zeichneOben?.(ctx);                                   // Meister-Moment: Zauber leuchten über Tageszeit und Stimmung
-    if (this.evolution.active) { this.evolution.render(ctx, canvas.width, canvas.height, T); return; }
-    if (this.beepAge < 0.4) {                      // "Piep!" über dem Bildschirm
-      ctx.font = `bold ${Math.round(T * 0.9)}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = '#1d1a2e';
-      ctx.fillText('Piep!', canvas.width / 2 + 2, T * 1.2 + 2);
-      ctx.fillStyle = '#ffe14a';
-      ctx.fillText('Piep!', canvas.width / 2, T * 1.2);
-      ctx.textAlign = 'left';
-    }
-    if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
-      pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#1e2e22', fg: '#e8d8a0' });
-    }
     if (this.abenteuer && !this.film.aktiv) {
       const schl = this.world.map.dungeon && !this.world.map.dg ? (this.flags.schluessel[this.world.map.id] ?? 0) : null;
       this.abenteuer.hud(ctx, canvas.width, canvas.height, T, schl);   // Herzen oben links
@@ -1603,8 +1211,6 @@ export class Game {
     this.dialog.render(ctx, canvas.width, canvas.height, T);
     this.auswahl.render(ctx, canvas.width, canvas.height, T);
     this.shop.render(ctx, canvas.width, canvas.height, T);
-    this.fusionMenu.render(ctx, canvas.width, canvas.height, T);
-    this.boxMenu.render(ctx, canvas.width, canvas.height, T);
     this.pause.render(ctx, canvas.width, canvas.height, T);
     if (this.fade) {                               // Überblendung
       const a = Math.min(1, this.fade.t / FADE_SECONDS);

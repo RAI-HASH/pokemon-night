@@ -22,7 +22,7 @@ const INTRO = [
   ['Wer durch unseren Ort läuft, muss sich einem Kampf stellen!'],
 ];
 const WIN = [['Du bist besser, als du aussiehst.'], ['Au! Da habe ich wohl zu wenig trainiert.'], ['Gut gekämpft!']];
-const AFTER = [['Komm gern wieder vorbei!'], ['Unser Ort hat noch mehr zu bieten, schau dich um.'], ['Meine Monster ruhen sich jetzt aus.']];
+const AFTER = [['Komm gern wieder vorbei!'], ['Unser Ort hat noch mehr zu bieten, schau dich um.'], ['Meine Klinge ruht heute.']];
 
 function trainerFuer(o, i, anzahl, hash) {
   const titel = TITEL[o.thema][(hash + i) % TITEL[o.thema].length];

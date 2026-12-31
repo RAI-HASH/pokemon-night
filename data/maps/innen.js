@@ -107,10 +107,9 @@ export const wohnhaus = {
     {
       x: 3, y: 3, dir: 'down', look: 'granny',
       text: [
-        'Oh, ein junger Monsterfreund!',
-        'Man erzählt sich, dass man zwei Monster zu einem neuen verschmelzen kann.',
-        'Und das neue kann man sogar nochmal verschmelzen. Aber nur dreimal, dann ist Schluss!',
-        'Wo man das macht? Tief in der Kristallhöhle im Wald soll ein alter Altar stehen ...',
+        'Oh, ein junger Wanderer!',
+        'Geh nie ohne Licht in den Wald. Die Nacht ist hungrig geworden.',
+        'Tief in der Kristallhöhle soll ein uralter Altar stehen ...',
       ],
     },
   ],

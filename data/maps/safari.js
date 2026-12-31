@@ -53,7 +53,7 @@ export const safari = {
 // Das Safari-Tor: Die Theke nimmt die Gebühr (setzt den Merker safari_pass), das Tor im Norden (3,0)/(4,0) führt in die Zone, die Tür im Süden nach Perlinsel zurück.
 export const safaritor = {
   id: 'safaritor',
-  name: 'Safari-Tor',
+  name: 'Tor zur Grube',
   indoor: true,
   rows: [
     'www__wwwww',
@@ -69,17 +69,13 @@ export const safaritor = {
   warps: {
     '4,7': { map: 'perlinsel', x: 24, y: 5, dir: 'down' },
     '5,7': { map: 'perlinsel', x: 24, y: 5, dir: 'down' },
-    '3,0': { map: 'safari', x: 10, y: 14, dir: 'up', requires: { flag: 'safari_pass' }, lockedText: ['Halt! Erst an der Theke die Gebühr zahlen.'] },   // Tor zur Zone
-    '4,0': { map: 'safari', x: 10, y: 14, dir: 'up', requires: { flag: 'safari_pass' }, lockedText: ['Halt! Erst an der Theke die Gebühr zahlen.'] },
+    '3,0': { map: 'safari', x: 10, y: 14, dir: 'up' },   // Tor zur Grube
+    '4,0': { map: 'safari', x: 10, y: 14, dir: 'up' },
   },
   npcs: [
-    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen am Safari-Tor!', 'Hinter mir liegt die Safari-Zone mit seltenen Monstern.', 'Gegen eine Gebühr bekommst du Safari-Steine und Zeit für eine Runde.', 'Sprich mich an der Theke an!'] },
-    { x: 2, y: 5, dir: 'right', look: 'granny', text: ['Ich habe hier schon ein Haselmon gesehen, so groß wie ein Fels!', 'Aber Vorsicht: Die Zeit läuft nur, wenn du dich bewegst.'] },
+    { x: 5, y: 3, dir: 'down', look: 'clerk', lookMA: 'wache2', text: ['Hinter diesem Tor liegt die Grube.', 'Die Orks lassen dort Gefangene gegeneinander kämpfen.', 'Wenn du hineingehst, bleib wachsam.'] },
+    { x: 2, y: 5, dir: 'right', look: 'granny', text: ['Nachts hört man das Gebrüll bis hierher.', 'Mein Enkel wollte nur einmal hineinschauen ...'] },
   ],
   interact: {
-    '4,4': { safari: 'enter' },
-    '5,4': { safari: 'enter' },
-    '6,4': { safari: 'enter' },
-    '3,4': { safari: 'enter' },
   },
 };

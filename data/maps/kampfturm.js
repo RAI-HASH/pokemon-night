@@ -1,8 +1,8 @@
-// Kampfturm von Aeternum (Endgame): Eine Serie aus 5 Kämpfen. Die Theke (4,4) startet sie. Gegner und Belohnung: src/systems/kampfturm/.
+// Verlassener Wachturm in Aeternum (früher der Kampfturm aus der Monster-Zeit): nur noch ein alter Wächter und Geschichten.
 
 export default {
   id: 'kampfturm',
-  name: 'Kampfturm',
+  name: 'Verlassener Wachturm',
   indoor: true,
   rows: [
     'wwwwwwwwww',
@@ -20,13 +20,13 @@ export default {
     '5,7': { map: 'aeternum', x: 22, y: 5, dir: 'down' },
   },
   npcs: [
-    { x: 5, y: 3, dir: 'down', look: 'clerk', text: ['Willkommen im Kampfturm! Hier messen sich nur die Besten.', 'Fünf Kämpfe am Stück, und zwischen den Kämpfen wird nicht geheilt!', 'Sprich mit mir an der Theke, wenn du bereit bist.'] },
-    { x: 2, y: 5, dir: 'right', look: 'granny', text: ['Ich schaue seit Jahren zu. Die Gegner passen sich an dein bestes Monster an.', 'Wer alle fünf besiegt, bekommt einen schönen Preis.'] },
+    { x: 5, y: 3, dir: 'down', look: 'clerk', lookMA: 'wache2', text: ['Hier hat seit Jahren niemand mehr Wache gehalten.', 'Früher sah man von oben die Feuer bis zum Nachtgipfel.'] },
+    { x: 2, y: 5, dir: 'right', look: 'granny', text: ['Mein Sohn stand hier jede Nacht Wache.', 'Seit die Glocke schlägt, ist er nicht mehr heimgekommen.'] },
   ],
   interact: {
-    '3,4': { tower: true },
-    '4,4': { tower: true },
-    '5,4': { tower: true },
-    '6,4': { tower: true },
+    '3,4': ['Ein staubiger Tisch mit einer Karte der alten Wachposten.'],
+    '4,4': ['Ein Wachbuch. Der letzte Eintrag: „Die Glocke. Schon wieder.“'],
+    '5,4': ['Ein rostiges Horn. Es hat lange niemand mehr hineingeblasen.'],
+    '6,4': ['Leere Krüge und eine erloschene Kerze.'],
   },
 };

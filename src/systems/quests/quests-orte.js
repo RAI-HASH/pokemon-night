@@ -1,22 +1,30 @@
 // Baut die Nebenquests der neuen Orte aus data/story/quests-orte.js und data/maps/orte.js.
-// Dorf: Figur mit zwei Aufgaben (Fangen oder Beeren, dann Trainer, Team oder Level).
-// Stadt: zwei Figuren mit je drei Aufgaben.
+// Dorf: Figur mit zwei Aufgaben, Stadt: zwei Figuren mit je drei Aufgaben.
+// Jede Aufgabe will Material aus der Wildnis (data/abenteuer/material.js), das Gegner fallen lassen,
+// oder dass du ein paar Orte mehr kennenlernst.
 
-import { ORTE, trainerId } from '../../../data/maps/orte.js';
+import { ORTE } from '../../../data/maps/orte.js';
 import { DORF_GEBER, STADT_GEBER } from '../../../data/story/quests-orte.js';
-import { TRAINERS_ORTE } from '../../../data/trainers/trainers-orte.js';
-import { MONSTERS } from '../../monsters/registry.js';
+import { MATERIALIEN, FAMILIEN_MATERIAL, GEBIET_MATERIAL } from '../../../data/abenteuer/material.js';
+import { WELT } from '../../../data/world/weltbuch.js';
 
-const BEERE = { niedrig: ['heilbeere', 'Heilbeeren'], mittel: ['klarbeere', 'Klarbeeren'], hoch: ['saftbeere', 'Saftbeeren'] };
 const BELOHNUNG = { niedrig: { heiltrank: 3 }, mittel: { kraftelixier: 2 }, hoch: { lebenssaft: 2 } };
-const BELOHNUNG_2 = { niedrig: { kraftelixier: 1 }, mittel: { hyperheiler: 1 }, hoch: { lebenssaft: 3 } };
+const BELOHNUNG_2 = { niedrig: { kraftelixier: 1, edel_topas: 1 }, mittel: { kraftelixier: 2, edel_smaragd: 1 }, hoch: { lebenssaft: 3, edel_amethyst: 1 } };
+const STUFE = { niedrig: [1], mittel: [1, 2], hoch: [2, 3] };          // welches Material je Gegend passt
+const FAMILIE = new Set(Object.values(FAMILIEN_MATERIAL).flat());   // lassen Gegner überall fallen
+/** Material, das man in dieser Gegend wirklich bekommt: Gegner-Material plus das Gebietsmaterial des Ortes (nie Waffenessenz). */
+const STOFF = (t, region) => {
+  const ok = (id) => id !== 'waffenessenz' && (FAMILIE.has(id) || id === GEBIET_MATERIAL[region]);
+  const liste = Object.keys(MATERIALIEN).filter((id) => ok(id) && STUFE[t].includes(MATERIALIEN[id].stufe));
+  return liste.length ? liste : Object.keys(MATERIALIEN).filter((id) => FAMILIE.has(id));
+};
 
-const WUENSCHE_FANG = ['Fang ein {A}, dann glaube ich dir, dass du es drauf hast.', 'Ich hätte so gern ein {A} gesehen. Fängst du eins?', 'Zeig mir den Beweis: ein {A} in deinem Monsterdex.'];
-const AGAIN_FANG = ['Noch kein {A}? Such im hohen Gras in der Nähe.', 'Ein {A} fehlt noch. Auf den Routen rundherum findest du es.'];
+const WUENSCHE = ['Bring mir {N} {A}. Die Gegner draußen lassen es fallen.', 'Ich brauche {N} {A} für meine Arbeit. Kannst du welches besorgen?', 'Ohne {N} {A} komme ich nicht weiter. Hilfst du mir?'];
+const AGAIN = ['Noch keine {N} {A}? Draußen in der Wildnis findest du es.', 'Es fehlen noch {A}. Besiege ein paar Gegner, dann klappt es.'];
 const DANKE = ['Das hast du gut gemacht!', 'Ich wusste, dass ich mich auf dich verlassen kann.', 'Wunderbar, genau das habe ich gebraucht.'];
 
 const hashN = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-const art = (id) => MONSTERS[id]?.name ?? id;
+const stoffName = (id) => MATERIALIEN[id]?.name ?? id;
 const tier = (lv) => (lv <= 12 ? 'niedrig' : lv <= 35 ? 'mittel' : 'hoch');
 const kurz = (ort, text) => `${ort}: ${text}`.slice(0, 40);
 
@@ -36,7 +44,7 @@ function aufgabe({ id, g, ort, titel, kind, params, problem, wunsch, again, kurz
   };
 }
 
-/** Eine Folge von Aufgaben für eine Figur. spec: Liste aus Arten ('fang', 'beere', 'trainer', 'team', 'level', 'trainer2'). */
+/** Eine Folge von Aufgaben für eine Figur. spec: Liste aus Arten ('stoff', 'stoff1', ..., 'orte'). */
 function kette(o, g, ersteProblem, nachher, spec, praefix) {
   const quests = [];
   spec.forEach((was, nr) => {
@@ -45,36 +53,28 @@ function kette(o, g, ersteProblem, nachher, spec, praefix) {
     const hash = hashN(id);
     const problem = nr === 0 ? ersteProblem : [`Gut gemacht! Aber in ${o.name} gibt es noch mehr zu tun.`, 'Du hast mir schon geholfen, und ich habe noch eine Bitte.'][hash % 2];
     let q;
-    if (was.startsWith('fang')) {
-      const a = o.arten[Number(was.slice(4) || 0) % o.arten.length];
-      q = { ...basis, titel: `Gesucht: ${art(a)}`, kind: 'catch', params: { species: [a] }, problem,
-        wunsch: WUENSCHE_FANG[hash % 3].replace('{A}', art(a)), again: AGAIN_FANG[hash % 2].replace('{A}', art(a)), kurzHint: `${art(a)} fangen` };
-    } else if (was === 'beere') {
-      const [item, name] = BEERE[tier(o.lv)];
-      q = { ...basis, titel: `Beeren für ${g.split(' ').at(-1)}`, kind: 'item', params: { item, n: 2 }, problem,
-        wunsch: `Bring mir 2 ${name}. Sie wachsen an den Büschen in der Gegend.`, again: `Noch keine 2 ${name}? Such an den Büschen.`, kurzHint: `2 ${name} bringen` };
-    } else if (was === 'trainer' || was === 'trainer2') {
-      const ids = was === 'trainer' ? [trainerId(o, 0)] : [trainerId(o, 0), trainerId(o, 1)];
-      const namen = ids.map((i) => TRAINERS_ORTE[i].name).join(' und ');
-      q = { ...basis, titel: ids.length > 1 ? 'Zwei Herausforderer' : 'Dorfstreit', kind: 'defeat', params: { trainers: ids }, problem,
-        wunsch: ids.length > 1 ? `${namen} fordern ständig Fremde heraus. Besiege beide!` : `${namen} fordert ständig Fremde heraus. Besiege ihn, dann herrscht Ruhe.`,
-        again: ids.length > 1 ? `${namen} warten noch auf dich. Besiege beide im Kampf.` : `${namen} wartet noch auf dich. Besiege ihn im Kampf.`, kurzHint: ids.length > 1 ? 'Beide Trainer besiegen' : 'Den Trainer besiegen' };
-    } else if (was.startsWith('team')) {
-      const n = Number(was.slice(4) || 3);
-      q = { ...basis, titel: 'Ein starkes Team', kind: 'party', params: { n, level: o.lv }, problem,
-        wunsch: `Zeig mir ein starkes Team: ${n} Monster ab Level ${o.lv} bei dir.`, again: `Es müssen ${n} Monster ab Level ${o.lv} in deinem Team sein.`, kurzHint: `${n} Monster ab Lv ${o.lv}` };
-    } else {
-      q = { ...basis, titel: 'Mehr Kraft', kind: 'level', params: { level: o.lv + 5 }, problem,
-        wunsch: `Trainiere ein Monster bis Level ${o.lv + 5}. Dann traue ich dir alles zu.`, again: `Dein stärkstes Monster braucht noch Level ${o.lv + 5}.`, kurzHint: `Ein Monster auf Lv ${o.lv + 5}` };
+    if (was === 'orte') {                                              // die Gegend erkunden
+      const n = 6 + Math.round(o.lv / 3);
+      q = { ...basis, titel: 'Weit gereist', kind: 'visited', params: { n }, problem,
+        wunsch: `Erzähl mir von der Welt da draußen! Besuch erst ${n} Orte, dann reden wir.`, again: `Du kennst noch keine ${n} Orte. Reise weiter!`, kurzHint: `${n} Orte besuchen` };
+    } else {                                                           // Material bringen
+      const region = WELT[o.id]?.region;
+      const liste = STOFF(tier(o.lv), region);
+      const stoff = liste[(hash + Number(was.slice(5) || 0)) % liste.length];
+      const gebiet = stoff === GEBIET_MATERIAL[region];
+      const n = 2 + (nr % 2) + (tier(o.lv) === 'niedrig' ? 1 : 0);
+      const ein = (t) => t.replace('{N}', n).replace('{A}', stoffName(stoff));
+      q = { ...basis, titel: `${stoffName(stoff)} für ${g.split(' ').at(-1)}`, kind: 'item', params: { item: stoff, n }, problem,
+        wunsch: ein(WUENSCHE[hash % WUENSCHE.length]), again: gebiet ? ein('Noch keine {N} {A}? Das findest du in Truhen hier in der Gegend.') : ein(AGAIN[hash % AGAIN.length]), kurzHint: `${n} ${stoffName(stoff)} bringen` };
     }
     quests.push(aufgabe(q));
   });
   return quests;
 }
 
-const FOLGE_DORF = [['fang', 'trainer'], ['beere', 'team3'], ['fang1', 'level'], ['beere', 'trainer']];
-const FOLGE_STADT_A = ['fang1', 'trainer2', 'team4'];
-const FOLGE_STADT_B = ['beere', 'level', 'fang2'];
+const FOLGE_DORF = [['stoff', 'orte'], ['stoff', 'stoff1'], ['stoff1', 'orte'], ['stoff2', 'stoff']];
+const FOLGE_STADT_A = ['stoff1', 'orte', 'stoff2'];
+const FOLGE_STADT_B = ['stoff', 'stoff3', 'orte'];
 
 function baue() {
   const quests = [];

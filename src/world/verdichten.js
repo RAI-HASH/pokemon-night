@@ -9,7 +9,7 @@ import { baueHaus } from './hausbau.js';
 const HAUS = ['YYYY', 'yyyy', 'HHDH'];
 const SCHILD = {
   bibliothek: (ort) => [`Bibliothek von ${ort}`, 'Alte Bücher über die Mythen der Region.'],
-  gasthof: () => ['Gasthof „Zur Rast“', 'Hier ruhen sich Reisende und ihre Monster aus.'],
+  gasthof: () => ['Pilgerherberge', 'Die Brüder geben Pilgern ein Bett und eine Suppe.'],
   rast: () => ['Rasthaus', 'Müde? Hier dürfen Reisende sich kostenlos ausruhen.'],
 };
 const BODEN = new Set(['grass', 'snow', 'sand', 'ash', 'ruinFloor', 'forestFloor', 'flower']);

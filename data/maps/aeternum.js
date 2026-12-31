@@ -1,4 +1,4 @@
-// Aeternum: uralte Ruinenstadt, nur mit den drei Ruinenschlüsseln (Tor in Frostzinne). Pflegehaus, Laden, Nacht-Arena und ein Fusions-Altar.
+// Aeternum: uralte Ruinenstadt, nur mit den drei Ruinenschlüsseln (Tor in Frostzinne). Pflegehaus, Laden, Nacht-Arena und ein erloschener Kristall-Altar.
 // Rechts neben der Arena: der Kampfturm (Endgame, Tür 22,4).
 // Im Norden (26,0) führt der Weg zum Nachtgipfel: Der Wächter lässt nur durch, wer das Nacht-Siegel trägt.
 // Alle Zeilen sind 32 Zeichen lang.
@@ -49,8 +49,8 @@ export default {
   },
 
   interact: {
-    '14,13': ['Aeternum', 'Die Stadt der alten Könige.', 'Im Zentrum steht ein Fusions-Altar.'],
-    '18,13': ['Aeternum', 'Im Norden: der Weg zum Nachtgipfel.', 'Nur für Träger des Nacht-Siegels!'],
+    '14,13': ['Aeternum', 'Die Stadt der alten Könige.', 'Im Zentrum steht ein erloschener Kristall-Altar.'],
+    '18,13': ['Aeternum', 'Im Norden: der Weg zum Nachtgipfel.', 'Nur Mutige gehen diesen Weg.'],
     '16,15': { fusion: true },
   },
 

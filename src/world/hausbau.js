@@ -79,13 +79,13 @@ const LOOKS = ['granny', 'dame', 'kind', 'bauer', 'gelehrte', 'wanderer'];
 
 // Sammler-Aufträge: bring einen Gegenstand, bekomm etwas Besseres
 const WUENSCHE = [
-  { needs: 'heilbeere', wer: 'Ich backe einen Kuchen, aber mir fehlt eine Heilbeere.' },
-  { needs: 'saftbeere', wer: 'Mein Monster mag nur Saftbeeren. Hast du eine?' },
-  { needs: 'klarbeere', wer: 'Für meinen Tee brauche ich eine Klarbeere.' },
-  { needs: 'gegengift', wer: 'Mein Monster ist vergiftet, und der Laden hat zu! Ein Gegengift, bitte!' },
-  { needs: 'brandsalbe', wer: 'Ich habe mich am Ofen verbrannt. Hast du eine Brandsalbe?' },
+  { needs: 'heiltrank', wer: 'Meine Großmutter hustet seit Tagen. Hast du einen Heiltrank?' },
+  { needs: 'kraftelixier', wer: 'Mein Mann will zur Nachtwache. Ein Kraftelixier würde ihm helfen.' },
+  { needs: 'heiltrank', wer: 'Für meinen Kräutertee brauche ich einen Heiltrank als Grundlage.' },
+  { needs: 'heiltrank', wer: 'Mein Hund wurde von einer Spinne gebissen, und der Laden hat zu!' },
+  { needs: 'heiltrank', wer: 'Ich habe mich am Ofen verbrannt. Hast du einen Heiltrank?' },
 ];
-const BELOHNUNGEN = ['kraftelixier', 'hyperheiler', 'lebenssaft', 'weckglocke', 'silberstein'];
+const BELOHNUNGEN = ['kraftelixier', 'kraftelixier', 'lebenssaft', 'heiltrank', 'edel_rubin'];
 
 const zurueck = (back, matten) => Object.fromEntries(matten.map((k) => [k, { ...back }]));
 const matten = (rows) => {
@@ -115,7 +115,7 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
       const b = BUECHER[i++ % BUECHER.length];
       interact[`${x},${y}`] = [`Ein Buch: ${b.titel}`, ...b.seiten];
     }));
-    rows[2].split('').forEach((c, x) => { if (c === 'E') interact[`${x},2`] = ['Lauter dicke Lexika über Monster.', 'Die Bücher in den Regalen im Raum sind spannender.']; });
+    rows[2].split('').forEach((c, x) => { if (c === 'E') interact[`${x},2`] = ['Lauter dicke Chroniken über Steuern und Ernten.', 'Die Bücher in den Regalen im Raum sind spannender.']; });
     return {
       id, name: `Bibliothek von ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows), interact,
       npcs: [
@@ -129,10 +129,10 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
     const rows = GASTHOF;
     const theke = { gasthof: true };
     return {
-      id, name: `Gasthof in ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows),
+      id, name: `Pilgerherberge in ${ort}`, indoor: true, rows, warps: zurueck(back, matten(rows)), eingang: ankunft(rows),
       interact: { '5,3': theke, '6,3': theke },
       npcs: [
-        { x: 5, y: 2, dir: 'down', look: 'clerk', theke: true },                       // Wirt: man spricht über den Tresen (wie im Pflegehaus)
+        { x: 5, y: 2, dir: 'down', look: 'clerk', lookMA: 'moench1', theke: true },     // Herbergsbruder: man spricht über den Tresen
         person(9, 4, 1),
       ],
     };
@@ -145,7 +145,7 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
     npcs: [person(3, 3, 0), ...(nr % 2 ? [rows === WOHN[0] ? person(8, 4, 1) : person(6, 6, 1)] : [])],   // in Grundriss 1 nicht den Weg zu Fernseher und Herd versperren
   };
   rows.forEach((r, y) => [...r].forEach((c, x) => {                     // Möbel zum Anschauen
-    if (c === 'F') raum.interact[`${x},${y}`] = ['Im Fernsehen läuft eine Sendung über seltene Monster.', '„... und nachts zeigen sich andere Arten als am Tag!“'];
+    if (c === 'F') raum.interact[`${x},${y}`] = ['Eine schwere Truhe mit Eisenbeschlägen.', 'Darin liegen Decken und ein altes Schwert.'];
     if (c === 'E') raum.interact[`${x},${y}`] = ['Kochbücher und alte Fotoalben.'];
     if (c === 'I') raum.interact[`${x},${y}`] = ['Es riecht nach Suppe.'];
   }));
@@ -156,9 +156,9 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
     raum.rows = hinten;
     raum.warps = { ...zurueck(back, matten(WOHN[0])), '8,2': { map: gartenId, x: 4, y: 6, dir: 'up' } };
     raum.eingang = ankunft(WOHN[0]);
-    raum.interact = { '4,2': raum.interact['4,2'] ?? ['Im Fernsehen läuft eine Sendung über seltene Monster.'] };
+    raum.interact = { '4,2': raum.interact['4,2'] ?? ['Eine schwere Truhe mit Eisenbeschlägen.'] };
     raum.npcs = [{ x: 3, y: 3, dir: 'down', look: 'granny', text: ['Hinter meinem Haus liegt ein kleiner Garten.', 'Geh ruhig durch die Hintertür oben rechts!'] }];
-    const fund = wahl(['goldstein', 'mondstein', 'lebenssaft', 'hyperheiler'], id, 7);
+    const fund = wahl(['edel_saphir', 'edel_amethyst', 'lebenssaft', 'kraftelixier'], id, 7);
     raum.extra = [{
       id: gartenId, name: 'Verborgener Garten', respawn: null,
       rows: [
@@ -181,16 +181,17 @@ export function baueHaus(rolle, { id, ort, back, texte = [], nr = 0 }) {
   if (rolle === 'rast') {                                               // Rasthaus an der Route: im Bett ausruhen heilt das Team
     raum.name = `Rasthaus (${ort})`;
     raum.npcs = [{ x: 3, y: 3, dir: 'down', look: wahl(['granny', 'dame', 'bauer', 'wanderer'], id, 5),
-      text: ['Willkommen im Rasthaus!', 'Leg dich ruhig ins Bett, wenn deine Monster müde sind.', satz(6)[0] ?? 'Gute Reise!'] }];
+      text: ['Willkommen im Rasthaus!', 'Leg dich ruhig ins Bett, wenn du müde bist.', satz(6)[0] ?? 'Gute Reise!'] }];
     rows.forEach((r, y) => [...r].forEach((c, x) => {
       const davor = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => '_x'.includes(rows[y + dy]?.[x + dx] ?? 'w'));
-      if (c === 'c' && davor) raum.interact[`${x},${y}`] = { gasthof: true, text: ['Ein frisch bezogenes Bett.', 'Du legst dich mit deinen Monstern kurz hin ...'] };
+      if (c === 'c' && davor) raum.interact[`${x},${y}`] = { gasthof: true, text: ['Ein frisch bezogenes Bett.', 'Du legst dich kurz hin ...'] };
     }));
   }
 
   if (rolle === 'sammler') {
     const w = wahl(WUENSCHE, id, 2);
-    const gibt = wahl(BELOHNUNGEN, id, 3);
+    const besser = { heiltrank: ['kraftelixier', 'kraftelixier', 'lebenssaft', 'edel_rubin'], kraftelixier: ['lebenssaft', 'edel_rubin'] };   // immer etwas Wertvolleres zurück
+    const gibt = wahl(besser[w.needs] ?? BELOHNUNGEN, id, 3);
     raum.name = `Haus in ${ort}`;
     raum.npcs = [{
       x: 3, y: 3, dir: 'down', look: wahl(LOOKS, id, 4),

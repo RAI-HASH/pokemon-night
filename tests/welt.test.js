@@ -1,7 +1,6 @@
 // Spielt die Welt am Computer durch (Plan: docs/welt-layout.md, Abschnitt 7): Was kann man mit dem jeweiligen Stand erreichen?
 // Prüft: alle Karten sind erreichbar, jede Sperre lässt sich öffnen, kein Weg führt in eine Sackgasse, Wächter wirken.
 
-import { MIT_MONSTERN } from '../data/spielmodus.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS, START_MAP } from '../data/maps/index.js';
@@ -18,7 +17,8 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
  * Gibt den Endstand zurück: erreichte Felder je Karte, Fähigkeiten, besiegte Trainer, gesetzte Merker.
  */
 function explore({ winFights, without = null }) {
-  const flags = { abilities: {}, defeated: {}, badges: [], set: {}, starter: 'glimmo' };
+  // Den Champion gibt es nicht mehr (Liga eingestürzt). Im Spiel gelten Kampfziele als erfüllt (meetsOhneKampf), hier also auch Aeon.
+  const flags = { abilities: {}, defeated: winFights ? { aeon: true } : {}, badges: [], set: {}, starter: 'glimmo' };
   const have = {};                                                  // Gegenstände, die man auf dem Weg einsammeln konnte
   const seeds = Object.fromEntries(Object.keys(MAPS).map((id) => [id, new Set()]));
   seeds[START_MAP.id].add(`${START_MAP.spawn.x},${START_MAP.spawn.y}`);
@@ -129,7 +129,10 @@ test('Am Anfang kommt man nicht durch den Wächter: Route 2 bleibt zu', () => {
 
 test('Alle Karten sind erreichbar, wenn man alles gewinnt', () => {
   const { reached } = explore({ winFights: true });
-  for (const id of Object.keys(MAPS)) assert.ok(reached[id].size > 0, `Karte ${id} ist nicht erreichbar`);
+  for (const id of Object.keys(MAPS)) {
+    if (/^liga_/.test(id)) continue;                                   // die alte Liga ist eingestürzt (Monster-Zeit)
+    assert.ok(reached[id].size > 0, `Karte ${id} ist nicht erreichbar`);
+  }
 });
 
 test('Jede Sperre auf einer Karte lässt sich mit einer erreichbaren Fähigkeit öffnen', () => {
@@ -249,14 +252,12 @@ test('Jede Stadt mit Schnellreise-Punkt hat dort ein begehbares Feld', () => {
   }
 });
 
-test('Abschnitt E und F: ganze Reisekette bis zum Champion ist lösbar', () => {
+test('Abschnitt E und F: ganze Reisekette bis zum Nachtgipfel ist lösbar', () => {
   const all = explore({ winFights: true });
-  for (const id of ['route5', 'nebelmoor', 'geisterturm', 'geisterturm_2', 'route6', 'aschendorf', 'perlinsel', 'frostpfad', 'frostzinne', 'windkamm_ruine', 'aeternum', 'nachtgipfel', 'liga_1', 'liga_2', 'liga_3', 'liga_4', 'liga_5']) {
+  for (const id of ['route5', 'nebelmoor', 'geisterturm', 'geisterturm_2', 'route6', 'aschendorf', 'perlinsel', 'frostpfad', 'frostzinne', 'windkamm_ruine', 'aeternum', 'nachtgipfel']) {
     assert.ok(all.reached[id].size > 0, `${id} muss erreichbar sein`);
   }
   for (const a of ['kletterhaken', 'aschenschuhe', 'taucherglocke', 'ruinenschluessel1', 'ruinenschluessel2', 'ruinenschluessel3']) assert.ok(all.flags.abilities[a], `${a} muss zu bekommen sein`);
-  assert.equal(all.flags.badges.length, 10, 'Alle zehn Siegel müssen zu holen sein');
-  assert.ok(all.flags.defeated.aeon, 'Der Champion muss besiegbar sein');
   for (const k of ['ad_lava', 'schluessel1']) assert.ok(all.have[k], `${k}: Fundstück muss erreichbar sein`);
   for (const k of ['route5_insel', 'route5_busch', 'route6_busch', 'frostpfad_nische', 'ruine_wk', 'turm1_elixier']) assert.ok(all.have[k], `${k}: Fundstück muss erreichbar sein`);
 });
@@ -264,11 +265,10 @@ test('Abschnitt E und F: ganze Reisekette bis zum Champion ist lösbar', () => {
 test('Jeder Schlüssel ist wirklich nötig: ohne ihn bleibt das Ziel zu', () => {
   const need = [
     ['kletterhaken', ['aschendorf', 'frostpfad', 'windkamm_ruine']],
-    ['aschenschuhe', ['liga_1', 'liga_5']],
     ['ruinenschluessel1', ['aeternum', 'nachtgipfel']],
     ['ruinenschluessel2', ['aeternum']],
     ['ruinenschluessel3', ['aeternum']],
-    ['floss', MIT_MONSTERN ? ['voltburg', 'perlinsel'] : ['voltburg']],   // im Abenteuer fährt die Fähre zur Grauinsel nach der Szene in Salzbucht (data/story/akte.js)
+    ['floss', ['voltburg']],   // im Abenteuer fährt die Fähre zur Grauinsel nach der Szene in Salzbucht (data/story/akte.js)
     ['leuchtkristall', ['bergwerk']],
   ];
   for (const [ability, maps] of need) {
@@ -288,14 +288,3 @@ test('Die Liga lässt sich nur der Reihe nach durchschreiten', () => {
   assert.ok(MAPS.liga_5.npcs.some((n) => n.trainer === 'aeon'));
 });
 
-test('Hauptgeschichte: Alle Szenen laufen, alle Story-Kämpfe sind erreichbar, Vael ist besiegbar', { skip: !MIT_MONSTERN && 'Monster-Geschichte ist im Abenteuer aus (data/spielmodus.js)' }, () => {
-  const all = explore({ winFights: true });
-  for (const id of ['rhea_1', 'rhea_2', 'rhea_3', 'rhea_4', 'rhea_5', 'zk_brann', 'zk_corvin', 'zk_ilka', 'zk_selke', 'zk_joran', 'zk_tarek', 'vael']) {
-    assert.ok(all.flags.defeated[id], `${id} muss besiegbar sein`);
-  }
-  assert.ok(all.flags.set.ev_vael_aeternum, 'Die Szene in Aeternum muss laufen');
-  assert.ok(all.flags.set.vael_besiegt, 'Vael muss den Merker setzen');
-  assert.ok(all.flags.set.spiel_durchgespielt, 'Das Ende muss erreichbar sein');
-  const noVael = explore({ winFights: false });
-  assert.equal(noVael.reached.liga_1.size, 0, 'Ohne Kämpfe kommt niemand in die Liga');
-});

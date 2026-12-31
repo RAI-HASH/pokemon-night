@@ -7,6 +7,7 @@ import { pilzAuf, PILZ_FARBEN } from './nachtlicht.js';
 import { zeichneOutfit } from './outfitbild.js';
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
+import { zeichneZierde, ZIERDE_BILDER } from './zierdebild.js';
 import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
 
 const hash = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
@@ -73,6 +74,8 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   };
   const h = hash(tx, ty);
   const pick = (n, shift) => (h >> shift) % n;
+  const GRAS_FARBE = fx.orkland ? '#5a5238' : fx.duester ? '#3c6338' : fx.schneeDecke ? '#eaf2fa' : null;   // Gras sieht je Gegend anders aus
+  const bodenFarbe = (n) => (GRAS_FARBE && (n === 'grass' || n === 'flower') ? GRAS_FARBE : BODEN_FARBE[n]);
 
   // ---------- Bausteine ----------
   const duesterGras = () => {
@@ -86,6 +89,11 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (nahBaum && h % 3 === 0) {                                   // Wurzeln kriechen aus dem Wald
       const W1 = '#3a2a1c', W2 = '#57412b';
       r(0, 2 + pick(3, 3), 5, 1, W1); r(4, 3 + pick(3, 3), 4, 1, W1); r(7, 4 + pick(3, 3), 1, 3, W1); r(1, 1 + pick(3, 3), 3, 1, W2);
+    }
+    if (fx.elbenwald) {                                              // Elbenwald: Silberfarn und Mondmoos statt Dornen und welkem Laub
+      if (h % 5 === 0) { const x = 3 + pick(8, 3), y = 6 + pick(6, 9); r(x, y, 1, 4, '#8ab0a8'); r(x - 2, y + 1, 2, 1, '#a8c8c0'); r(x + 1, y, 2, 1, '#a8c8c0'); r(x - 1, y + 3, 1, 1, '#a8c8c0'); r(x + 1, y + 2, 2, 1, '#8ab0a8'); }
+      if (h % 4 === 1) r(2 + pick(11, 13), 2 + pick(11, 17), 1, 1, fx.phase === 'nacht' || fx.phase === 'abend' ? '#7af8e8' : '#5ae0d0');
+      return;
     }
     if (h % 11 === 0) {                                              // Dornenranke
       const D1 = '#2a1e24', D2 = '#4a3240';
@@ -104,6 +112,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       if (h % 7 === 0) { r(9, 10, 3, 2, '#8a8690'); r(9, 10, 3, 1, '#ffffff'); }   // Stein im Schnee
       return;
     }                      // düsterer Wald: dunkles Moos, Wurzeln, Dornen, welkes Laub
+    if (fx.orkland) {                                               // Orkland: verbrannte Erde, Asche, glimmende Reste, Knochen
+      r(0, 0, 16, 16, '#5a5238');
+      r(pick(14, 17), pick(14, 21), 2, 1, '#463e2c'); r(pick(14, 25), pick(14, 1), 1, 1, '#6e6444');
+      r(2 + pick(4, 2), 3 + pick(3, 5), 2, 1, '#4a4230'); r(3 + pick(8, 11), 7 + pick(6, 13), 1, 2, '#7a6e48');
+      if (h % 5 === 0) r(4 + pick(6, 3), 5 + pick(6, 7), 3, 2, '#5a4e54');                     // Ascheflecken
+      if (h % 9 === 0) r(9 + pick(4, 9), 9 + pick(4, 12), 1, 1, (Math.floor(time * 2) + tx) % 3 ? '#e0602a' : '#ffa040');   // Glut
+      if (h % 13 === 0) { r(5, 11, 4, 1, '#e8e0c8'); r(4, 10, 1, 1, '#e8e0c8'); r(9, 12, 1, 1, '#e8e0c8'); }   // Knochen
+      return;
+    }
     r(0, 0, 16, 16, '#6cc04a');                                     // eine Farbe über alle Felder: kein Schachbrett, keine Vierecke
     r(pick(14, 17), pick(14, 21), 1, 1, '#5fb042');                 // feine Sprenkel (je Feld anders)
     r(pick(14, 25), pick(14, 1), 1, 1, '#79cc56');
@@ -310,7 +327,111 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
     return false;
   };
+  // ---- Gasthaus (früher Pflegehaus, grünes Dach): Blockhaus unten, Fachwerk-Obergeschoss, steiles Dach mit Gaube ----
+  const gastStil = !!fx.mittelalter && !fx.verlassen && !fx.volk;      // Völker (Orks, Elben, Zwerge) bauen auf ihre Art
+  const istGastWand = () => gastStil && (nb(0, -1) === 'eaveGreen' || nb(0, -1) === 'eaveGreenMoon');
+  const gastLicht = (x, y, w, hh) => { if (nachtFenster) r(x, y, w, hh, 'rgba(255,196,96,0.18)'); };
+  const laterneAm = (lx, ly) => {                                    // kleine Laterne an einem Eisenarm, leuchtet nachts
+    r(lx + 1, ly - 2, 1, 2, '#2a2a30');
+    r(lx, ly, 3, 4, OUT); r(lx + 1, ly + 1, 1, 2, nachtFenster ? '#ffe08a' : '#a89068');
+    if (nachtFenster) { const f = 0.22 + 0.06 * Math.sin(time * 5 + tx); r(lx - 3, ly - 2, 9, 9, `rgba(255,210,110,${f.toFixed(2)})`); }
+  };
+  const gastWand = (tuer) => {                                       // Blockhaus: liegende Stämme, Balkenköpfe an den Ecken, Steinsockel
+    for (let y = 0; y < 13; y += 3) { r(0, y, 16, 3, '#8a5a32'); r(0, y, 16, 1, '#a8743e'); r(0, y + 2, 16, 1, '#5a3418'); }
+    if (h % 3 === 0) r(2 + pick(10, 3), 4, 2, 1, '#5a3418');          // Astloch
+    const links = !isWall(nb(-1, 0)), rechts = !isWall(nb(1, 0));
+    for (let y = 0; y < 13; y += 3) {                                 // Stammenden mit Jahresringen
+      if (links) { r(0, y, 3, 3, '#c8945a'); r(1, y + 1, 1, 1, '#8a5a32'); r(0, y + 2, 3, 1, '#6a4020'); }
+      if (rechts) { r(13, y, 3, 3, '#c8945a'); r(14, y + 1, 1, 1, '#8a5a32'); r(13, y + 2, 3, 1, '#6a4020'); }
+    }
+    r(0, 13, 16, 3, '#7a7470'); r(0, 13, 16, 1, '#9a948e'); r(3 + pick(3, 5), 14, 1, 2, '#5a5450'); r(10 + pick(3, 9), 14, 1, 2, '#5a5450');
+    r(0, 0, 16, 2, 'rgba(0,0,0,0.25)');                              // Schatten unter dem Obergeschoss
+    if (tuer) {                                                      // schwere Doppeltür mit Eisenbändern und Ringgriffen
+      r(2, 1, 12, 15, OUT); r(3, 2, 10, 14, '#6a3a1e'); r(3, 2, 10, 1, '#8a5430');
+      for (const x of [5, 10]) r(x, 2, 1, 14, '#4a2810');
+      r(7, 2, 2, 14, '#3a200c');
+      r(3, 5, 10, 1, '#3a3a44'); r(3, 11, 10, 1, '#3a3a44'); r(3, 5, 1, 1, '#7a7a88'); r(12, 11, 1, 1, '#7a7a88');
+      r(6, 8, 1, 2, '#c8a040'); r(9, 8, 1, 2, '#c8a040');
+      r(1, 15, 14, 1, '#9a9088');
+      if (nachtFenster) { r(3, 15, 10, 1, 'rgba(255,200,110,0.55)'); r(1, 10, 14, 6, 'rgba(255,200,110,0.12)'); }
+      return;
+    }
+    r(3, 3, 10, 8, OUT);                                             // Fenster mit Bleiglas
+    r(4, 4, 8, 6, nachtFenster ? '#ffc860' : '#4e6074');
+    if (nachtFenster) r(4, 4, 8, 2, '#ffe8b0'); else { r(4, 4, 3, 1, '#a8c0d4'); r(4, 5, 1, 1, '#7e96ac'); }
+    r(7, 4, 2, 6, '#3a3040'); r(4, 6, 8, 1, '#3a3040');
+    gastLicht(2, 2, 12, 10);
+    r(3, 11, 10, 2, '#6a4424'); r(3, 11, 10, 1, '#8a5a32');           // Blumenkasten mit Geranien
+    for (let x = 4; x < 12; x += 2) { r(x, 10, 1, 1, ['#e04a5a', '#f0d040', '#e86a9a', '#e04a5a'][(x + tx) % 4]); r(x + 1, 10, 1, 1, '#4a8a3a'); }
+  };
+  const gastDach = (lower, emblem) => {
+    const [hi, mid, dk, vdk] = MA_DACH.Red;
+    const links = !isRoof(nb(-1, 0)), rechts = !isRoof(nb(1, 0));
+    if (!lower) {                                                    // steiles Ziegeldach, ragt über das Feld nach oben
+      const oben = !isRoof(nb(0, -1));
+      const top = oben ? -7 : 0;
+      r(0, top, 16, 16 - top, mid);
+      for (let y = top, i = 0; y < 16; y += 3, i++) {
+        r(0, y + 2, 16, 1, dk);
+        const ver = ((i + ty) % 2) * 2;
+        for (let x = ver; x < 16; x += 4) {
+          r(x, y, 1, 2, dk);
+          if ((hash(tx * 4 + x, ty * 6 + i) & 3) === 0) r(x + 1, y, 3, 1, hi);
+        }
+      }
+      if (oben) { r(0, top - 1, 16, 1, OUT); r(0, top, 16, 2, '#4a3222'); r(0, top, 16, 1, '#6a4a30'); }   // Firstbalken
+      if (links) { r(0, top, 2, 16 - top, '#5a3a22'); r(0, top, 1, 16 - top, OUT); }   // Windbretter am Giebel
+      if (rechts) { r(14, top, 2, 16 - top, '#5a3a22'); r(15, top, 1, 16 - top, OUT); }
+      if (!links && !rechts) {                                       // Dachgaube mit Fenster (Gästezimmer)
+        r(3, 0, 10, 2, OUT); r(4, -1, 8, 1, OUT); r(6, -2, 4, 1, OUT);
+        r(4, 1, 8, 1, vdk); r(5, 0, 6, 1, vdk); r(7, -1, 2, 1, vdk);
+        r(4, 2, 8, 10, OUT); r(5, 3, 6, 8, '#e8dcc0');
+        r(6, 4, 4, 6, nachtFenster ? '#ffd070' : '#4e6074'); r(8, 4, 1, 6, MA_BALKEN); r(6, 6, 4, 1, MA_BALKEN);
+        if (nachtFenster) r(3, 2, 10, 11, 'rgba(255,200,100,0.15)');
+        r(4, 12, 8, 1, 'rgba(0,0,0,0.3)');
+      }
+      if (rechts && oben) {                                          // Schornstein aus Ziegeln mit Rauch
+        r(8, top - 9, 6, 13, OUT); r(9, top - 8, 4, 11, '#9a5a44'); r(9, top - 8, 4, 1, '#c07a5a');
+        for (let y = top - 6; y < top + 3; y += 3) r(9, y, 4, 1, '#6a3a2a');
+        r(8, top - 10, 6, 2, '#4a423c');
+        for (let i = 0; i < 4; i++) {
+          const pp = (time * 0.35 + i / 4 + tx * 0.07) % 1, gr = 2 + pp * 4;
+          r(10.5 - gr / 2 + Math.sin(pp * 5 + i) * 2 + pp * 4, top - 12 - pp * 22, gr, gr, `rgba(214,214,224,${(0.55 * (1 - pp)).toFixed(2)})`);
+        }
+      }
+      if (fx.schneeDecke) schneeKappe(false);
+      return;
+    }
+    // Obergeschoss: Fachwerk, ragt ein Stück vor (Konsolen), Fenster mit Läden, Laternen an den Ecken
+    r(0, 0, 16, 16, '#e8dcc0');
+    r(2 + pick(10, 3), 3 + pick(5, 7), 2, 1, '#d4c4a0');
+    r(0, 0, 16, 2, MA_BALKEN); r(0, 0, 16, 1, MA_BALKEN_HELL); r(0, 10, 16, 2, MA_BALKEN);
+    if (links) r(0, 0, 2, 12, MA_BALKEN);
+    if (rechts) r(14, 0, 2, 12, MA_BALKEN);
+    if (emblem === 'moon') {                                         // Wirtshausschild mit Krug an einem Eisenarm
+      r(2, 2, 1, 8, MA_BALKEN); r(13, 2, 1, 8, MA_BALKEN);
+      r(1, 3, 13, 1, '#2a2a30'); r(13, 2, 1, 3, '#2a2a30');
+      r(4, 4, 1, 2, '#2a2a30'); r(10, 4, 1, 2, '#2a2a30');
+      const sw = Math.round(Math.sin(time * 1.6 + tx) * 0.6);        // Schild schaukelt leicht im Wind
+      r(3 + sw, 6, 9, 8, OUT); r(4 + sw, 7, 7, 6, '#9a6a38'); r(4 + sw, 7, 7, 1, '#c8904c');
+      r(5 + sw, 8, 4, 4, '#e0b040'); r(5 + sw, 8, 4, 1, '#ffffff'); r(9 + sw, 9, 1, 2, '#e0b040'); r(6 + sw, 9, 1, 3, '#f0d070');
+      if (nachtFenster) r(2, 5, 12, 10, 'rgba(255,200,110,0.12)');
+    } else if (links || rechts) {                                    // Ecke: Andreaskreuz und Laterne
+      for (let i = 0; i < 8; i++) { r(3 + i, 2 + i, 2, 1, MA_BALKEN); r(11 - i, 2 + i, 2, 1, MA_BALKEN); }
+      laterneAm(links ? 3 : 10, 4);
+    } else {                                                         // Fenster der Gaststube oben
+      r(3, 2, 10, 8, OUT); r(4, 3, 8, 6, nachtFenster ? '#ffcf70' : '#5a6a80');
+      if (nachtFenster) r(4, 3, 8, 2, '#ffe8b0'); else r(4, 3, 3, 1, '#a8c0d4');
+      r(7, 3, 2, 6, MA_BALKEN); r(4, 5, 8, 1, MA_BALKEN);
+      r(1, 2, 2, 8, '#7a3a22'); r(13, 2, 2, 8, '#7a3a22'); r(1, 2, 2, 1, '#9a5a3a'); r(13, 2, 2, 1, '#9a5a3a');
+      gastLicht(2, 1, 12, 10);
+    }
+    for (let x = 1; x < 16; x += 3) r(x, 11, 1, 1, nachtFenster ? ['#ffe08a', '#ffb060', '#fff0c0'][(x + tx) % 3] : '#6a5a4a');   // Lichterkette unterm Sims
+    r(0, 12, 16, 1, OUT); r(0, 13, 16, 3, 'rgba(0,0,0,0.3)');      // Vorsprung mit Schatten
+    r(1, 12, 2, 3, '#4a2c16'); r(13, 12, 2, 3, '#4a2c16');           // Konsolen
+  };
   const roof = (kind, lower, emblem) => {
+    if (gastStil && kind === 'Green') { ground(); gastDach(lower, emblem); if (lower) outline((n) => !isRoof(n) && !isWall(n)); return; }   // Gasthaus
     const art = fx.volk === 'zwerge' ? 'Stone' : kind;                // Zwerge bauen in Stein
     const [hi, mid, dk, vdk] = fx.mittelalter ? MA_DACH[art] ?? MA_DACH.Brown : ROOFS[kind];
     const zeltL = fx.mittelalter && fx.volk === 'ork' && !fx.verlassen && !lower && !isRoof(nb(0, -1)) && !isRoof(nb(-1, 0));
@@ -355,15 +476,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       }
     }
     outline((n) => !isRoof(n));                                      // Umriss rund ums Dach
-    if (emblem === 'moon') {                                        // Mond-Zeichen (Pflegehaus)
-      r(3, -1, 10, 10, OUT);                                        // dunkles Schild
-      r(4, 0, 8, 8, vdk);
-      r(6, 1, 2, 1, '#fff6d8');                                     // Mondsichel
-      r(5, 2, 2, 4, '#fff6d8');
-      r(6, 6, 2, 1, '#fff6d8');
-      r(9, 3, 1, 1, '#ffe14a');                                     // Stern
-      r(10, 2, 1, 3, '#ffe14a');
-      r(9, 3, 3, 1, '#ffe14a');
+    if (emblem === 'moon') {                                        // Gasthaus-Schild mit Krug (früher Mond-Zeichen)
+      r(3, -1, 10, 10, OUT);
+      r(4, 0, 8, 8, '#9a6a38'); r(4, 0, 8, 1, '#c8904c');
+      r(5, 2, 4, 5, '#e0b040'); r(5, 2, 4, 1, '#ffffff'); r(9, 3, 1, 3, '#e0b040'); r(6, 3, 1, 4, '#f0d070');
     }
     if (emblem === 'leaf') {                                        // Blatt-Zeichen (Arena)
       r(3, -1, 10, 10, OUT);
@@ -435,7 +551,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       const xAt = (w) => (cx < 0 ? 0 : 16 - w);
       const yAt = (i) => (cy < 0 ? i : 15 - i);
       if (test(a) && test(b)) {
-        const farbe = farbeVon ? farbeVon(cy) : BODEN_FARBE[a] ?? BODEN_FARBE[b] ?? BODEN_FARBE[groundName()] ?? BODEN_FARBE.grass;
+        const farbe = farbeVon ? farbeVon(cy) : bodenFarbe(a) ?? bodenFarbe(b) ?? bodenFarbe(groundName()) ?? bodenFarbe('grass');
         ECKE.forEach((w, i) => {
           r(xAt(w), yAt(i), w, 1, farbe);
           r(cx < 0 ? w : 15 - w, yAt(i), 1, 1, rand);
@@ -496,7 +612,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   // ---- Bäume: kein Quadrat mehr. Boden wie in der Umgebung, Krone mit Umriss.
   // Stehen Bäume dicht, füllt dunkles Blätterdach die Lücken; am Waldrand bleibt die Kante rund.
   const isTreeN = (n) => n === 'tree' || n === 'pine';
-  const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor' };
+  const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor', floor: 'floor', mat: 'floor', rug: 'floor', counter: 'floor' };   // drinnen: Fässer und Deko stehen auf dem Holzboden
   const groundName = () => {
     const count = {}, schwach = {};
     for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -522,6 +638,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     leafDuester: { O: '#0c1f10', h: '#3f7a3c', m: '#2a5c2c', d: '#1e4622', D: '#143318', canopy: '#0f2814' },
     pineDuester: { O: '#0a1a14', h: '#3a6e50', m: '#22503a', d: '#183e2e', D: '#112e22', canopy: '#0c2219' },
     tot: { O: '#1a1410', h: '#7a6a58', m: '#544638', d: '#3e342a', D: '#2a221c', canopy: '#1f1a15' },   // welker, kahler Baum
+    elben: { O: '#0a1a1e', h: '#5ab8a0', m: '#2e7a70', d: '#1e5450', D: '#143a3a', canopy: '#0e2a2c' },        // Elbenwald: Silberlaub
+    pineElben: { O: '#081618', h: '#4aa498', m: '#2a6a66', d: '#1a4c4a', D: '#103434', canopy: '#0c2426' },
+    verkohlt: { O: '#140e0c', h: '#5a4a3a', m: '#3a2e26', d: '#2a201a', D: '#1a1410', canopy: '#18120e' },     // Orkland: verbrannt
   };
   const LEAF = [
     '....OOOOOOOO....',
@@ -603,7 +722,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (g === 'grass') grass(); else drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);
   };
   const treeTile = (pine, obst = null) => {
-    const C = obst === 'kirsch' ? TREE_COL.kirsch : fx.duester ? (!pine && h % 9 === 0 ? TREE_COL.tot : TREE_COL[pine ? 'pineDuester' : 'leafDuester']) : TREE_COL[pine ? 'pine' : 'leaf'];
+    const C = obst === 'kirsch' ? TREE_COL.kirsch
+      : fx.elbenwald ? TREE_COL[pine ? 'pineElben' : 'elben']                                   // edel: keine toten Bäume
+      : fx.orkland && !obst ? (h % 2 ? TREE_COL.verkohlt : TREE_COL.tot)
+      : fx.duester ? (!pine && h % 9 === 0 ? TREE_COL.tot : TREE_COL[pine ? 'pineDuester' : 'leafDuester']) : TREE_COL[pine ? 'pine' : 'leaf'];
     const g = groundName();
     const dy = fx.nurKrone ? -KRONE_UEBERHANG : 0;                  // Krone ragt nach oben ins Feld dahinter (wie bei den DS-Spielen)
     if (!fx.nurKrone) {
@@ -622,7 +744,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (dn && rt && isTreeN(nb(1, 1))) r(11, 10, 5, 6, C.canopy);
     if (dn) r(3, 13, 10, 3, C.canopy);                              // dichter Wald: Schatten zur Krone darunter
     // Stamm immer: von unter der Krone bis zum Boden, mit Wurzeln und rundem Schatten
-    const oben = 12 - s, holz = pine ? ['#5a3a20', '#7a5030', '#946238'] : ['#6a4424', '#8a5a30', '#a8743e'];
+    const oben = 12 - s, holz = fx.elbenwald ? ['#8a94a8', '#c8d0dc', '#eef2f8'] : fx.orkland ? ['#1a1410', '#2e241c', '#463a2e'] : pine ? ['#5a3a20', '#7a5030', '#946238'] : ['#6a4424', '#8a5a30', '#a8743e'];   // Elben: Silberrinde, Orks: verkohlt
     const schatten = g === 'snow' ? 'rgba(60,80,120,0.28)' : 'rgba(8,24,12,0.34)';
     r(3, 14, 10, 2, schatten); r(2, 15, 12, 1, schatten); r(4, 13, 8, 1, schatten);
     r(6, oben, 4, 16 - oben - 1, OUT);
@@ -666,6 +788,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     zeichneMoebel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
     return;
   }
+  if (ZIERDE_BILDER.has(name)) {                                   // Zierde der Welt (Brunnen, Laternen, Statuen): src/world/zierdebild.js
+    zeichneZierde(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, ground, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
   if (DEKO_BILDER.has(name)) {                                     // Dorf-Deko: eigene Bilder in src/dorf/dekobild.js
     zeichneDeko(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, ground, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
     return;
@@ -679,12 +805,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
 
     case 'path': {
-      const P = fx.duester ? ['#8a7650', '#9a8660', '#76643e', '#5e4e30', '#706040'] : ['#dcc48e', '#e8d4a2', '#c8ac74', '#a88c58', '#c4a870'];   // düsterer Wald: matschiger Pfad
+      const P = fx.elbenwald ? ['#8a94a0', '#a8b2bc', '#6a7a78', '#3a6a5a', '#5a6a6a']          // Elben: helle Steinplatten mit Moosfugen
+        : fx.orkland ? ['#6a5a44', '#7a6a50', '#54463a', '#3e3428', '#5a4c3a']                 // Orks: festgetretene Asche
+        : fx.duester ? ['#8a7650', '#9a8660', '#76643e', '#5e4e30', '#706040'] : ['#dcc48e', '#e8d4a2', '#c8ac74', '#a88c58', '#c4a870'];   // düsterer Wald: matschiger Pfad
       r(0, 0, 16, 16, P[0]);
       r(0, 0, 16, 1, P[1]);
       r(1 + pick(5, 3), 3 + pick(5, 6), 3, 2, P[2]);
       r(8 + pick(5, 8), 9 + pick(4, 11), 2, 2, P[2]);
       if (h % 3 === 0) r(4 + pick(6, 14), 12, 1, 1, P[3]);
+      if (fx.elbenwald) { r(0, 7, 16, 1, P[3]); r(7 + (ty & 1) * 4, 0, 1, 7, P[3]); r(3 + (ty & 1) * 6, 8, 1, 8, P[3]); }   // Plattenfugen mit Moos
       edges(wegRand, 2, P[4], P[1]);                                  // Wegrand zum Gras (und Schnee, Asche) hin
       rundeEcken(wegRand, P[4]);                                      // runde Ecken statt Vierecke
       groundShadow();
@@ -701,7 +830,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
 
     case 'tree':                                                     // Laubbaum: runde Krone auf dem Boden, im Wald wachsen die Kronen zusammen
-      treeTile(false);
+      treeTile(!!fx.schneeDecke);                                    // im Schnee der Berge: Tannen statt Laubbäume
       break;
 
     case 'obstApfel': case 'obstKirsche':                            // Dorf: Apfelbaum und Kirschblütenbaum
@@ -734,7 +863,9 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       break;
 
     case 'tallgrass': {                                              // hohes Gras: Büschel versetzt wie Ziegel, Wind wiegt die Spitzen als Welle über das Feld
-      r(0, 0, 16, 16, fx.duester ? '#1e4a24' : '#2c7c2e');           // eine Farbe über alle Felder: keine Quadrate (düsterer Wald: dunkler)
+      const frost = fx.volk === 'zwerge' || fx.schneeDecke;          // Berge der Zwerge: bereifte Heide statt sattem Grün
+      const steppe = !frost && (fx.orkland || fx.volk === 'ork');     // Orkland: trockenes, gelbbraunes Steppengras
+      r(0, 0, 16, 16, frost ? '#64766c' : steppe ? '#5a4e30' : fx.duester ? '#1e4a24' : '#2c7c2e');   // eine Farbe über alle Felder: keine Quadrate (düsterer Wald: dunkler)
       r(0, 7, 16, 1, 'rgba(8,40,18,0.22)');
       const STAMP = [                                               // L hell, M mittel, D dunkel, . leer
         '....L....',
@@ -746,7 +877,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         '..DMMMD..',
         '...DDD...',
       ];
-      const COL = fx.duester ? { L: '#7aa860', M: '#3a7a34', D: '#1e5424' } : { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };   // düsterer Wald: gedämpft
+      const COL = frost ? { L: '#eef4f8', M: '#98aca0', D: '#56685e' } : steppe ? { L: '#d8c070', M: '#9a8648', D: '#5e5030' } : fx.duester ? { L: '#7aa860', M: '#3a7a34', D: '#1e5424' } : { L: '#c6f88e', M: '#5fc443', D: '#2d8c32' };   // düsterer Wald: gedämpft
       // Windwelle: wandert langsam in Weltkoordinaten von links nach rechts, dadurch hängen benachbarte Büschel zusammen
       const wind = (gx, gy) => Math.sin(time * 2.1 - gx * 0.045 - gy * 0.02) + 0.45 * Math.sin(time * 3.7 - gx * 0.09);
       const stamp = (sx, sy) => {
@@ -756,7 +887,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         const shift = (y) => (y < 3 ? lean : 0);
         for (let y = -1; y <= 8; y++) for (let x = -1; x <= 9; x++) {   // Umriss: leere Nachbarn von Farbpixeln
           if (px(x, y) !== '.') continue;
-          if (px(x - 1, y) !== '.' || px(x + 1, y) !== '.' || px(x, y - 1) !== '.' || px(x, y + 1) !== '.') r(sx + x + shift(y), sy + y, 1, 1, '#17461a');
+          if (px(x - 1, y) !== '.' || px(x + 1, y) !== '.' || px(x, y - 1) !== '.' || px(x, y + 1) !== '.') r(sx + x + shift(y), sy + y, 1, 1, frost ? '#3a4a42' : '#17461a');
         }
         for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) {
           const c = STAMP[y][x];
@@ -776,11 +907,11 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         for (let d = 0; d < 3; d++) for (let i = 0; i < 16; i++) {
           if ((hash(tx * 16 + i + (dy ? 0 : d * 7), ty * 16 + d + (dx ? i : 0)) % 3) > 0 && (i + d) % 2 === 0 && d < 3 - ((hash(i + d, tx + ty * 5) % 2))) {
             const [x, y] = side === 't' ? [i, d] : side === 'b' ? [i, 15 - d] : side === 'l' ? [d, i] : [15 - d, i];
-            r(x, y, 1, 1, '#6cc04a');
+            r(x, y, 1, 1, frost ? '#8a9c92' : bodenFarbe('grass'));
           }
         }
       }
-      rundeEcken((n) => !!n && n !== 'tallgrass' && BODEN_FARBE[n] !== undefined, '#17461a', null, false);   // runde Ecken der Grasfläche
+      rundeEcken((n) => !!n && n !== 'tallgrass' && BODEN_FARBE[n] !== undefined, frost ? '#3a4a42' : steppe ? '#3e3420' : '#17461a', null, false);   // runde Ecken der Grasfläche
       break;
     }
 
@@ -977,6 +1108,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'eaveYellow': roof('Yellow', true); break;
 
     case 'wall': {
+      if (istGastWand()) { gastWand(false); outline((n) => !isBuilding(n)); break; }
       if (fx.mittelalter && volkWand(false)) { outline((n) => !isBuilding(n)); break; }
       if (fx.mittelalter) {                                          // Fachwerk mit Fensterläden, nachts warmes Licht
         maWand(false);
@@ -1008,6 +1140,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
 
     case 'door':
+      if (istGastWand()) { gastWand(true); outline((n) => !isBuilding(n)); break; }
       if (fx.mittelalter && volkWand(true)) { outline((n) => !isBuilding(n)); break; }
       if (fx.mittelalter) {                                          // Bogentür aus Bohlen mit Eisenbändern und Laterne
         maWand(true);
@@ -1163,7 +1296,12 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       if ((tx + ty) % 2 === 0) { r(6, 5, 4, 3, '#fdfaf2'); r(7, 5, 2, 1, '#e85050'); }   // Teller / Vase
       break;
     }
-    case 'tv': {                                                     // Fernseher auf Schränkchen
+    case 'tv': case 'stove': case 'sofa':                            // Mittelalter: Truhe, Kamin, Holzbank statt Fernseher, Herd, Sofa
+      if (fx.mittelalter) { drawTile(ctx, { tv: 'schatztruhe', stove: 'kamin', sofa: 'parkbank' }[name], ox, oy, T, tx, ty, time, fx, nb); break; }
+      if (name === 'stove') { drawTile(ctx, 'herdAlt', ox, oy, T, tx, ty, time, fx, nb); break; }
+      if (name === 'sofa') { drawTile(ctx, 'sofaAlt', ox, oy, T, tx, ty, time, fx, nb); break; }
+    // falls through
+    case 'tvAlt': {                                                  // Fernseher auf Schränkchen
       floorTile();
       r(1, 9, 14, 7, OUT); r(2, 10, 12, 5, '#8a5a32'); r(2, 10, 12, 1, '#b07a48');
       r(2, 1, 12, 9, OUT); r(3, 2, 10, 7, '#2a2a3c');
@@ -1171,7 +1309,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(7, 0, 1, 1, OUT); r(9, 0, 1, 1, OUT);                         // Antenne
       break;
     }
-    case 'stove': {                                                  // Herd mit zwei Platten und Topf
+    case 'herdAlt': {                                                // Herd mit zwei Platten und Topf
       floorTile();
       r(1, 2, 14, 14, OUT); r(2, 3, 12, 12, '#e8e8f0'); r(2, 3, 12, 1, '#ffffff');
       r(3, 4, 4, 3, '#3a3a4a'); r(9, 4, 4, 3, '#3a3a4a');
@@ -1179,7 +1317,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
       r(3, 9, 10, 5, '#c8c8d4'); r(4, 10, 8, 1, '#9a9aac');           // Ofentür
       break;
     }
-    case 'sofa': {                                                   // Sofa von vorn: Lehne, Kissen, Armlehnen
+    case 'sofaAlt': {                                                // Sofa von vorn: Lehne, Kissen, Armlehnen
       floorTile();
       r(0, 14, 16, 2, 'rgba(40,30,20,0.18)');
       r(0, 3, 16, 12, OUT);
@@ -1224,7 +1362,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
     case 'rock': {                                                   // Fels: dunkle Masse, oben eine helle Kante, unten eine Felswand mit Rissen
       const isR = (n) => n === 'rock' || n === 'crystal' || n === null;      // außerhalb der Karte zählt als Fels
-      const F = fx.hoehle?.fels ?? FELS_STANDARD;
+      const F = fx.hoehle?.fels ?? fx.fels ?? FELS_STANDARD;
       const up = isR(nb(0, -1)), dn = isR(nb(0, 1)), lf = isR(nb(-1, 0)), rt = isR(nb(1, 0));
       r(0, 0, 16, 16, F[0]);
       r(1 + pick(5, 2), 2 + pick(5, 5), 6, 4, F[1]);                   // Buckel
@@ -1248,11 +1386,15 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
         r(0, 15, 16, 1, OUT);
       }
       if (fx.hoehle) hoehlenWand(up, dn);
+      if (!up && fx.schneeDecke && !fx.hoehle) {                     // Schneekappe auf dem Grat
+        r(0, 0, 16, 3, '#f4faff'); r(0, 3, 16, 1, '#c8d4e8');
+        for (let x = 1; x < 15; x += 4) r(x + pick(2, x), 3, 2, 1 + ((h >> x) & 1), '#e4ecfa');
+      }
       if (!lf) { r(0, 0, 1, 16, OUT); r(1, up ? 0 : 3, 1, dn ? 16 : 6, F[4]); }
       if (!rt) { r(15, 0, 1, 16, OUT); r(14, up ? 0 : 3, 1, dn ? 16 : 6, F[10]); }
       // Runde Außenecken (Platin-Optik): Boden der Umgebung als Viertelkreis, dunkler Umriss entlang des Bogens
       const eckeFels = (cx, cy) => {
-        const bf = (n) => (n === 'caveFloor' && fx.hoehle ? fx.hoehle.boden[0] : BODEN_FARBE[n]);
+        const bf = (n) => (n === 'caveFloor' && fx.hoehle ? fx.hoehle.boden[0] : bodenFarbe(n));
         const farbe = bf(nb(cx, 0)) ?? bf(nb(0, cy)) ?? bf(groundName()) ?? BODEN_FARBE.grass;
         ECKE.forEach((w, i) => {
           const y = cy < 0 ? i : 15 - i;

@@ -1,7 +1,7 @@
 # Runenhain (früher Pokémon Night)
 
-Eigenes Monster-Sammelspiel im GBA-Pixel-Look als Webspiel fürs iPhone.
-Eigene Monster, eigene Story.
+Düsteres Abenteuer im GBA-Pixel-Look als Webspiel fürs iPhone: Krieger oder Magier, das Letzte Geläut,
+Untote, Orks, Elben und Zwerge. Eigene Welt, eigene Story, allein oder zu zweit.
 
 ## Steuerung
 
@@ -16,6 +16,16 @@ Hochformat ist das Hauptlayout, Querformat funktioniert auch.
 Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 Sekunden).
 
 ## Spielablauf (aktueller Stand)
+
+- Du startest im eigenen **Heimatdorf** (bauen, Tiere, Haus) und reist durch das Dungeonportal und die Weltkarte.
+- Im Abenteuer kämpfst du direkt auf der Karte (Waffen, Zauber, Fähigkeiten beim Schmied und Zauberer).
+- **Gasthäuser** heilen deine Herzen; dort wachst du nach dem Umfallen auf.
+- Die Geschichte „Das Letzte Geläut“ läuft in neun Akten mit Story-Bossen (`data/story/geschichte.js`, `data/story/akte.js`).
+- Nachts und in Höhlen ist es finster, Rastfeuer und Laternen geben Licht.
+
+## Entwicklungs-Tagebuch
+
+Die Punkte 1 bis 33 stammen noch aus der Monster-Zeit (das Monster-System ist seit Punkt 146 gelöscht).
 
 1. Im Startdorf stehen drei Podeste: Feuer, Wasser, Pflanze. Mit A nimmst du dein erstes Monster (endgültig!) und bekommst 5 Fangsteine, 2 Heiltränke und 300 Münzen.
 2. Im hohen Gras, im Flüsterwald und in der Kristallhöhle tauchen wilde Monster auf.
@@ -159,10 +169,11 @@ Der Spielstand wird automatisch gespeichert (beim Verlassen der App und alle 5 S
 143. **Fünf Prüfer, Runde 1** (Geschichte, Balance, Code, iPhone, Weltbuch): Lichtkreis sitzt jetzt auf der Figur (rechnete mit der Menü-Feldgröße), Dunkelheit in 1/16 der Pixel und auf normaler Zeichenfläche (schneller, auch auf älteren iPhones), weniger doppelte Finsternis. Rastfeuer fragt erst nach, Beute am Boden bleibt liegen, Wächter erholen sich am Feuer und mit der Zeit. Eliten kommen nach dem Sieg erst im nächsten Abschnitt wieder (höchstens 1 am Tag, 2 nachts), Zauberkugeln treffen jeden Gegner nur einmal je Zauber, Kombo-Herzen nur bis Weltstufe 2, Truhen geben etwa halb so viele Münzen, Wächter-Leben passt zum Akt, der Glockenherr hält länger. Glockenschlag mit Vorwarnung, nicht im Bosskampf oder Menü, Tote 4 bis 7 Felder weit. Geschichte: Fähre zur Grauinsel folgt der Szene in Salzbucht, Thurzak und der Glockenherr erscheinen gleich nach ihrer Szene, Szenen gelten auch auf verlängerten Routen, Texte an das Spielskript angepasst (Mirra Nebelhand, Bertram und Kasimir, das Große Geläut in Reifhammer, Merit). Bosse geben Enterhaken, Zwergenhacke, Stilleband, Seelenlaterne, Kriegstrommel und legendäre Waffen. Text antippen blättert weiter.
 144. **Neuer Look und kleine Filme** (`src/world/draw.js`, `src/world/leute.js`, `src/world/film.js`, `data/story/filme.js`): Bäume schweben nicht mehr (der Stamm reicht bis unter die Krone, mit Wurzeln, Schatten und Blümchen), Laubkronen mit Blätterbüscheln. Im Abenteuer sind die Häuser alte Dorfhäuser: Fachwerk mit Feldstein-Sockel, Fensterläden und Blumenkästen, Stroh-, Moos-, Schiefer- und Tonschindeln, Firstbalken, Schornstein mit Rauch, Bogentür mit Eisenbändern und Laterne; nachts leuchten Fenster und Laternen warm. Die Bewohner tragen alte Kleider (Bürger, Bäuerinnen, Wachen mit Helm und Waffenrock, Alte mit Kapuze, Händler, Mönche in Kutten, Heilerinnen, Kinder, Ritter mit Umhang, je drei Farben), blinzeln, schauen sich um, schlendern durchs Dorf und drehen sich zu dir, wenn du nahe kommst. **Filmsequenzen** mit Kinobalken: Figuren laufen, drehen sich, zeigen „!“, „?“, „♥“ oder „♪“, steigen aus dem Boden oder verpuffen, die Kamera schwenkt, das Bild bebt und blitzt, große Akt-Titel in Gold. Das Erntefest mit Feuer, Fiedler und der Nacht der Knochen, Akt I mit Rhea, Bosko, Brigga und Kettel, jeder Akt II–IX beginnt mit seinem Titel, vor jedem Story-Boss bebt die Erde. **Zu zweit:** Löst einer eine Story-Szene aus, sieht der andere am selben Ort sie mit und kommt in der Geschichte genauso weiter. Werkzeug: `tools/grafik-probe.html` malt jede Karte groß wie im Spiel (`?karte=startdorf&phase=nacht&looks=1`). Tests: `tests/film.test.js`.
 145. **Jede Gegend anders, Völker und Zufalls-Dungeon** (`src/world/kartenstil.js`, `src/abenteuer/dungeongen.js`, `data/maps/stimmung.js`): Orks wohnen in Fellzelten mit Stangen, Schädeln, roter Hand und Fackeln (Rußberge und alle Orklager), Elben unter lebenden Laubdächern mit Silberholz, Ranken und blauem Elbenlicht im Düsterwald, Zwerge in Steinhäusern mit Runentüren und Essenglut hoch in den Bergen, wo alles verschneit ist (Schnee auf Dächern, Bäumen und Wiesen). Die Bewohner sehen aus wie ihr Volk (Orks mit Hauern, Elben mit spitzen Ohren, kleine Zwerge mit Bart). Zerstörte Orte laut Weltbuch sind verlassen: Löcher im Dach, vernagelte Fenster, Ruß, kein Rauch, graue Stimmung. Jede Gegend hat ihre Luft: fallende Blätter bei den Elben, Asche bei den Orks und auf den Totenfeldern, Schneeflocken in den Bergen, Sporen und dichter Nebel im Moor, Gischt an der Küste. Höhlen je Gegend: Spinnennetze und Knochen, Pfützen und Tropfen, Erzadern, Eiszapfen und Raureif, leuchtende Pilze, glühende Risse; Tropfsteine, Kristallgruppen und **Wandfackeln, die wirklich Licht ins Dunkel bringen**. Zu zweit trägt auch der andere Licht. **Dungeon:** Jeder Lauf würfelt die Kammern 1–4 und 6–9 neu (Säulen, Lavaseen, Abgründe mit Brücken, Runenkreise, Labyrinthe, Grüfte, Kreuzgänge, Inseln), jede Kammer gehört einem Monstervolk (Untote, Spinnen, Wölfe, Orks mit Goblins, Seherzirkel, Schatzhort) mit Eliten, tiefer mehr und stärker. Zu zweit sehen beide dieselben Kammern (die Zahl des Laufs kommt mit der Position). **Druckplatten:** beide zugleich gedrückt (zu zweit je einer, allein in 5 Sekunden nacheinander) öffnet eine Geheimtruhe mit Beute wie zwei Kammern tiefer. In den Akten II–IX kommen die Sprecher zu dir gelaufen, und vor jedem Story-Boss steigt er vor dir aus dem Boden. Tests: `tests/dungeongen.test.js`.
-12. **Box:** Am PC im Pflegehaus (links oben) öffnet sich die Box wie im Vorbild: Infofeld mit Monster-Daten, Reiter, Banner mit Box-Nummer und eine Wiese mit 30 Plätzen pro Box. Mit dem Steuerkreuz bewegst du den Zeiger, am Rand blätterst du zur nächsten Box, mit A wählst du: ins Team holen, in die Box lagern oder tauschen. Ein kampffähiges Monster bleibt immer im Team. Gefangene Monster landen bei vollem Team automatisch in der Box.
-13. START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
+146. **Ohne Monster, mit Gasthäusern und geschmückter Welt** (`src/world/gasthaus.js`, `src/world/zierde.js`, `src/world/zierdebild.js`, `src/world/einrichten.js`): Das alte Monster-System ist ganz gelöscht (Kämpfe, Team, Box, Dex, Fusion, Safari, Kampfturm, Entwicklungen; Ordner `src/battle`, `src/monsters`, `data/monsters`, `data/moves`, `data/types`). Alte Spielstände verlieren nur die Monster-Sachen im Beutel (`alteSachenRaus` in `data/items/items.js`); Heiltrank, Kraftelixier und Lebenssaft heilen Herzen, der Juwelier verkauft Edelsteine. Aus den 16 Pflegehäusern sind **Gasthäuser** geworden: Blockhaus mit Steinsockel, Fachwerk-Obergeschoss mit Lichterkette, steiles Ziegeldach mit Gaube und Schornstein, Wirtshausschild mit Krug, nachts leuchtende Fenster. Innen Tresen, Fässer, Kamin, Tische und Gäste aus dem Volk des Ortes, oben Gästezimmer mit Betten (Treppe). Jedes heißt anders (z. B. „Zum Goldenen Krug“, „Halle der Tiefen Krüge“, „Herberge Silberblatt“, „Rauchhalle“). **Schmücker:** Jeder Ort bekommt ein eigenes Thema (Rosengarten, Marktflecken, Laternenstadt, Heldenplatz, Obstgärten, Sternenhain, Kristallgrund, Silberlaub, Schmiedeviertel, Steinhallen, Kristallmine, Kriegslager, Knochenhof), Menschen und Elben einen 3x3-**Prunkbrunnen** auf gepflastertem Platz (Elben: Marmor, Mondstein und leuchtendes Wasser). Neue Stücke: Elbenlampe, Mondblumen, Elbenstatue, Feuerschale, Zwergenstatue, Erzlore, Blumenkübel, Parkbank, Knochenpfahl. Wildnis und Höhlen bekommen Felsen, Stümpfe, Kristalle und was das Volk dort lässt. Nichts versperrt einen Weg (alles steht frei mit Platz ringsum). Laternen, Feuerschalen und Lichterketten schneiden nachts Lichtkreise in die Dunkelheit; die Lichterkette im Heimatdorf ist nachts hell und tagsüber aus. Bei den Zwergen ist das hohe Gras bereifte Bergheide. Die 86 kleinen Wohnhäuser sind je Volk eingerichtet (Tapete, Boden, Möbel). Tests: `tests/gasthaus.test.js`, `tests/zierde.test.js`. Prüfbericht: `docs/pruefung-runde-2.md`.
+12. *(Monster-Zeit)* **Box:** Am PC im Pflegehaus (links oben) öffnet sich die Box wie im Vorbild: Infofeld mit Monster-Daten, Reiter, Banner mit Box-Nummer und eine Wiese mit 30 Plätzen pro Box. Mit dem Steuerkreuz bewegst du den Zeiger, am Rand blätterst du zur nächsten Box, mit A wählst du: ins Team holen, in die Box lagern oder tauschen. Ein kampffähiges Monster bleibt immer im Team. Gefangene Monster landen bei vollem Team automatisch in der Box.
+13. *(Monster-Zeit)* START-Menü: Team, Beutel, Speichern, Orden-Anzeige.
 
-Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht verloren.
+Beutel, Münzen, Waffen und Fortschritt stehen im Spielstand und gehen nicht verloren.
 
 ## Tests
 
@@ -170,7 +181,7 @@ Team, Box, Beutel, Münzen und Fortschritt stehen im Spielstand und gehen nicht 
 npm test
 ```
 
-Prüft die Kampf-Rechnung und spielt Kämpfe durch (Wechsel, Beutel, PP, Fangen, Heilung). Läuft im Terminal, ohne Browser.
+Prüft Karten, Wege, Geschichte, Abenteuer-Kämpfe, Gasthäuser, Zierde und Offline-Liste. Läuft im Terminal, ohne Browser.
 
 ## Offline und Icon
 
@@ -192,18 +203,16 @@ Dann im Browser `http://localhost:8080/public/index.html` öffnen.
 |---|---|
 | `public/` | Startseite (`index.html`), Manifest, Service Worker – alles, was der Browser direkt lädt |
 | `src/core/` | Spiel-Schleife, Eingabe (Touch), Speichern/Laden, Hilfsfunktionen |
-| `src/scenes/` | Bildschirme: Titel, Menü, Overworld, Kampf, … |
-| `src/world/` | Karte, Bewegung, NPCs, Fliegen, Tauchen |
-| `src/battle/` | Kampfsystem |
-| `src/monsters/` | Monster-Logik (Werte, Level, Entwicklung) |
-| `src/systems/fusion/` | Dauerhafte Fusion zweier Monster |
-| `src/systems/crafting/` | Crafting-System |
-| `src/systems/progress/` | Orden, Arenen, Liga, Story-Fortschritt |
+| `src/world/` | Karte, Bewegung, Zeichnen, Leute, Gasthäuser, Zierde, Licht |
+| `src/abenteuer/` | Abenteuer: Gegner, Waffen, Zauber, Akte, Dungeon |
+| `src/systems/` | Zeit, Quests, Chronik, Weltkarte, Beeren |
+| `src/dorf/` | Heimatdorf: bauen, Haus, Tiere, Arbeiter |
+| `src/online/` | Zusammen spielen (Supabase) |
 | `src/ui/` | Menüs, Textboxen, HUD |
-| `data/` | Reine Spieldaten (Monster, Attacken, Typen, Items, Karten, Story, Arenen) |
+| `data/` | Reine Spieldaten (Items, Karten, Story, Weltbuch, Gegner, Gasthäuser, Zierde) |
 | `assets/` | Grafiken, Tilesets, Schriften, Musik, Soundeffekte |
-| `docs/` | Spielidee, Story, Monsterliste, Smaragd-Analyse, Fusions-Konzept, Monster-System, Welt-Layout (Karten-Netz mit Sperren und Rückwegen) |
-| `tools/` | Hilfsskripte (z. B. Sprites bauen) |
+| `docs/` | Weltbuch, Spielskript, Story, Art-Direktion, Smaragd-Analyse, Welt-Layout, Prüfberichte |
+| `tools/` | Icons (`make-icons.py`), Grafik-Probe, Welt-Galerie |
 | `tests/` | Tests |
 
 Grundregel: **Daten** (`data/`) und **Logik** (`src/`) bleiben getrennt.

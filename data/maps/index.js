@@ -40,7 +40,7 @@ import liga_3 from './liga_3.js';
 import liga_4 from './liga_4.js';
 import liga_5 from './liga_5.js';
 import { SPAET_INNEN } from './innen-spaet.js';
-import { STORY_NPCS as MONSTER_NPCS, STORY_EVENTS as MONSTER_EVENTS } from '../story/story.js';
+import { STORY_NPCS as MONSTER_NPCS } from '../story/story.js';   // alte Figurenplätze (für die Rastfeuer-Suche)
 import { GESCHICHTE_NPCS, GESCHICHTE_EVENTS as PROLOG_AKT1, GESCHICHTE_BOSS_ORTE as BOSS_ORTE_AKT1, GESCHICHTE_BOSSE } from '../story/geschichte.js';
 import { akteBauen } from '../../src/abenteuer/akte.js';
 import { AKT_ORTE } from '../story/akte.js';
@@ -53,6 +53,9 @@ import steinhaendler from './steinhaendler.js';
 import schlafkammer from './schlafkammer.js';
 import { withUmwelt, mitFunden } from './umwelt.js';
 import { belebe } from '../../src/world/leben.js';
+import { baueGasthaeuser } from '../../src/world/gasthaus.js';
+import { schmueckeAlle } from '../../src/world/zierde.js';
+import { richteAlleEin } from '../../src/world/einrichten.js';
 import { ORTE } from './orte.js';
 import { baueOrte, findeAnschluss } from '../../src/world/ortbau.js';
 import { WILDNISSE } from './wildnis.js';
@@ -64,7 +67,6 @@ import { ORT_GEBER } from '../../src/systems/quests/quests-orte.js';
 import { RHEA_SPUR } from '../story/rhea-spur.js';
 import { CHRONISTEN, mitWahrzeichen } from '../../src/systems/chronik/chronik.js';
 import { STADTHAEUSER, ROUTENHAEUSER, DORFHAEUSER } from './stadthaeuser.js';
-import { MIT_MONSTERN } from '../spielmodus.js';
 import { benenneUm } from '../../src/abenteuer/welt.js';
 import { verdichteStaedte } from '../../src/world/verdichten.js';
 
@@ -76,9 +78,9 @@ const GESCHICHTE_EVENTS = { ...PROLOG_AKT1 };
 for (const [k, l] of Object.entries(AKTE_2_BIS_9.events)) GESCHICHTE_EVENTS[k] = [...(GESCHICHTE_EVENTS[k] ?? []), ...l];
 const GESCHICHTE_BOSS_ORTE = { ...BOSS_ORTE_AKT1, ...AKTE_2_BIS_9.bossOrte };
 /** Lohn der Story-Bosse (src/core/game.js onBoss). */
-export const STORY_BOSSE = MIT_MONSTERN ? {} : { ...GESCHICHTE_BOSSE, ...AKTE_2_BIS_9.bosse };
-export const STORY_NPCS = MIT_MONSTERN ? MONSTER_NPCS : GESCHICHTE_NPCS;          // Abenteuer: die neue Geschichte (data/story/geschichte.js)
-export const STORY_EVENTS = MIT_MONSTERN ? MONSTER_EVENTS : GESCHICHTE_EVENTS;
+export const STORY_BOSSE = { ...GESCHICHTE_BOSSE, ...AKTE_2_BIS_9.bosse };
+export const STORY_NPCS = GESCHICHTE_NPCS;          // die Geschichte (data/story/geschichte.js)
+export const STORY_EVENTS = GESCHICHTE_EVENTS;
 const QUEST_NPCS = questNpcs();                  // Nebenquest-Figuren (data/story/quests.js)
 
 export const MAPS = Object.fromEntries(
@@ -88,7 +90,7 @@ export const MAPS = Object.fromEntries(
     route5, nebelmoor, geisterturm, geisterturm_2, route6, aschendorf, perlinsel, frostpfad, frostzinne, frostheiligtum, wurzeltempel, windkamm_ruine, aeternum, kampfturm, nachtgipfel, liga_1, liga_2, liga_3, liga_4, liga_5,
     ...SPAET_INNEN, safari, safaritor, geheimbasis, steinhaendler, schlafkammer,
     ...ARENEN]                                   // ersetzen die alten Einheits-Arenen (gleiche IDs, spätere gewinnen)
-    .map((m) => (!MIT_MONSTERN && GESCHICHTE_BOSS_ORTE[m.id] && !m.boss ? { ...m, boss: GESCHICHTE_BOSS_ORTE[m.id] } : m))   // Story-Bosse (Spinnmutter Tessra …)
+    .map((m) => (GESCHICHTE_BOSS_ORTE[m.id] && !m.boss ? { ...m, boss: GESCHICHTE_BOSS_ORTE[m.id] } : m))   // Story-Bosse (Spinnmutter Tessra …)
     .map((m) => [m.id, { ...m, npcs: [...(m.npcs ?? []), ...(STORY_NPCS[m.id] ?? []), ...(QUEST_NPCS[m.id] ?? [])], events: [...(m.events ?? []), ...(STORY_EVENTS[m.id] ?? [])] }]),
 );
 // Klima, Nacht-Monster und Beerenbüsche (data/maps/umwelt.js)
@@ -129,6 +131,9 @@ for (const w of Object.values(MAPS.boenhof?.warps ?? {})) if (w.map === 'windkam
 // Einwohner, die herumlaufen (data/story/dorfleben.js, Plätze: src/world/leben.js)
 for (const id of Object.keys(MAPS)) MAPS[id] = belebe(MAPS[id]);
 
+// Aus den Pflegehäusern werden Gasthäuser mit Obergeschoss (data/maps/gasthaus.js, Bauplan: src/world/gasthaus.js)
+export const GASTHAEUSER = baueGasthaeuser(MAPS);
+
 // Türen der Städte führen zum Eingang der neuen Arenen (jede Arena legt ihren Eingang selbst fest)
 for (const m of Object.values(MAPS)) {
   for (const [key, w] of Object.entries(m.warps ?? {})) {
@@ -146,9 +151,9 @@ for (const [id, evs] of Object.entries(STORY_EVENTS)) {
   const npcs = (STORY_NPCS[id] ?? []).filter((n) => !(m.npcs ?? []).some((x) => x.x === n.x && x.y === n.y && x.look === n.look));
   if (fehlt.length || npcs.length) MAPS[id] = { ...m, events: [...(m.events ?? []), ...fehlt], npcs: [...(m.npcs ?? []), ...npcs] };
 }
-if (!MIT_MONSTERN) for (const [id, b] of Object.entries(GESCHICHTE_BOSS_ORTE)) if (MAPS[id] && !MAPS[id].boss) MAPS[id] = { ...MAPS[id], boss: b };   // Story-Bosse auch auf spät gebauten Karten
+for (const [id, b] of Object.entries(GESCHICHTE_BOSS_ORTE)) if (MAPS[id] && !MAPS[id].boss) MAPS[id] = { ...MAPS[id], boss: b };   // Story-Bosse auch auf spät gebauten Karten
 // Rastfeuer in der Wildnis (Weltbuch 6b): rasten heilt, die Gegner kehren zurück (src/world/licht.js)
-if (!MIT_MONSTERN) {                                                   // Sperren und Schilder, die der neuen Geschichte folgen
+{                                                                      // Sperren und Schilder, die der neuen Geschichte folgen
   for (const [id, o] of Object.entries(AKT_ORTE)) {
     const m = MAPS[id];
     if (!m) continue;
@@ -158,7 +163,12 @@ if (!MIT_MONSTERN) {                                                   // Sperre
     MAPS[id] = { ...m, warps, npcs, interact: { ...m.interact, ...o.interact } };
   }
 }
-export const RASTFEUER = MIT_MONSTERN ? {} : setzeRastfeuer(MAPS, MONSTER_NPCS);
-export const UMBENANNT = MIT_MONSTERN ? [] : benenneUm(MAPS);
+export const RASTFEUER = setzeRastfeuer(MAPS, MONSTER_NPCS);
+export const UMBENANNT = benenneUm(MAPS);
+
+// Zierde je Volk und Ort: Brunnen, Laternen, Büsche, Felsen ... (data/maps/zierde.js, Bauplan: src/world/zierde.js)
+export const ZIERDE = schmueckeAlle(MAPS);
+// Kleine Wohnhäuser möblieren, je Volk (data/maps/einrichtung.js, Bauplan: src/world/einrichten.js)
+export const EINGERICHTET = richteAlleEin(MAPS);
 
 export const START_MAP = MAPS.startdorf;

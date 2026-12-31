@@ -271,4 +271,15 @@ export const TILE_INFO = {
   'ǚ': { name: 'eaveRedWeizen', solid: true },
   'ǘ': { name: 'eaveYellowBrot', solid: true },
   'ǖ': { name: 'eaveStoneAmboss', solid: true },                    // verschlossene Tür: A mit einem kleinen Schlüssel öffnet sie                         // Leiter in der Höhle (Tür zum anderen Stockwerk)           // Beerenbusch: A pflückt, nach einer Weile wachsen neue                         // Perlenvorhang
+  // Zierde der Welt (data/maps/zierde.js, Bilder: src/world/zierdebild.js)
+  'Φ': { name: 'prunkbrunnen', solid: true },                   // Prunkbrunnen, 3x3 Felder, Mitte der Zufluchten
+  'λ': { name: 'elbenlampe', solid: true },                     // silberne Laterne der Elben mit Mondsteinkugel
+  'ν': { name: 'mondblumen', solid: false },                    // leuchtende Mondblumen (begehbar)
+  'ψ': { name: 'elbenstatue', solid: true },
+  'β': { name: 'kohlebecken', solid: true },                    // Feuerschale der Zwerge
+  'ζ': { name: 'zwergenstatue', solid: true },
+  'ε': { name: 'erzlore', solid: true },                        // Grubenwagen voller Erz
+  'θ': { name: 'blumenkuebel', solid: true },
+  'η': { name: 'parkbank', solid: true },
+  'ω': { name: 'knochenpfahl', solid: true },                   // Kriegspfahl der Orks
 };

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { MAPS, ORTE_FEHLEND } from '../data/maps/index.js';
 import { ORTE, trainerId } from '../data/maps/orte.js';
 import { TRAINERS } from '../data/trainers/trainers.js';
-import { MONSTERS } from '../src/monsters/registry.js';
 
 test('Alle Orte konnten angeschlossen werden', () => {
   assert.deepEqual(ORTE_FEHLEND, []);
@@ -24,14 +23,6 @@ test('Jeder Ort ist von seiner Eltern-Karte aus betretbar und hat einen Rückweg
     assert.ok(hin, `${o.eltern} hat keinen Ausgang nach ${o.id}`);
     const zurueck = Object.values(MAPS[o.id].warps).find((w) => w.map === o.eltern);
     assert.ok(zurueck, `${o.id} hat keinen Rückweg`);
-  }
-});
-
-test('Jeder Trainer und jede Art der neuen Orte gibt es', () => {
-  for (const o of ORTE) {
-    for (const a of o.arten) assert.ok(MONSTERS[a], `Art ${a} (${o.id}) gibt es nicht`);
-    for (const n of MAPS[o.id].npcs.filter((x) => x.trainer)) assert.ok(TRAINERS[n.trainer], `Trainer ${n.trainer} fehlt`);
-    assert.ok(TRAINERS[trainerId(o, 0)]);
   }
 });
 

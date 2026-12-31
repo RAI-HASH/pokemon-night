@@ -16,7 +16,7 @@ export default {
     '#.....HHDH....HHDH.....#',
     '#.YYYY..,.......,......#',
     '#.yyyy..,.......,......#',
-    '#.HHDH..,..S....,.SPPP.#',
+    '#.HHDH..,..S....,.Sθηθ.#',
     '#...,...,..............#',
     '#,,,,,,,,,,,,,,,,,,,,,,,',
     '#...........,..........#',
@@ -43,11 +43,8 @@ export default {
   // Texte und Aktionen, wenn man mit A davor steht. Schlüssel: "x,y" des Feldes.
   interact: {
     '11,7': ['Willkommen in Startdorf!', 'Mit B kannst du rennen. Mit A sprichst du mit Dingen und Leuten.',
-      'Grünes Dach: Pflegehaus. Blaues Dach: Laden.', 'Im Osten beginnt der Flüsterwald, im Süden liegt Kristallstadt.'],
-    '18,7': ['Drei alte Kugeln liegen auf dem Tisch.', 'Sie warten auf jemanden, der ihr Geheimnis kennt.'],
-    '19,7': { give: 'glimmo' },
-    '20,7': { give: 'tropfi' },
-    '21,7': { give: 'laubi' },
+      'Am Krug-Schild erkennst du das Gasthaus, am blauen Dach den Laden.', 'Im Osten beginnt der Flüsterwald, im Süden liegt Kristallstadt.'],
+    '18,7': ['Der Dorfplatz.', 'Hier wird jedes Jahr das Erntefest gefeiert.'],
     '20,17': { portal: true },                // Portal ins Heimatdorf
   },
 

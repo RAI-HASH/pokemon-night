@@ -22,9 +22,9 @@ const CORRIDOR = 6;                // Spalte des senkrechten Weges (Ausgang oben
 const GEGENSEITE = { n: 's', s: 'n', w: 'e', e: 'w' };
 
 const ITEMS = {
-  niedrig: ['heiltrank', 'gegengift', 'heilbeere'],
-  mittel: ['kraftelixier', 'saftbeere', 'brandsalbe', 'weckglocke'],
-  hoch: ['lebenssaft', 'hyperheiler', 'klarbeere'],
+  niedrig: ['heiltrank', 'heiltrank', 'heiltrank'],
+  mittel: ['kraftelixier', 'kraftelixier', 'heiltrank', 'heiltrank'],
+  hoch: ['lebenssaft', 'kraftelixier', 'heiltrank'],
 };
 const HAUS_LOOKS = ['granny', 'dame', 'kind', 'bauer', 'gelehrte', 'wanderer'];
 

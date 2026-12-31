@@ -9,7 +9,7 @@ export const BERRY_REGROW_MINUTES = 30;
 export function berryAt(mapId, x, y) {
   const key = `${mapId}:${x},${y}`;
   const r = hash01(key, 7);
-  const id = r < 0.5 ? 'heilbeere' : r < 0.8 ? 'klarbeere' : 'saftbeere';
+  const id = r < 0.5 ? 'heiltrank' : r < 0.8 ? 'heiltrank' : 'kraftelixier';
   return { key, id, n: 1 + Math.floor(hash01(key, 11) * 3) };
 }
 

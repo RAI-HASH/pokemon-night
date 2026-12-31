@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHRONIKEN, CHRONIK_IDS, CHRONISTEN, freigeschaltet, gehoert, sprich, sprichUndBuche, fortschritt } from '../src/systems/chronik/chronik.js';
 import { DORF_CHRONIK, STADT_CHRONIK } from '../data/story/chroniken.js';
-import { ORTE, trainerId } from '../data/maps/orte.js';
+import { ORTE } from '../data/maps/orte.js';
 import { ORT_GEBER } from '../src/systems/quests/quests-orte.js';
 import { MAPS } from '../data/maps/index.js';
 import { ITEMS } from '../data/items/items.js';
@@ -65,15 +65,16 @@ test('Dorf-Chronik: Kapitel schalten nacheinander frei, das Geschenk gibt es gen
   r = sprichUndBuche(id, st);                                           // nichts Neues: nur ein Hinweis
   assert.equal(gehoert(id, st.flags), 1);
   assert.ok(r.lines.join(' ').includes('Hilf erst'));
+  const alle = ORT_GEBER.filter((g) => g.ort === id).flatMap((g) => g.quests);
   for (const q of geber.quests) st.flags.quests[q] = 'done';
-  assert.equal(freigeschaltet(id, st.flags), 2);
   sprichUndBuche(id, st);
-  assert.equal(gehoert(id, st.flags), 2);
-  sprichUndBuche(id, st);                                               // Dorf-Trainer fehlt noch
-  assert.equal(gehoert(id, st.flags), 2);
-  assert.ok(sprich(id, st.flags).lines.join(' ').includes('Trainer'));
-  st.flags.defeated[trainerId(CHRONIKEN[id].ort, 0)] = true;
+  if (alle.some((q) => st.flags.quests[q] !== 'done')) {               // weitere Aufträge im Ort: das letzte Kapitel wartet noch
+    assert.equal(gehoert(id, st.flags), 2);
+    assert.ok(sprich(id, st.flags).lines.join(' ').includes('Hilf erst'));
+    for (const q of alle) st.flags.quests[q] = 'done';
+  }
   r = sprichUndBuche(id, st);
+  if (gehoert(id, st.flags) === 2) r = sprichUndBuche(id, st);
   assert.equal(r.gehoert, 3);
   assert.ok(r.geschenk && st.money > 0 && Object.keys(st.items).length > 0, 'Geschenk fehlt');
   const geld = st.money;
@@ -84,11 +85,11 @@ test('Dorf-Chronik: Kapitel schalten nacheinander frei, das Geschenk gibt es gen
   assert.equal(JSON.stringify(st.items), items, 'Geschenk darf nicht doppelt kommen');
 });
 
-test('Nach dem Sieg über Aeon erzählt der Chronist den Nachspiel-Satz', () => {
+test('Nach dem Glockenherrn erzählt der Chronist den Nachspiel-Satz', () => {
   const st = neu();
   st.flags.chronik.birkenau = 3;
   assert.ok(!sprich('birkenau', st.flags).lines.join(' ').includes(CHRONIKEN.birkenau.danach[0]));
-  st.flags.defeated.aeon = true;
+  st.flags.set = { glockenherr_boss: true };
   assert.ok(sprich('birkenau', st.flags).lines.join(' ').includes(CHRONIKEN.birkenau.danach[0]));
 });
 
@@ -100,11 +101,10 @@ test('Alle Geschenke bestehen aus echten Gegenständen, alle Chroniken lassen si
     const total = c.kapitel.length;
     for (let i = 0; i < total; i++) {
       for (let n = 0; n < 3; n++) sprichUndBuche(o.id, st);              // bei Bedarf mehrfach sprechen
-      assert.equal(gehoert(o.id, st.flags), i + 1, `${o.id}: Kapitel ${i + 1} wurde nicht erzählt`);
+      assert.ok(gehoert(o.id, st.flags) >= i + 1, `${o.id}: Kapitel ${i + 1} wurde nicht erzählt`);   // sind mehrere frei, erzählt er sie zusammen
       // nächste Bedingung erfüllen
       const next = c.cond[i + 1];
       if (next?.quests) for (const q of next.quests) st.flags.quests[q] = 'done';
-      if (next?.trainer) for (const t of next.trainer) st.flags.defeated[t] = true;
     }
     assert.equal(gehoert(o.id, st.flags), total);
     assert.ok(st.money > 0, `${o.id}: kein Geschenk`);
@@ -116,7 +116,7 @@ test('Alle Geschenke bestehen aus echten Gegenständen, alle Chroniken lassen si
 test('Stadt-Chroniken: vier Kapitel, größere Geschenke, Wahrzeichen steht auf dem Ortsschild', () => {
   for (const o of ORTE.filter((x) => x.typ === 'stadt')) {
     const c = CHRONIKEN[o.id];
-    assert.ok(c.geschenk.items.goldstein >= 1 && c.geschenk.money >= 80 * o.lv);
+    assert.ok(c.geschenk.items.edel_saphir >= 1 && c.geschenk.money >= 80 * o.lv);
     const name = WELT[o.id]?.name ?? o.schild[0];                              // im Abenteuer heißen die Orte wie im Weltbuch
     const schild = Object.values(MAPS[o.id].interact).find((e) => Array.isArray(e) && e[0] === name);
     assert.ok(schild.some((z) => z.startsWith('Sehenswert: ')), `${o.id}: Wahrzeichen nicht am Schild`);
@@ -126,14 +126,12 @@ test('Stadt-Chroniken: vier Kapitel, größere Geschenke, Wahrzeichen steht auf 
   assert.ok(!dorfschild.some((z) => z.startsWith('Sehenswert')));
 });
 
-test('Fortschritt für die Weltkarte: Aufgaben, Trainer, Chronik und "komplett"', () => {
+test('Fortschritt für die Weltkarte: Aufgaben, Chronik und "komplett"', () => {
   const st = neu();
-  const o = CHRONIKEN.birkenau.ort;
   let f = fortschritt('birkenau', st.flags);
-  assert.deepEqual([f.quests[0], f.trainer[0], f.chronik[0], f.komplett], [0, 0, 0, false]);
+  assert.deepEqual([f.quests[0], f.chronik[0], f.komplett], [0, 0, false]);
   assert.ok(f.quests[1] >= 2);
   for (const g of ORT_GEBER.filter((x) => x.ort === 'birkenau')) for (const q of g.quests) st.flags.quests[q] = 'done';
-  st.flags.defeated[trainerId(o, 0)] = true;
   st.flags.chronik.birkenau = 3;
   f = fortschritt('birkenau', st.flags);
   assert.equal(f.komplett, true);
