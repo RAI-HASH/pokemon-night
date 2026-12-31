@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Runenhain – Grafik-Probe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #141826; color: #e8ecf8; font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 8px 12px; background: #1d2338; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input, button { font: inherit; background: #2b3354; color: #fff; border: 1px solid #445; border-radius: 4px; padding: 2px 6px; }
+  canvas { image-rendering: pixelated; display: block; margin: 8px auto; max-width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <b>Grafik-Probe</b>
+  Karte <select id="karte"></select>
+  x <input id="x" type="number" value="0" style="width:4em">
+  y <input id="y" type="number" value="0" style="width:4em">
+  Breite <input id="w" type="number" value="18" style="width:4em">
+  Höhe <input id="h" type="number" value="13" style="width:4em">
+  Feld <input id="t" type="number" value="40" style="width:4em">
+  <label><input id="leute" type="checkbox" checked> Bewohner</label>
+</header>
+<canvas id="c"></canvas>
+<script type="module">
+// Malt einen Ausschnitt einer echten Karte genau wie das Spiel (Boden zuerst, dann Figuren und Baumkronen nach Höhe sortiert).
+// Aufruf z. B. tools/grafik-probe.html?karte=startdorf&x=0&y=0&w=18&h=13
+import { MAPS } from '../data/maps/index.js';
+import { TILE_INFO } from '../data/maps/tiles.js';
+import { drawTile, drawPerson, MIT_KRONE, LOOKS } from '../src/world/draw.js';
+import { lookImAbenteuer, figurSeed } from '../src/world/leute.js';
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+for (const id of Object.keys(MAPS).sort()) $('karte').add(new Option(id, id));
+$('karte').value = q.get('karte') ?? 'startdorf';
+for (const k of ['x', 'y', 'w', 'h', 't']) if (q.has(k)) $(k).value = q.get(k);
+if (q.get('leute') === '0') $('leute').checked = false;
+
+const c = $('c'), ctx = c.getContext('2d');
+function bild(time) {
+  const map = MAPS[$('karte').value];
+  const X = +$('x').value, Y = +$('y').value, W = +$('w').value, H = +$('h').value, T = +$('t').value;
+  if (c.width !== W * T || c.height !== H * T) { c.width = W * T; c.height = H * T; }
+  ctx.imageSmoothingEnabled = false;
+  const at = (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name ?? null;
+  const fx = { abilities: {}, snowy: !!map.snowy, mittelalter: q.get('ma') !== '0', phase: q.get('phase') ?? 'tag' };
+  for (let y = Y; y < Y + H; y++) for (let x = X; x < X + W; x++) {
+    drawTile(ctx, at(x, y), (x - X) * T, (y - Y) * T, T, x, y, time, { ...fx, kronenSpaeter: true }, (dx, dy) => at(x + dx, y + dy));
+  }
+  const liste = [];
+  for (let y = Y; y <= Y + H; y++) for (let x = X; x < X + W; x++) {
+    const n = at(x, y);
+    if (MIT_KRONE.has(n)) liste.push({ y, draw: () => drawTile(ctx, n, (x - X) * T, (y - Y) * T, T, x, y, time, { ...fx, nurKrone: true }, (dx, dy) => at(x + dx, y + dy)) });
+  }
+  if ($('leute').checked) {
+    for (const n of map.npcs ?? []) {
+      const lauf = n.wander ? Math.sin(time + n.x) > 0.3 : false;
+      const look = fx.mittelalter ? lookImAbenteuer(n) : n.look ?? 'trainerBlue';
+      liste.push({ y: n.y, draw: () => drawPerson(ctx, (n.x - X) * T, (n.y - Y) * T, T, n.dir ?? 'down', look, Math.floor(time * 6), lauf, null, figurSeed(n)) });
+    }
+  }
+  liste.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+  if (q.get('looks') === '1') {                                     // alle Abenteuer-Looks in einer Reihe, in vier Richtungen
+    const arten = Object.keys(LOOKS).filter((k) => /\d$/.test(k));
+    ctx.fillStyle = '#6cc04a'; ctx.fillRect(0, 0, c.width, Math.ceil(arten.length / 12) * T * 4.4);
+    arten.forEach((k, i) => ['down', 'left', 'up', 'right'].forEach((d, j) => drawPerson(ctx, (i % 12) * T * 1.2, (Math.floor(i / 12) * 4 + j) * T * 1.1, T, d, k, Math.floor(time * 6), j === 1, null, i * 13 + 1)));
+  }
+}
+const schleife = (ms) => { bild(ms / 1000); requestAnimationFrame(schleife); };
+requestAnimationFrame(schleife);
+</script>
+</body>
+</html>

@@ -2,8 +2,21 @@
 // Jeder Schritt wartet auf den vorigen (Merker ev_<id>), der Boss auf den letzten Schritt, das Akt-Ende auf den Boss.
 
 import { AKTE } from '../../data/story/akte.js';
+import { ROEMISCH } from '../../data/story/filme.js';
 
 const GANZE_KARTE = { x: -9999, y: -9999, w: 99999, h: 99999 };   // bleibt die ganze Karte, auch wenn verlängerte Routen alles verschieben
+
+/**
+ * Kleine Filmsequenz zu einem Schritt: Der erste Schritt eines Akts zeigt den Akt-Titel (Kinobalken, goldene Schrift),
+ * vor dem Boss bebt die Erde und ein Ausrufezeichen springt dir über den Kopf. Sonst nur Text (null).
+ */
+export function filmFuerSchritt(a, i, bossHier) {
+  const titel = i === 0 ? [{ titel: `Akt ${ROEMISCH[a.akt] ?? a.akt}`, unter: a.name, dauer: 3.2 }] : [];
+  const boss = bossHier ? [{ beben: 0.9, zugleich: true }, { ton: 'boss' }, { emote: 'ich', zeichen: '!' }, { warte: 0.3 }] : [];
+  if (!titel.length && !boss.length) return null;
+  return [...titel, { sag: s(a, i) }, ...boss];
+}
+const s = (a, i) => a.schritte[i].lines;
 
 export function akteBauen(akte = AKTE) {
   const events = {}, bossOrte = {}, bosse = {};
@@ -12,7 +25,7 @@ export function akteBauen(akte = AKTE) {
     let vorher = a.start;
     a.schritte.forEach((s, i) => {
       const bossHier = i === a.schritte.length - 1 && s.karte === a.boss.karte;   // Boss auf derselben Karte: gleich nach der Szene erscheinen lassen
-      dazu(s.karte, { id: s.id, area: GANZE_KARTE, requires: { flag: vorher }, lines: s.lines, ...(i === 0 ? { akt: a.akt } : {}), ...(bossHier ? { danach: 'gegner' } : {}) });
+      dazu(s.karte, { id: s.id, area: GANZE_KARTE, requires: { flag: vorher }, lines: s.lines, ...(i === 0 ? { akt: a.akt } : {}), ...(bossHier ? { danach: 'gegner' } : {}), film: filmFuerSchritt(a, i, bossHier) });
       vorher = `ev_${s.id}`;
     });
     const b = a.boss;

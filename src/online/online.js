@@ -423,6 +423,12 @@ export class Online {
     this.kanal.send({ type: 'broadcast', event: 'kampf', payload: { a: art, m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id), ...daten } });
   }
 
+  /** Story-Szene gestartet: der andere am selben Ort erlebt sie mit (gemeinsame Geschichte). */
+  szeneSenden(id) {
+    if (!this.kanal || !this.zusammenHier()) return;
+    this.kanal.send({ type: 'broadcast', event: 'szene', payload: { id, m: ortKey(this.g.world.map.id, this.ich, this.partner?.user_id) } });
+  }
+
   /** Dungeon: Kammer leer gekämpft / eigene Schatztruhe geöffnet. */
   dgKlar(n) { if (this.kanal && this.partnerOnline) this.kanal.send({ type: 'broadcast', event: 'dg', payload: { a: 'klar', n } }); }
   dgTruhe(n) { if (this.kanal && this.partnerOnline) this.kanal.send({ type: 'broadcast', event: 'dg', payload: { a: 'truhe', n } }); }
@@ -482,6 +488,9 @@ export class Online {
     });
     k.on('broadcast', { event: 'gegnerweg' }, ({ payload }) => {        // der andere hat am selben Ort einen Gegner besiegt
       if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.abenteuer?.entfernen(this.g.world, payload.id);
+    });
+    k.on('broadcast', { event: 'szene' }, ({ payload }) => {             // der andere erlebt gerade eine Story-Szene hier: mitschauen
+      if (payload.m === ortKey(this.g.world.map.id, this.ich, this.partner?.user_id)) this.g.szeneVomFreund?.(payload.id);
     });
     k.on('broadcast', { event: 'kampf' }, ({ payload }) => this._kampf(payload));   // gleiche Gegner, gleiche Treffer (src/abenteuer/abenteuer.js)
     k.on('broadcast', { event: 'dg' }, ({ payload }) => {                 // Dungeon: Tor offen, Truhe des anderen offen

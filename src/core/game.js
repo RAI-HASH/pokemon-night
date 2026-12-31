@@ -23,6 +23,8 @@ import { FusionMenu } from '../ui/fusion-menu.js';
 import { BoxMenu } from '../ui/box-menu.js';
 import { MAX_PARTY } from '../systems/box/box.js';
 import { beep, jingle, klang, rumms } from './audio.js';
+import { Film } from '../world/film.js';
+import { FILME } from '../../data/story/filme.js';
 import { sceneFor } from '../battle/battle-scene.js';
 import { Battle } from '../battle/battle.js';
 import { pickEncounter } from '../battle/battle-logic.js';
@@ -330,6 +332,7 @@ export class Game {
     [...this.party, ...this.box].forEach(ensurePP);    // alte Monster bekommen ihre PP nachgetragen
     [...this.party, ...this.box].forEach((m) => { const vorher = maxHp(m); ensureAnlagen(m); if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + maxHp(m) - vorher); });   // ... und ihre Anlagen
 
+    this.film = this.film ?? new Film();                              // Zwischenszenen mit Kinobalken (src/world/film.js)
     this.world = new World(MAPS[map.id] ?? map, player);              // MAPS[...]: das Dorf kann sich beim Laden noch geändert haben (neue Portale)
     this._hookWorld();
     this.letzterOrt = istKartenOrt(this.world.map.id) ? this.world.map.id : null;   // beim Start kein Banner
@@ -413,6 +416,7 @@ export class Game {
     if (w.map?.fly || istKartenOrt(w.map?.id)) this.flags.visited[w.map.id] = true;
     w.onInteract = (entry) => this._interact(entry);
     w.abenteuer = this.abenteuer;
+    w.film = this.film;
     this.abenteuer?.neueKarte(w);
     w.onStep = (x, y) => this._onStep(x, y);
     w.can = (id) => (this.mitMonstern ? !!this.flags.abilities[id] : !ABENTEUER_SPERREN[id]);   // ohne Monster: Fähigkeiten gelten als vorhanden, außer den Abenteuer-Sperren (Büsche: Schwert)
@@ -424,6 +428,7 @@ export class Game {
     w.fx.berryReady = (x, y) => berryReady(this.flags, w.map.id, x, y, Date.now());   // Busch trägt Beeren?
     w.fx.feld = (x, y) => this.dorf.feldAn(w.map.id, x, y);   // Heimatdorf: was auf dem Acker wächst
     w.fx.stil = (x, y) => w.map.stil?.[`${x},${y}`];   // Heimatdorf: umgefärbte Wände, Zäune, Fahnen ...
+    w.fx.mittelalter = !MIT_MONSTERN;                       // Abenteuer: Fachwerkhäuser mit Schindel- und Strohdach (draw.js)
     w.fx.outfit = () => outfitVon(this.flags);   // Magier- oder Krieger-Outfit (Runenstein)
     w.fx.klasse = () => (this.flags.klasse === 'magier' ? 'magier' : 'krieger');   // Runenstein leuchtet in der Farbe deiner Klasse
     w.fx.innen = () => w.map.innen;                       // Haus von innen: Tapete, Boden, Regal, Fische
@@ -840,17 +845,58 @@ export class Game {
       if (ev.battle && this.flags.defeated[ev.battle]) continue;
       if (ev.battle && !this.mitMonstern) continue;                  // ohne Monster: keine Kampf-Szenen
       if (!this._bedingung(ev.requires)) continue;
-      this.flags.set[key] = true;
-      for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
-      this._geschichteLohn(ev);                                          // neue Geschichte: Akt, Gegenstände
-      this.dialog.open(ev.lines, () => {
-        if (ev.battle && !this.flags.defeated[ev.battle]) this._startTrainerBattle(ev.battle);
-        else { if (ev.danach === 'gegner') this.abenteuer?.neueKarte(this.world); this.save(); }
-      });
-      this.save();
+      this._eventStarten(ev);
+      this.online?.szeneSenden?.(ev.id);                                 // zu zweit: der andere schaut mit
       return true;
     }
     return false;
+  }
+
+  /** Spielt eine Story-Szene ab: Merker setzen, Lohn geben, Film oder Text, danach Kampf oder neue Gegner. */
+  _eventStarten(ev, zweiter = false) {
+    this.flags.set[`ev_${ev.id}`] = true;
+    for (const f of [ev.sets ?? []].flat()) this.flags.set[f] = true;
+    this._geschichteLohn(ev);                                          // neue Geschichte: Akt, Gegenstände
+    const danach = () => {
+      if (ev.battle && !this.flags.defeated[ev.battle]) this._startTrainerBattle(ev.battle);
+      else { if (ev.danach === 'gegner') this.abenteuer?.neueKarte(this.world); this.save(); }
+    };
+    const film = this.mitMonstern ? null : ev.film ?? FILME[ev.id];   // Abenteuer: kleine Filmsequenz statt nur Text
+    if (film) this.spieleFilm(film, danach, zweiter);
+    else this.dialog.open(ev.lines, danach);
+    this.save();
+  }
+
+  /**
+   * Zu zweit: Der Mitspieler hat hier gerade eine Story-Szene ausgelöst. Wer sie noch nicht kennt und so weit ist,
+   * erlebt sie mit (gleicher Merker, gleicher Lohn). Ist gerade etwas anderes offen, wartet die Szene kurz.
+   */
+  szeneVomFreund(id) {
+    const ev = (this.world.map.events ?? []).find((e) => e.id === id);
+    if (!ev || this.flags.set[`ev_${id}`] || !this._bedingung(ev.requires) || ev.battle) return false;
+    if (this.battle || this.fade || this.dialog.active || this.film.aktiv || this.auswahl.active || this.shop.active) { this._szeneWartet = { id, t: 8 }; return false; }
+    this._eventStarten(ev, true);
+    return true;
+  }
+
+  /** Spielt eine Zwischenszene (src/world/film.js). fertig läuft danach. */
+  spieleFilm(schritte, fertig = null, zweiter = false) {
+    this.film.start(schritte, {
+      dialog: this.dialog,
+      welt: this.world,
+      zweiter,                                                         // zu zweit mitschauen: du stehst ein Feld neben dem anderen
+      ton: (n) => this._filmTon(n),
+      beben: (s) => { if (this.abenteuer) this.abenteuer.wackeln = Math.max(this.abenteuer.wackeln, s); },
+      fertig: () => { this.world.p.emote = null; fertig?.(); },
+    });
+  }
+
+  _filmTon(n) {
+    if (n === 'glocke') { klang(196, 190, 2.6, { typ: 'sine', volume: 0.14 }); klang(392, 380, 1.8, { typ: 'sine', volume: 0.05 }); rumms(0.6, 300, 0.4); }
+    else if (n === 'boss') { rumms(0.5, 500, 0.6); klang(110, 55, 0.9, { typ: 'sawtooth', volume: 0.06 }); }
+    else if (n === 'rumms') rumms(0.35, 700, 0.35);
+    else if (n === 'emote') beep(1320, 0.05, 0, 0.05);
+    else if (n === 'jingle') jingle();
   }
 
   /** Dunkelheit malen: Lichtkreis um dich (Laterne: größer), Rastfeuer und nach einem Glockenschlag kurz pechschwarz. */
@@ -1372,6 +1418,13 @@ export class Game {
 
     this.beepAge += dt;
     this.banner.update(dt);
+    this.film.update(dt);                                              // Zwischenszene: wartet selbst, solange Text offen ist
+    if (this._szeneWartet && (this._szeneWartet.t -= dt) > 0) { if (this.szeneVomFreund(this._szeneWartet.id)) this._szeneWartet = null; }
+    else this._szeneWartet = null;
+    if (this.film.aktiv) {                                             // Welt läuft weiter (Feuer flackert, Leute bewegen sich), aber ohne Steuerung
+      if (this.dialog.active || this.fade) this.world.time += dt;
+      if (this.abenteuer) { this.abenteuer.time += dt; this.abenteuer.wackeln = Math.max(0, this.abenteuer.wackeln - dt); }
+    }
     this.envTimer = (this.envTimer ?? 0) + dt;
     if (this.envTimer >= 0.25) { this.envTimer = 0; this._refreshEnv(); }    // Uhr und Wetter regelmäßig ansehen (Dämmerung blendet weich)
     if (this.towerNext && !this.battle && !this.fade && !this.evolution.active && !this.dialog.active) {   // nächster Turm-Kampf
@@ -1402,6 +1455,9 @@ export class Game {
       this.pause.update(this.input);
     } else if (this.dialog.active) {
       this.dialog.update(dt, this.input);
+    } else if (this.film.aktiv) {
+      this.world.time += dt;
+      this.world._updateNpcs(dt);
     } else if (this.dorf.platz) {
       this.dorf.updatePlatz(dt, this.input);                // Bauen im Heimatdorf: Vorschau vor dir
     } else if (this.input.consume('start')) {
@@ -1515,7 +1571,7 @@ export class Game {
     if (this.flags.safari && this.world.map.id === SAFARI_MAP) {          // Zähler oben links
       pill(ctx, T * 0.3, T * 0.3, `Schritte ${this.flags.safari.steps}   Steine ${this.items[SAFARI_BALL_ID] ?? 0}`, { size: Math.round(T * 0.42), bg: '#1e2e22', fg: '#e8d8a0' });
     }
-    if (this.abenteuer) {
+    if (this.abenteuer && !this.film.aktiv) {
       const schl = this.world.map.dungeon && !this.world.map.dg ? (this.flags.schluessel[this.world.map.id] ?? 0) : null;
       this.abenteuer.hud(ctx, canvas.width, canvas.height, T, schl);   // Herzen oben links
       const s = Math.max(1, Math.round(T / 16));
@@ -1536,7 +1592,8 @@ export class Game {
         ctx.textBaseline = 'alphabetic';
       }
     }
-    this.banner.render(ctx, canvas.width, canvas.height, T);
+    this.film.zeichne(ctx, canvas.width, canvas.height, T);          // Kinobalken, Akt-Titel, Blitz
+    if (!this.film.aktiv) this.banner.render(ctx, canvas.width, canvas.height, T);
     this.dorf.render(ctx, canvas.width, canvas.height, T);
     this.aufwertBild?.render(ctx, canvas.width, canvas.height, T);   // Aufwert-Feier (src/ui/aufwertszene.js)
     this.dialog.render(ctx, canvas.width, canvas.height, T);

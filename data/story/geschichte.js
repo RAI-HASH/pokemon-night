@@ -142,7 +142,7 @@ export const GESCHICHTE_EVENTS = {
 export const GESCHICHTE_NPCS = {
   startdorf: [
     {
-      x: 13, y: 6, dir: 'down', look: 'granny', until: nach('prolog_nacht'),
+      x: 13, y: 6, dir: 'down', look: 'granny', lookMA: 'alte0', until: nach('prolog_nacht'),
       text: ['Oda|Bleib heute Nacht in der Nähe, ja? Ich hab so ein Gefühl.', 'Oda|Und wenn die Glocke schlägt, ohne dass einer zieht: Lauf nicht weg. Schlag zu.'],
     },
     {
@@ -152,7 +152,7 @@ export const GESCHICHTE_NPCS = {
   ],
   kristallstadt: [
     {
-      x: 8, y: 12, dir: 'down', look: 'leader', from: nach('tessra_boss'),
+      x: 8, y: 12, dir: 'down', look: 'leader', lookMA: 'wache1', from: nach('tessra_boss'),
       text: ['Kettel|Der Galgenweg führt zur Küste. Nimm Gegengift mit, und schlaf nicht unter freiem Himmel.', 'Kettel|Wenn du Fenn siehst, meinen Bruder: Bring ihn heim. Wenn es geht.'],
     },
   ],

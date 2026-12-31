@@ -34,6 +34,17 @@ export const ROOFS = {
   Stone: ['#c8c8d4', '#8a8a9c', '#5e5e70', '#363644'],
 };
 
+/** Dachfarben im Abenteuer (alte Dörfer): Moos-Schindeln, Schiefer, Stroh, Dunkelschiefer, Ton, Holz, Stein. Schlüssel wie ROOFS. */
+export const MA_DACH = {
+  Green: ['#94b46a', '#6a8a48', '#48663a', '#2c4024'],
+  Blue: ['#94a2b6', '#68768e', '#48546a', '#2c3444'],
+  Yellow: ['#e8c878', '#c09a48', '#8e6e2c', '#5e4818'],
+  Purple: ['#a292b0', '#76668a', '#524566', '#30283e'],
+  Red: ['#dc8a68', '#ae5a3e', '#7e3c28', '#4c2218'],
+  Brown: ['#b89068', '#886644', '#60462c', '#3a2a1a'],
+  Stone: ['#b4b4bc', '#86868e', '#5e5e68', '#38383f'],
+};
+
 /** So viele Kunstpixel ragt eine Baumkrone über ihr Feld nach oben (nur wenn die Welt die Kronen extra malt). */
 export const KRONE_UEBERHANG = 5;
 /** Felder mit Krone, die die Welt zwischen die Figuren sortiert. */
@@ -99,27 +110,91 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     rundeEcken((n) => n === 'water', '#e4f6ff', (cy) => (cy < 0 ? '#3a7bd5' : '#2f68bd'), false);   // Inseln und Landzungen rund
   };
 
-  const roof = (kind, lower, emblem) => {
-    const [hi, mid, dk, vdk] = ROOFS[kind];
+  // ---- Abenteuer: Häuser wie in einem alten Dorf (Holzschindeln, Stroh, Schiefer, Fachwerk, Schornstein mit Rauch)
+  const nachtFenster = fx.phase === 'nacht' || fx.phase === 'abend';
+  const maDach = (kind, lower, hi, mid, dk, vdk) => {
+    const stroh = kind === 'Yellow';
     r(0, 0, 16, 16, mid);
-    if (!lower) {
-      r(0, 0, 16, 2, hi);                                           // First: hell
-      r(0, 2, 16, 1, dk);
-      for (let i = 0; i < 2; i++) {                                 // Ziegelreihen
-        const yy = 5 + i * 5;
-        r(0, yy, 16, 1, dk);
-        for (let x = (i % 2) * 4; x < 16; x += 8) r(x, yy - 4 + (i ? 0 : 0), 1, 4, dk);
+    const von = lower ? 0 : 2, bis = lower ? 10 : 16;
+    if (stroh) {                                                    // Strohdach: Halme und Bindestränge
+      for (let x = 0; x < 16; x++) {
+        const k = (x * 7 + tx * 5 + ty * 3) % 5;
+        if (k === 0) r(x, von, 1, bis - von, dk);
+        if (k === 2) r(x, von + (x % 3), 1, bis - von - 3, hi);
       }
-      r(0, 14, 16, 2, dk);
-    } else {
-      r(0, 0, 16, 1, hi);
-      r(0, 4, 16, 1, dk);
-      for (let x = 2; x < 16; x += 8) r(x, 0, 1, 4, dk);
-      for (let x = 6; x < 16; x += 8) r(x, 5, 1, 4, dk);
-      r(0, 9, 16, 1, dk);
-      r(0, 10, 16, 3, vdk);                                         // Dachkante mit Schatten
-      r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');                          // Schatten auf der Wand
+      for (let y = von + 4; y < bis; y += 6) r(0, y, 16, 1, vdk);
+    } else {                                                        // Schindeln: versetzte Reihen, jede Schindel mit Lichtkante
+      for (let y = von, i = 0; y < bis; y += 3, i++) {
+        r(0, y + 2, 16, 1, dk);
+        const ver = ((i + ty) % 2) * 2;
+        for (let x = ver; x < 16; x += 4) {
+          r(x, y, 1, 2, dk);
+          if ((hash(tx * 4 + x, ty * 6 + i) & 3) === 0) r(x + 1, y, 3, 1, hi);   // hellere Schindel
+          else if ((hash(tx * 4 + x, ty * 6 + i) & 7) === 5) r(x + 1, y, 3, 2, vdk);   // dunkle, alte Schindel
+        }
+      }
+      if (kind === 'Green' || fx.duester) for (let i = 0; i < 2; i++) r(pick(13, 3 + i * 8), von + pick(bis - von - 2, 7 + i * 4), 2, 1, '#5a7a3a');   // Moos
+    }
+    if (!lower) {
+      if (!isRoof(nb(0, -1))) { r(0, 0, 16, 2, '#4a3222'); r(0, 0, 16, 1, '#6a4a30'); r(0, 2, 16, 1, 'rgba(0,0,0,0.3)'); }   // Firstbalken
+      if (isRoof(nb(-1, 0)) && !isRoof(nb(-2, 0)) && !isRoof(nb(0, -1)) && isRoof(nb(1, 0))) {   // Schornstein (einer pro Haus)
+        r(9, -6, 6, 10, OUT);
+        r(10, -5, 4, 8, '#8a7e74');
+        r(10, -5, 4, 1, '#a89a8e'); r(10, -2, 2, 1, '#6a6058'); r(12, 0, 2, 1, '#6a6058');
+        r(9, -7, 6, 2, '#4a423c');
+        if (!fx.verlassen) for (let i = 0; i < 4; i++) {           // Rauch steigt und verweht
+          const p = (time * 0.35 + i / 4 + tx * 0.07) % 1;
+          const gr = 2 + p * 4;
+          r(11.5 - gr / 2 + Math.sin(p * 5 + i) * 2 + p * 4, -9 - p * 22, gr, gr, `rgba(214,214,224,${(0.55 * (1 - p)).toFixed(2)})`);
+        }
+      }
+    } else {                                                        // Traufe: Holzbrett, Sparrenköpfe, Schatten darunter
+      r(0, 10, 16, 2, '#5a3a22'); r(0, 10, 16, 1, '#7a5232');
       r(0, 12, 16, 1, OUT);
+      r(0, 13, 16, 3, vdk);
+      for (let x = 1; x < 16; x += 4) r(x, 13, 2, 2, '#4a3020');
+      if (stroh) for (let x = 0; x < 16; x += 2) r(x, 9 + ((x + tx) % 3 === 0 ? 1 : 0), 1, 2, dk);   // ausgefranste Strohkante
+    }
+  };
+  const MA_BALKEN = '#5a3a22', MA_BALKEN_HELL = '#7a5232';
+  const maWand = (tuer) => {
+    const [wf, sockel, kante] = WAENDE[fx.stil?.(tx, ty)] ?? ['#e6d8b8', '#8a8076', '#c8b898'];
+    r(0, 0, 16, 16, wf);
+    r(2 + pick(10, 3), 3 + pick(6, 7), 2, 1, kante);               // Putz mit Flecken
+    r(3 + pick(9, 11), 6 + pick(4, 13), 1, 1, kante);
+    r(0, 0, 16, 1, MA_BALKEN); r(0, 1, 16, 1, 'rgba(0,0,0,0.16)');  // Rähm unter dem Dach
+    r(0, 11, 16, 2, MA_BALKEN); r(0, 11, 16, 1, MA_BALKEN_HELL);    // Schwelle
+    const ecke = (dx) => !isWall(nb(dx, 0));
+    if (ecke(-1)) r(0, 0, 2, 13, MA_BALKEN); else r(0, 2, 1, 9, MA_BALKEN);
+    if (ecke(1)) r(14, 0, 2, 13, MA_BALKEN);
+    r(0, 13, 16, 3, sockel); r(0, 13, 16, 1, kante);                // Feldstein-Sockel
+    for (let x = ty % 2 * 2; x < 16; x += 5) r(x, 14, 1, 2, '#5e564e');
+  };
+
+  const roof = (kind, lower, emblem) => {
+    const [hi, mid, dk, vdk] = fx.mittelalter ? MA_DACH[kind] ?? MA_DACH.Brown : ROOFS[kind];
+    if (fx.mittelalter) maDach(kind, lower, hi, mid, dk, vdk);
+    else {
+      r(0, 0, 16, 16, mid);
+      if (!lower) {
+        r(0, 0, 16, 2, hi);                                           // First: hell
+        r(0, 2, 16, 1, dk);
+        for (let i = 0; i < 2; i++) {                                 // Ziegelreihen
+          const yy = 5 + i * 5;
+          r(0, yy, 16, 1, dk);
+          for (let x = (i % 2) * 4; x < 16; x += 8) r(x, yy - 4 + (i ? 0 : 0), 1, 4, dk);
+        }
+        r(0, 14, 16, 2, dk);
+      } else {
+        r(0, 0, 16, 1, hi);
+        r(0, 4, 16, 1, dk);
+        for (let x = 2; x < 16; x += 8) r(x, 0, 1, 4, dk);
+        for (let x = 6; x < 16; x += 8) r(x, 5, 1, 4, dk);
+        r(0, 9, 16, 1, dk);
+        r(0, 10, 16, 3, vdk);                                         // Dachkante mit Schatten
+        r(0, 13, 16, 3, 'rgba(0,0,0,0.25)');                          // Schatten auf der Wand
+        r(0, 12, 16, 1, OUT);
+      }
     }
     outline((n) => !isRoof(n));                                      // Umriss rund ums Dach
     if (emblem === 'moon') {                                        // Mond-Zeichen (Pflegehaus)
@@ -291,20 +366,20 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     tot: { O: '#1a1410', h: '#7a6a58', m: '#544638', d: '#3e342a', D: '#2a221c', canopy: '#1f1a15' },   // welker, kahler Baum
   };
   const LEAF = [
-    '.....OOOOOO.....',
-    '...OOhhhmmmOO...',
-    '..OhhhhmmmmmdO..',
-    '.OhhhmmmmhmmmdO.',
-    '.OhhmmmmhhmmmdO.',
-    'OhhmmmmmmmmmmddO',
-    'OhmmmhmmmmmmdddO',
-    'OmmmhhmmmmmmmddO',
-    'OmmmmmmmmmdmmddO',
-    'OmmmmmmmdmmmdDDO',
-    '.OdmmmmmmmmddDO.',
-    '.ODddmmmdddDDDO.',
-    '..ODDddddDDDOO..',
-    '...OOODDDOOO....',
+    '....OOOOOOOO....',
+    '..OOhhhmhhhmOO..',
+    '.OhhhhmmhhhmmdO.',
+    '.OhhmmmmhmmmmdO.',
+    'OhhmmmdmmmhhmddO',
+    'OhmmmddmmhhmmmdO',
+    'OmmhhmmmmmmmmddO',
+    'OhhhmmmmdmmdmddO',
+    'OmmmmmmddmmmmdDO',
+    'OmmmdmmmmmmddDDO',
+    '.OdmmmmddmmmdDO.',
+    '.ODdddddddddDDO.',
+    '..OODDDDDDDDOO..',
+    '....OOOOOOOO....',
   ];
   const PINE = [
     '.......OO.......',
@@ -333,21 +408,30 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     if (!fx.nurKrone) {
     drawTile(ctx, g, ox, oy, T, tx, ty, time, fx, nb);              // Boden darunter (Gras, Schnee, Sand, Waldboden ...)
     const up = isTreeN(nb(0, -1)), dn = isTreeN(nb(0, 1)), lf = isTreeN(nb(-1, 0)), rt = isTreeN(nb(1, 0));
+    // Malt die Welt die Krone 5 Pixel höher (kronenSpaeter), rutscht alles mit: sonst schwebt die Krone über einer Lücke
+    const s = fx.kronenSpaeter ? KRONE_UEBERHANG : 0;
+    const yy = (y) => Math.max(0, y - s);
     // Blätterdach zwischen den Kronen: Seiten zu Nachbarbäumen, Ecken nur, wenn alle drei Nachbarn Bäume sind
-    if (up) r(4, 0, 8, 4, C.canopy);
-    if (dn) r(3, 10, 10, 6, C.canopy);
-    if (lf) r(0, 4, 4, 10, C.canopy);
-    if (rt) r(12, 4, 4, 10, C.canopy);
+    if (up) r(4, 0, 8, yy(4), C.canopy);
+    if (lf) r(0, yy(4), 4, 10 - s / 2, C.canopy);
+    if (rt) r(12, yy(4), 4, 10 - s / 2, C.canopy);
     if (up && lf && isTreeN(nb(-1, -1))) r(0, 0, 5, 5, C.canopy);
     if (up && rt && isTreeN(nb(1, -1))) r(11, 0, 5, 5, C.canopy);
     if (dn && lf && isTreeN(nb(-1, 1))) r(0, 10, 5, 6, C.canopy);
     if (dn && rt && isTreeN(nb(1, 1))) r(11, 10, 5, 6, C.canopy);
-    if (!dn) {                                                      // Stamm und Schatten nur, wo man ihn sieht
-      r(3, 14, 10, 2, 'rgba(10,30,15,0.28)');
-      r(6, 12, 4, 4, OUT);
-      r(7, 12, 2, 3, pine ? '#6a4424' : '#7a5028');
-      r(7, 12, 1, 3, pine ? '#8a5c34' : '#9a6a3a');
-    }
+    if (dn) r(3, 13, 10, 3, C.canopy);                              // dichter Wald: Schatten zur Krone darunter
+    // Stamm immer: von unter der Krone bis zum Boden, mit Wurzeln und rundem Schatten
+    const oben = 12 - s, holz = pine ? ['#5a3a20', '#7a5030', '#946238'] : ['#6a4424', '#8a5a30', '#a8743e'];
+    const schatten = g === 'snow' ? 'rgba(60,80,120,0.28)' : 'rgba(8,24,12,0.34)';
+    r(3, 14, 10, 2, schatten); r(2, 15, 12, 1, schatten); r(4, 13, 8, 1, schatten);
+    r(6, oben, 4, 16 - oben - 1, OUT);
+    r(5, 13, 6, 2, OUT);                                            // Wurzelansatz
+    r(7, oben, 2, 16 - oben - 2, holz[1]);
+    r(6, 13, 4, 1, holz[1]);
+    r(7, oben, 1, 16 - oben - 2, holz[2]);                          // Licht von links
+    r(8, oben + 2, 1, 2, holz[0]);                                  // Rinde
+    r(5, 14, 1, 1, holz[0]); r(10, 14, 1, 1, holz[0]);              // Wurzeln
+    if (!fx.duester && !pine && h % 4 === 0) { r(2, 13, 1, 1, '#e8e0a0'); r(13, 14, 1, 1, '#f4f0f8'); }   // Blümchen am Fuß
     }
     if (fx.kronenSpaeter && !fx.nurKrone) return;                   // die Welt malt die Krone später, zwischen die Figuren sortiert
     const mask = pine ? PINE : LEAF;
@@ -692,6 +776,19 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     case 'eaveYellow': roof('Yellow', true); break;
 
     case 'wall': {
+      if (fx.mittelalter) {                                          // Fachwerk mit Fensterläden, nachts warmes Licht
+        maWand(false);
+        r(4, 3, 8, 7, MA_BALKEN);
+        r(5, 4, 6, 5, nachtFenster ? '#f4c060' : '#4e6074');
+        if (nachtFenster) { r(5, 4, 6, 2, '#ffe4a0'); r(3, 2, 10, 9, 'rgba(255,196,96,0.16)'); }
+        else { r(5, 4, 2, 1, '#a8c0d4'); r(5, 5, 1, 1, '#7e96ac'); r(9, 7, 2, 1, '#3a4858'); }
+        r(8, 4, 1, 5, MA_BALKEN); r(5, 6, 6, 1, MA_BALKEN);          // Sprossen
+        r(2, 3, 2, 7, '#6a4a2a'); r(12, 3, 2, 7, '#6a4a2a');          // Fensterläden
+        r(2, 3, 2, 1, '#8a6038'); r(12, 3, 2, 1, '#8a6038'); r(3, 5, 1, 1, '#3a3a44'); r(12, 5, 1, 1, '#3a3a44');
+        if (h % 3 === 0) { r(4, 10, 8, 1, '#6a4424'); r(5, 9, 1, 1, '#e04a5a'); r(7, 9, 1, 1, '#f0d040'); r(9, 9, 1, 1, '#e86a9a'); r(10, 9, 1, 1, '#5aa848'); }   // Blumenkasten
+        outline((n) => !isBuilding(n));
+        break;
+      }
       const [wf, sockel, kante] = WAENDE[fx.stil?.(tx, ty)] ?? WAENDE.creme;
       r(0, 0, 16, 16, wf);
       if (fx.stil?.(tx, ty) === 'holz') for (let y = 4; y < 13; y += 3) r(0, y, 16, 1, sockel);   // Holzbretter
@@ -709,6 +806,20 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
     }
 
     case 'door':
+      if (fx.mittelalter) {                                          // Bogentür aus Bohlen mit Eisenbändern und Laterne
+        maWand(true);
+        r(3, 3, 10, 13, OUT); r(4, 2, 8, 1, OUT);
+        r(4, 4, 8, 12, '#7a4a26'); r(5, 3, 6, 1, '#7a4a26');
+        r(6, 3, 1, 13, '#5a3418'); r(9, 3, 1, 13, '#5a3418');
+        r(4, 4, 8, 1, '#946038');
+        r(4, 7, 8, 1, '#3a3a44'); r(4, 12, 8, 1, '#3a3a44'); r(4, 7, 1, 1, '#6a6a78'); r(4, 12, 1, 1, '#6a6a78');
+        r(10, 9, 1, 2, '#c8a040');
+        r(13, 4, 2, 1, '#3a3a44'); r(13, 5, 2, 3, OUT); r(13, 5, 2, 2, nachtFenster ? '#ffd870' : '#a89068');   // Laterne
+        if (nachtFenster) r(11, 3, 6, 7, 'rgba(255,210,110,0.18)');
+        r(2, 15, 12, 1, '#9a9088');                                  // Trittstein
+        outline((n) => !isBuilding(n));
+        break;
+      }
       r(0, 0, 16, 16, '#f2e8cc');
       r(0, 0, 16, 3, 'rgba(0,0,0,0.12)');
       r(0, 13, 16, 3, '#b8aa88');
@@ -1559,13 +1670,52 @@ export const LOOKS = {
   knecht: { hair: '#3a2a1a', skin: '#d8a880', top: '#8a6a4a', bottom: '#4a3a2a', shoe: '#2a1a12', apron: '#5a4a3a' },
   lagerist: { hair: '#6a3a1a', skin: '#f2c9a0', top: '#3a7a5a', bottom: '#4a4a5a', shoe: '#2a2a33', hat: '#a8743a' },
   granny: { hair: '#d8d8e4', skin: '#f2cfae', top: '#8a5ac0', bottom: '#5a3a88', shoe: '#44334f', glasses: true, bun: true },
+  // ---- Abenteuer: Leute aus einem alten Dorf (src/world/leute.js wählt sie aus). rock = langes Kleid oder Kutte,
+  // bart, kapuze, guertel, helm, haube: zusätzliche Teile; je Art drei Farbvarianten (…0, …1, …2)
+  buerger0: { hair: '#5a3a22', skin: '#e8b890', top: '#6a7a3a', bottom: '#5a4430', shoe: '#2e2014', guertel: '#3a2616', bart: '#5a3a22' },
+  buerger1: { hair: '#2a1e16', skin: '#d8a880', top: '#7a4a2a', bottom: '#3e3a34', shoe: '#2e2014', guertel: '#2a1a10' },
+  buerger2: { hair: '#a8743a', skin: '#f2c9a0', top: '#4a5a6e', bottom: '#5a4a3a', shoe: '#2e2014', guertel: '#6a4a2a', bart: '#8a5a2a' },
+  buergerin0: { hair: '#6a3a1a', skin: '#f2c9a0', top: '#8a3a32', bottom: '#8a3a32', shoe: '#2e2014', rock: '#7a3028', haube: '#ece4d4' },
+  buergerin1: { hair: '#c89048', skin: '#f6d2b0', top: '#4a6a5a', bottom: '#4a6a5a', shoe: '#2e2014', rock: '#3e5a4c', bun: true },
+  buergerin2: { hair: '#2a1a12', skin: '#e0b088', top: '#6a5a8a', bottom: '#6a5a8a', shoe: '#2e2014', rock: '#5a4a78', haube: '#d8ccb4' },
+  bauerMA0: { hair: '#8a6a3a', skin: '#e0a878', top: '#d8ccaa', bottom: '#6a5236', shoe: '#2e2014', hat: '#d8b860', guertel: '#5a3a20', bart: '#7a5a30' },
+  bauerMA1: { hair: '#4a3020', skin: '#d8a070', top: '#b8a88a', bottom: '#5a4a32', shoe: '#2e2014', hat: '#c8a850', guertel: '#4a3018' },
+  bauerMA2: { hair: '#c8a060', skin: '#f2c9a0', top: '#c8b890', bottom: '#4e4a3a', shoe: '#2e2014', guertel: '#5a3a20' },
+  wache0: { hair: '#3a2a1a', skin: '#e0b088', top: '#8a8c98', bottom: '#4a4a54', shoe: '#22222a', helm: '#9a9cac', waffenrock: '#8a2a2a', bart: '#3a2a1a' },
+  wache1: { hair: '#6a4a2a', skin: '#d8a880', top: '#8a8c98', bottom: '#4a4a54', shoe: '#22222a', helm: '#9a9cac', waffenrock: '#2a4a7a' },
+  wache2: { hair: '#2a2a2a', skin: '#c89870', top: '#8a8c98', bottom: '#4a4a54', shoe: '#22222a', helm: '#7a7c8a', waffenrock: '#5a5a2a', bart: '#2a2a2a' },
+  alte0: { hair: '#d8d8e0', skin: '#ecc8a8', top: '#4a3e4e', bottom: '#4a3e4e', shoe: '#22181e', rock: '#3e3442', bun: true, kapuze: '#5a4a5a' },
+  alte1: { hair: '#c8c8d0', skin: '#e8c4a0', top: '#5a4a3a', bottom: '#5a4a3a', shoe: '#22181e', rock: '#4a3e30', bun: true },
+  alte2: { hair: '#e8e8f0', skin: '#f2cfae', top: '#3a4a5a', bottom: '#3a4a5a', shoe: '#22181e', rock: '#2e3c4a', bart: '#e8e8f0' },
+  haendler0: { hair: '#3a2416', skin: '#e8b890', top: '#2e6a4a', bottom: '#4a3a2a', shoe: '#2e2014', hat: '#a83a2a', guertel: '#c8a040', bart: '#3a2416' },
+  haendler1: { hair: '#6a3a1a', skin: '#f2c9a0', top: '#7a2a4a', bottom: '#3a2a2a', shoe: '#2e2014', hat: '#3a5a8a', guertel: '#c8a040' },
+  haendler2: { hair: '#1a1a1a', skin: '#c89870', top: '#8a6a2a', bottom: '#4a3a2a', shoe: '#2e2014', hat: '#2e4a2e', guertel: '#c8a040', apron: '#e8dcc0' },
+  moench0: { hair: '#5a3a22', skin: '#e8b890', top: '#6a4e34', bottom: '#6a4e34', shoe: '#2e2014', rock: '#5a4028', kapuze: '#5a4028', guertel: '#d8c8a0' },
+  moench1: { hair: '#8a8a8a', skin: '#e0b898', top: '#4a4a58', bottom: '#4a4a58', shoe: '#1a1a22', rock: '#3e3e4a', kapuze: '#3e3e4a', guertel: '#c8b888', bart: '#9a9a9a' },
+  moench2: { hair: '#2a1a12', skin: '#d8a880', top: '#e4dcc8', bottom: '#e4dcc8', shoe: '#2e2014', rock: '#d4ccb4', guertel: '#8a6a3a' },
+  heilerin0: { hair: '#7a4a2a', skin: '#f6d2b0', top: '#e8e4d8', bottom: '#e8e4d8', shoe: '#2e2014', rock: '#5a7a5a', haube: '#f4f0e8', apron: '#f4f0e8' },
+  heilerin1: { hair: '#2a1a12', skin: '#e0b088', top: '#e8e4d8', bottom: '#e8e4d8', shoe: '#2e2014', rock: '#4a6a7a', haube: '#f4f0e8', apron: '#f4f0e8' },
+  heilerin2: { hair: '#c89048', skin: '#f2c9a0', top: '#e8e4d8', bottom: '#e8e4d8', shoe: '#2e2014', rock: '#6a5a7a', haube: '#f4f0e8', apron: '#f4f0e8' },
+  kindMA0: { hair: '#c84a2a', skin: '#f6d2b0', top: '#c8a848', bottom: '#5a4a32', shoe: '#2e2014', guertel: '#5a3a20', klein: true },
+  kindMA1: { hair: '#e0c070', skin: '#f6d2b0', top: '#8a4a6a', bottom: '#8a4a6a', shoe: '#2e2014', rock: '#7a3a5a', klein: true },
+  kindMA2: { hair: '#3a2416', skin: '#d8a880', top: '#5a7a4a', bottom: '#4e4434', shoe: '#2e2014', klein: true },
+  hallmar: { hair: '#6a6a72', skin: '#d8c0a8', top: '#5a5a64', bottom: '#3a3a44', shoe: '#1a1a22', rock: '#4a4a54', umhang: '#3e3e48', bart: '#7a7a84', guertel: '#2a2a30' },
+  zwerg: { hair: '#c8642a', skin: '#e8b088', top: '#6a4a2a', bottom: '#4a3a2a', shoe: '#2a1a10', bart: '#c8642a', helm: '#8a8c98', guertel: '#c8a040', apron: '#5a3a22', klein: true },
+  ritter0: { hair: '#4a3a2a', skin: '#e8b890', top: '#9a9cac', bottom: '#6a6c7a', shoe: '#2a2a34', helm: '#b4b6c4', waffenrock: '#e8e0c8', umhang: '#8a2a2a' },
+  ritter1: { hair: '#1a1a1a', skin: '#c89870', top: '#9a9cac', bottom: '#6a6c7a', shoe: '#2a2a34', helm: '#b4b6c4', waffenrock: '#2a3a6a', umhang: '#1e2a4a', bart: '#1a1a1a' },
+  ritter2: { hair: '#c8a060', skin: '#f2c9a0', top: '#9a9cac', bottom: '#6a6c7a', shoe: '#2a2a34', helm: '#c8a848', waffenrock: '#4a2a5a', umhang: '#3a1e4a' },
 };
 
-export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, outfit = null) {
+export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, outfit = null, seed = 0) {
+  const L = LOOKS[look] ?? LOOKS.player;
+  if (L.klein) { ox += T * 0.09; oy += T * 0.16; T *= 0.84; }        // Kinder sind kleiner
   const u = T / 16;
   let quer = null;                                    // schräge Blickrichtung ('down-right' ...): Vorder- oder Rückansicht, leicht gedreht
   if (dir?.includes('-')) [dir, quer] = dir.split('-');
-  const L = LOOKS[look] ?? LOOKS.player;
+  // Stehen: ab und zu blinzeln und sich umschauen (seed: jede Figur in ihrem eigenen Takt)
+  const takt = (step + seed) % 70;
+  const blinzeln = !moving && !outfit && (step + seed) % 33 === 0;
+  if (!moving && !outfit && seed && dir === 'down' && !quer) quer = takt >= 40 && takt < 52 ? 'right' : takt >= 56 && takt < 64 ? 'left' : null;
   const rect = (x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u));
@@ -1590,7 +1740,10 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
   parts.push([3, 7, 2, 4, L.top], [11, 7, 2, 4, L.top]);
   parts.push([4, 1, 8, 7, L.skin]);
   if (side) { parts.length = 0; parts.push([6, 11, 2, legL, L.bottom], [8, 11, 2, legR, L.bottom], [5, 6, 6, 6, L.top], [6, 7, 3, 4, L.top], [4, 1, 8, 7, L.skin]); }
+  if (L.rock) parts.push(side ? [4, 10, 8, 4] : [3, 10, 10, 4]);    // langes Kleid oder Kutte bis zu den Knöcheln
+  if (L.umhang && dir !== 'down') parts.push(side ? [fx(8, 4), 6, 4, 8] : [3, 6, 10, 8]);
   for (const [x, y, w, h] of parts) rect(x - 1, y - 1, w + 2, h + 2, OUT);
+  if (L.umhang && dir === 'down') { rect(2, 6, 12, 8, OUT); rect(3, 7, 10, 6, L.umhang); rect(3, 7, 10, 1, 'rgba(0,0,0,0.25)'); }   // Umhang hinter dem Körper
 
   // Beine, Schuhe
   if (!side) {
@@ -1602,6 +1755,12 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
     rect(fx(5, 3), 10 + legL, 3, 1, L.shoe); rect(fx(8, 3), 10 + legR, 3, 1, L.shoe);
   }
 
+  if (L.rock) {                                                       // Kleid oder Kutte: Saum schwingt beim Gehen
+    const sw = moving ? (step % 2 ? 1 : -1) : 0;
+    if (!side) { rect(4, 10, 8, 3, L.rock); rect(3 + (sw > 0 ? 1 : 0), 12, 10, 2, L.rock); rect(4, 13, 8, 1, 'rgba(0,0,0,0.22)'); }
+    else { rect(5, 10, 6, 3, L.rock); rect(4 + sw, 12, 8, 2, L.rock); rect(5, 13, 6, 1, 'rgba(0,0,0,0.22)'); }
+    if (moving) rect(step % 2 ? 5 : 9, 14, 2, 1, L.shoe);
+  }
   // Oberkörper
   if (!side) {
     rect(4, 6, 8, 6, L.top);
@@ -1617,6 +1776,14 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
     if (L.apron) rect(fx(9, 2), 8, 2, 4, L.apron);
   }
 
+  if (L.waffenrock) {                                                 // Waffenrock über dem Kettenhemd (Wachen, Ritter)
+    if (!side) { rect(6, 7, 4, 5, L.waffenrock); rect(6, 7, 4, 1, 'rgba(255,255,255,0.2)'); if (dir === 'down') rect(7, 8, 2, 2, 'rgba(255,240,200,0.55)'); }
+    else rect(fx(6, 4), 7, 4, 5, L.waffenrock);
+    rect(side ? 5 : 4, 6, side ? 6 : 8, 1, 'rgba(255,255,255,0.35)');   // Kettenglanz an den Schultern
+  }
+  if (L.guertel) { if (!side) rect(4, 10, 8, 1, L.guertel); else rect(5, 10, 6, 1, L.guertel); if (dir === 'down') rect(7, 10, 2, 1, '#c8a040'); }
+  if (L.umhang && dir === 'up') { rect(3, 6, 10, 8, L.umhang); rect(3, 6, 10, 1, 'rgba(255,255,255,0.18)'); rect(7, 7, 1, 7, 'rgba(0,0,0,0.2)'); }
+  if (L.umhang && side) { rect(fx(9, 3), 6, 3, 8, L.umhang); rect(fx(11, 1), 7, 1, 7, 'rgba(0,0,0,0.25)'); }
   // ohne Helm oder Kapuze: Outfit unter den Kopf malen, damit Gesicht und Haare frei bleiben
   const unterKopf = !!outfit?.teile && !outfit.teile.kopf;
   if (unterKopf) zeichneOutfit(ctx, ox, oy, T, dir, quer, outfit, legL, legR, performance.now() / 1000);
@@ -1625,7 +1792,7 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
   rect(4, 1, 8, 7, L.skin);
   if (dir === 'down') {
     rect(4, 1, 8, 3, L.hair); rect(4, 3, 1, 3, L.hair); rect(11, 3, 1, 3, L.hair);
-    rect(6, 5, 1, 2, OUT); rect(9, 5, 1, 2, OUT);
+    if (blinzeln) { rect(6, 6, 1, 1, OUT); rect(9, 6, 1, 1, OUT); } else { rect(6, 5, 1, 2, OUT); rect(9, 5, 1, 2, OUT); }
     if (L.glasses) { rect(5, 5, 3, 1, '#8a8aa0'); rect(8, 5, 3, 1, '#8a8aa0'); }
     rect(7, 7, 2, 1, '#d88c7c');
   } else if (dir === 'up') {
@@ -1644,7 +1811,7 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
     rect(4, 1, 8, 3, L.hair);
     rect(q(4, 2), 3, 2, 4, L.hair);                                    // Hinterkopf-Seite
     rect(q(11), 3, 1, 2, L.hair);
-    rect(q(8), 5, 1, 2, OUT); rect(q(10), 5, 1, 2, OUT);
+    if (blinzeln) { rect(q(8), 6, 1, 1, OUT); rect(q(10), 6, 1, 1, OUT); } else { rect(q(8), 5, 1, 2, OUT); rect(q(10), 5, 1, 2, OUT); }
     if (L.glasses) { rect(q(7, 3), 5, 3, 1, '#8a8aa0'); rect(q(10, 2), 5, 2, 1, '#8a8aa0'); }
     rect(q(9, 2), 7, 2, 1, '#d88c7c');
     rect(q(12), 4, 1, 3, OUT);                                         // Wange ragt ein Pixel heraus
@@ -1665,6 +1832,28 @@ export function drawPerson(ctx, ox, oy, T, dir, look, step = 0, moving = false, 
   if (L.bun) {                                                         // Dutt / Haarknoten
     rect(dir === 'down' || dir === 'up' ? 5 : fx(9, 2), 0, 2, 2, L.hair);
     rect(dir === 'down' || dir === 'up' ? 9 : fx(9, 2), 0, 2, 2, L.hair);
+  }
+  if (L.bart) {                                                        // Bart
+    if (dir === 'down' && !quer) { rect(5, 7, 6, 1, L.bart); rect(6, 8, 4, 1, L.bart); rect(4, 5, 1, 2, L.bart); rect(11, 5, 1, 2, L.bart); }
+    else if (dir === 'down') { const q = (x, w = 1) => (quer === 'right' ? x : 16 - x - w); rect(q(7, 5), 7, 5, 1, L.bart); rect(q(8, 3), 8, 3, 1, L.bart); }
+    else if (side) { rect(fx(4, 4), 6, 4, 2, L.bart); rect(fx(5, 2), 8, 2, 1, L.bart); }
+  }
+  if (L.haube) {                                                       // Haube oder Kopftuch
+    if (dir === 'up') rect(4, 0, 8, 6, L.haube);
+    else if (side) { rect(fx(4, 8), 0, 8, 2, L.haube); rect(fx(9, 3), 2, 3, 4, L.haube); }
+    else { rect(4, 0, 8, 2, L.haube); rect(3, 1, 1, 5, L.haube); rect(12, 1, 1, 5, L.haube); }
+  }
+  if (L.kapuze) {                                                      // Kapuze: umrahmt das Gesicht
+    rect(3, -1, 10, 2, OUT);
+    if (dir === 'up') { rect(3, 0, 10, 9, L.kapuze); rect(4, 8, 8, 1, 'rgba(0,0,0,0.25)'); }
+    else if (side) { rect(fx(3, 10), 0, 10, 3, L.kapuze); rect(fx(8, 5), 3, 5, 5, L.kapuze); }
+    else { rect(3, 0, 10, 3, L.kapuze); rect(3, 3, 2, 5, L.kapuze); rect(11, 3, 2, 5, L.kapuze); rect(4, 3, 8, 1, 'rgba(0,0,0,0.3)'); }
+  }
+  if (L.helm) {                                                        // Eisenhelm mit Nasenschutz
+    rect(3, -1, 10, 4, OUT);
+    if (dir === 'up') { rect(4, 0, 8, 5, L.helm); rect(4, 0, 8, 1, 'rgba(255,255,255,0.4)'); }
+    else if (side) { rect(fx(4, 8), 0, 8, 3, L.helm); rect(fx(4, 8), 0, 8, 1, 'rgba(255,255,255,0.4)'); rect(fx(4, 1), 3, 1, 2, L.helm); }
+    else { rect(4, 0, 8, 3, L.helm); rect(4, 0, 8, 1, 'rgba(255,255,255,0.4)'); rect(7, 3, 2, 2, L.helm); rect(6, 2, 4, 1, 'rgba(0,0,0,0.25)'); }
   }
   if (L.hat) {                                                         // Kappe / Haube
     rect(4, 0, 8, 2, OUT);

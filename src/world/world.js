@@ -12,6 +12,7 @@ import { WALD_KARTEN } from '../../data/maps/stimmung.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
 import { ringOffen } from './platz.js';
 import { zeichneTier } from '../dorf/tierbild.js';
+import { lookImAbenteuer, figurSeed } from './leute.js';
 
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const WALK_SPEED = 4;     // Felder pro Sekunde
@@ -135,6 +136,17 @@ export class World {
       }
       if (n.halt > 0) { n.halt -= dt; continue; }                       // angesprochen: kurz stehen bleiben
       if (n.pfad?.length) { this._pfadSchritt(n, dt); continue; }
+      if (this.abenteuer && !n.trainer && !n.bild && !n.tier && !n.rolle) {
+        // Abenteuer: Leute draußen in Orten schlendern umher (Story-Figuren mit from/until bleiben an ihrem Platz)
+        if (n.wander === undefined) n.wander = isOutdoor(this.map) && !this.map.dorf && !n.from && !n.until ? 2 : 0;
+        const ab = Math.hypot(p.fx - n.x, p.fy - n.y);
+        if (ab < 2.2) {                                                   // kommt man nah, dreht sich die Figur zu einem um
+          const dx = p.fx - n.x, dy = p.fy - n.y;
+          n.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          n.cool = Math.max(n.cool, 1.2);
+          continue;
+        }
+      }
       if (!n.wander) continue;
       n.cool -= dt;
       if (n.cool > 0) continue;
@@ -378,6 +390,17 @@ export class World {
     }
     camX = mapW <= W ? -(W - mapW) / 2 : Math.min(Math.max(camX, 0), mapW - W);
     camY = mapH <= H ? -(H - mapH) / 2 : Math.min(Math.max(camY, 0), mapH - H);
+    if (this.film?.aktiv || this._filmKam) {                          // Zwischenszene: Kamera schwenkt weich zum Ziel und zurück
+      const unten = this.film?.aktiv ? T * 2.4 : 0;                    // Szene etwas höher im Bild: unten liegt das Textfeld
+      const ziel = this.film?.aktiv && this.film.kamera ? { x: this.film.kamera.x * T - W / 2, y: this.film.kamera.y * T - H / 2 + unten } : { x: camX, y: camY + unten };
+      const k = this._filmKam ?? { x: camX, y: camY };
+      const dtK = Math.min(0.1, Math.max(0, this.time - (this._filmKamT ?? this.time)));
+      this._filmKamT = this.time;
+      const f = 1 - Math.exp(-dtK * 3.2);
+      k.x += (ziel.x - k.x) * f; k.y += (ziel.y - k.y) * f;
+      this._filmKam = !this.film?.aktiv && Math.hypot(ziel.x - k.x, ziel.y - k.y) < 1 ? null : k;
+      if (this._filmKam) { camX = k.x; camY = k.y; }                  // darf über den Rand: draußen geht die Landschaft weiter
+    }
     const [wx, wy] = this.abenteuer?.wackel(T) ?? [0, 0];              // Boss-Treffer: Bild wackelt
     camX = Math.round(camX) + wx;
     camY = Math.round(camY) + wy;
@@ -426,13 +449,14 @@ export class World {
     }
 
     // Figuren (hinter dem Spieler, wenn sie weiter oben stehen)
-    const people = this.visibleNpcs().map((n) => {
+    const people = (this.film?.aktiv && this.film.ohneLeute ? [] : this.visibleNpcs()).map((n) => {
       const nx = n.moving ? n.fromX + (n.x - n.fromX) * n.wp : n.x;
       const ny = n.moving ? n.fromY + (n.y - n.fromY) * n.wp : n.y;
       const bx = Math.round(nx * T - camX), by = Math.round(ny * T - camY);
       if (n.bild) return { y: ny, draw: () => n.bild(ctx, bx, by, T, n, this.time) };   // eigenes Bild (Zwerg, Bauer mit Korb, Tiere mit Bewegung)
       if (n.tier) return { y: ny, draw: () => zeichneTier(ctx, bx, by, T, n.tier, n.dir, Math.floor(this.time * 6), !!n.moving) };   // Tiere im Heimatdorf
-      return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, n.look, Math.floor(this.time * 6), !!n.moving) };
+      const look = this.fx.mittelalter ? lookImAbenteuer(n) : n.look;   // Abenteuer: Leute aus einem alten Dorf (src/world/leute.js)
+      return { y: ny, draw: () => drawPerson(ctx, bx, by, T, n.dir, look, Math.floor(this.time * 6), !!n.moving, null, figurSeed(n)) };
     });
     const hop = p.jump ? Math.sin(Math.PI * p.progress) * T * 0.55 : 0;          // Hüpfer über den Felsvorsprung
     if (hop) { ctx.fillStyle = 'rgba(10,20,10,0.3)'; ctx.fillRect(Math.round(rx * T - camX + T * 0.2), Math.round(ry * T - camY + T * 0.78), Math.round(T * 0.6), Math.round(T * 0.18)); }
@@ -445,6 +469,7 @@ export class World {
       }
     }
     if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
+    if (this.film?.figuren.size || this.p.emote) people.push(...this.film.bilder(ctx, camX, camY, T, this.time));   // Figuren der Zwischenszene (src/world/film.js)
     if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
     if (p.sitz) people.push({ y: p.sitz.y + 0.05, draw: () => drawSitzend(ctx, Math.round(p.sitz.x * T - camX), Math.round((p.sitz.y - (p.sitz.auf ? 0.3 : 0)) * T - camY), T, p.sitz.dir, 'player') });   // sitzt (Heimatdorf)
     else if (!this.abenteuer || this.abenteuer.sichtbar()) people.push({ y: ry, draw: () => drawPlayer(ctx, Math.round(rx * T - camX), Math.round(ry * T - camY - hop), T, this.abenteuer && p.dir8?.includes(p.dir) ? p.dir8 : p.dir, p.stepCount, p.moving, this.fx.outfit?.()) });   // Abenteuer: 8 Blickrichtungen

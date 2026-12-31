@@ -9,7 +9,7 @@
 // und die Zahl bei CACHE_VERSION erhöhen. Dateien, die hier fehlen, werden zwar beim Online-Spielen
 // nachträglich gemerkt, stehen aber beim allerersten Offline-Start vielleicht noch nicht bereit.
 
-const CACHE_VERSION = 109;
+const CACHE_VERSION = 110;
 const CACHE = `pokemon-night-v${CACHE_VERSION}`;
 
 // Pfade sind relativ zu dieser Datei (public/)
@@ -124,6 +124,9 @@ const FILES = [
   '../data/abenteuer/gegner.js',
   '../src/abenteuer/tierbild.js',
   '../src/world/licht.js',
+  '../src/world/film.js',
+  '../src/world/leute.js',
+  '../data/story/filme.js',
   '../src/abenteuer/akte.js',
   '../data/story/akte.js',
   '../src/abenteuer/stufen.js',
