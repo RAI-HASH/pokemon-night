@@ -49,3 +49,24 @@ test('Spezialangriff: Abklingzeit, großer Boss höchstens 12 % je Angriff', () 
   assert.ok(a.yWirk.length === 0, 'noch in der Abklingzeit');
   assert.ok(boss.kp >= vor - 15);
 });
+
+test('Laufen und 2× schnell A: der Standardangriff der Waffe (mit Abklingzeit), im Stehen bleibt A normal', () => {
+  for (const id of ['uebungsschwert', 'frostklinge', 'holzstab', 'sturmstab']) {
+    const k = WAFFEN[id].klasse;
+    const { w, a } = aufbau(k, id);
+    const g = gegner(a, 17.2, 10);
+    const laufen = { dir: null, vec: { x: 1, y: 0 }, consume: () => false, consumeDirPress: () => null, isDown: () => false };
+    w.update(0.02, laufen);
+    a.schwert(w); w.update(0.02, laufen); a.schwert(w);
+    const name = WAFFEN_ANGRIFFE[id].std.name;
+    assert.ok(a.zahlen.some((z) => z.n === name), `${id}: ${name}`);
+    lauf(w, 1);
+    assert.ok(g.kp < 999, `${id} trifft`);
+    a.zahlen = [];
+    a.schwert(w); w.update(0.02, laufen); a.schwert(w);
+    assert.ok(!a.zahlen.some((z) => z.n === name), `${id}: Abklingzeit`);
+    const s = aufbau(k, id);
+    s.a.schwert(s.w); s.w.update(0.02, eingabe()); s.a.schwert(s.w);
+    assert.ok(!s.a.zahlen.some((z) => z.n === name), `${id}: im Stehen kein Standardangriff`);
+  }
+});

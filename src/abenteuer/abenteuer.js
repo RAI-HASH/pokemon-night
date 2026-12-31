@@ -507,6 +507,15 @@ export class Abenteuer {
   schwert(world) {
     if (world.p.sprung || world.p.rutsch || this.sprint || this.schild || this.ohnmacht) return;
     if (this._belebeNah(world)) return;                                  // neben dem liegenden Mitspieler: A = wiederbeleben
+    const doppel = this.time - (this._aT ?? -9) < 0.32;
+    this._aT = this.time;
+    const v = this._v ?? { x: 0, y: 0 };
+    if (doppel && Math.hypot(v.x, v.y) > 0.5 && !world.map.dorf && !world.map.indoor && (this.stdPause ?? 0) <= 0) {   // beim Laufen 2× schnell A: Standardangriff der Waffe
+      this._aT = -9;
+      yAngriff(this, world, false);
+      this.stdPause = Y_WERTE.stdPause;
+      return;
+    }
     if (this.klasse() === 'magier') { this._zauber(world); return; }
     if ((this.hiebPause ?? 0) > 0) return;                                // nach dem dritten Kombo-Schlag kurz durchatmen
     if (this.schlag) { if (this.schlag.art === 'hieb') this.schlag.nochmal = true; return; }   // gepuffert: der nächste Schlag kommt sofort danach
@@ -810,6 +819,7 @@ export class Abenteuer {
     const yGehalten = !!input?.isDown?.('y');
     this.yPause = Math.max(0, (this.yPause ?? 0) - dt);
     this.ySpezPause = Math.max(0, (this.ySpezPause ?? 0) - dt);
+    this.stdPause = Math.max(0, (this.stdPause ?? 0) - dt);             // Standardangriff (laufen + 2× A)
     if (yGehalten && !this._yWar && kampfKarte) this.yDruck = { t: 0, bereit: false };
     this._yWar = yGehalten;
     if (this.yDruck) {

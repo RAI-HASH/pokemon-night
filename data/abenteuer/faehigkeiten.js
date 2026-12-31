@@ -33,7 +33,7 @@ export const FAEHIGKEITEN = {
       20: 'MEISTERSTUFE – Meisterkunst: Lange halten entfesselt die eigene Meisterkunst deiner Waffe. Jede Waffe hat eine andere (Übungsschwert: Klingensturm).' },
   },
   sprint: {
-    klasse: 'krieger', name: 'Sprintschlag', taste: 'Laufen und 2× schnell A', stein: 'edel_smaragd', meister: 'Kometensturz',
+    klasse: 'krieger', name: 'Sprintschlag', taste: 'Laufen und B antippen', stein: 'edel_smaragd', meister: 'Kometensturz',
     jede: 'Weiter, schneller und härter.',
     stufen: { 1: 'Du schießt 3 Felder nach vorn und schlägst alles weg.', 3: 'Weiter und +1 Schaden.', 5: 'Am Ende eine Schockwelle.',
       10: 'Du ziehst eine brennende Spur hinter dir her.', 15: 'Deine Spiegelbilder schlagen ein zweites Mal zu.',
@@ -62,7 +62,7 @@ export const FAEHIGKEITEN = {
       20: 'MEISTERSTUFE – Meisterkunst: Lange halten entfesselt die eigene Meisterkunst deines Stabs. Jeder Stab hat eine andere (Holzstab: Weltenbrecher).' },
   },
   sprung: {
-    klasse: 'magier', name: 'Arkansprung', taste: 'Laufen und 2× schnell A', stein: 'edel_amethyst', meister: 'Riss der Welten',
+    klasse: 'magier', name: 'Arkansprung', taste: 'Laufen und B antippen', stein: 'edel_amethyst', meister: 'Riss der Welten',
     jede: 'Weiter und mit stärkerer Druckwelle.',
     stufen: { 1: 'Du springst blitzschnell 3 Felder weit.', 3: 'Bei der Landung eine Druckwelle.', 5: 'Arkannova: riesige Druckwelle mit Blitzen.',
       10: 'Am Absprung bleibt ein Arkanriss, der nachexplodiert.', 15: 'Kettenblitze treffen jeden Gegner in der Nähe.',
