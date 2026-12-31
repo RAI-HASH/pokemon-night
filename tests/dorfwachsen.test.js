@@ -28,7 +28,7 @@ test('Karte: 44 x 34 Felder; ohne Land Wald mit Schildern, mit allem Land ist je
   assert.equal(grund({})[11][29], 'ɀ');                               // Schild zum Waldstück
   assert.equal(grund({})[23][13], 'ɀ');                               // Schild zum Strand
   assert.ok(!grund({}).join('').includes('ȫ'));                       // ohne Wald keine Holzstämme
-  assert.equal(grund({ land: { wald: true } })[11][29], '.');         // gekauft: die Grenze ist offen
+  assert.equal(grund({ land: { wald: true } })[11][29], 'Ц');         // gekauft: das Tor in der Burgmauer ist offen
   assert.equal(grund({ land: { wald: true } })[23][37], 'ɀ');         // jetzt steht das Schild zur Bergwiese im Wald
 
   d.land = { wald: true, strand: true, berg: true };

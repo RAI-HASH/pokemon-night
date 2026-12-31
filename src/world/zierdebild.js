@@ -40,7 +40,7 @@ export function zeichneZierde(name, k) {
       const gleich = (dx, dy) => nb(dx, dy) === 'prunkbrunnen';
       const lx = gleich(-1, 0) ? (gleich(-2, 0) ? 2 : 1) : 0;
       const ly = gleich(0, -1) ? (gleich(0, -2) ? 2 : 1) : 0;
-      k.tile('steinweg');                                             // gepflasterter Platz unter dem Brunnen
+      k.tile([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => nb(dx, dy) === 'pflaster') ? 'pflaster' : 'steinweg');   // gepflasterter Platz unter dem Brunnen (auf dem Burgmarkt dasselbe Pflaster)
       ctx.save();
       const oben = ly === 0 ? 6 : 0;                                  // oberste Reihe: Fontäne darf über das Feld hinaus spritzen
       ctx.beginPath(); ctx.rect(ox, oy - oben * u, 16 * u, (16 + oben) * u); ctx.clip();

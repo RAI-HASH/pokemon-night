@@ -26,7 +26,9 @@
 <script type="module">
 // Malt einen Ausschnitt einer echten Karte genau wie das Spiel (Boden zuerst, dann Figuren und Baumkronen nach Höhe sortiert).
 // Aufruf z. B. tools/grafik-probe.html?karte=startdorf&x=0&y=0&w=18&h=13
-import { MAPS } from '../data/maps/index.js';
+import { MAPS as WELT } from '../data/maps/index.js';
+import { dorfKarte, neuesDorf } from '../src/dorf/dorf.js';
+const MAPS = { ...WELT, heimatdorf: dorfKarte(neuesDorf(), { dorfname: 'Lindenhof' }), heimatdorf_land: dorfKarte({ ...neuesDorf(), land: { wald: true, strand: true, berg: true } }, { dorfname: 'Lindenhof' }) };
 import { TILE_INFO } from '../data/maps/tiles.js';
 import { drawTile, drawPerson, MIT_KRONE, LOOKS } from '../src/world/draw.js';
 import { lookImAbenteuer, figurSeed } from '../src/world/leute.js';

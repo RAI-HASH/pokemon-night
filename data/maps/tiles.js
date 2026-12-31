@@ -291,4 +291,10 @@ export const TILE_INFO = {
   'Л': { name: 'tempelaltar', solid: true },
   'М': { name: 'opferschale', solid: true },
   'Н': { name: 'tempelteppich', solid: false },
+  // Burg um das Heimatdorf (src/dorf/burgbild.js)
+  'П': { name: 'burgmauer', solid: true },
+  'Ф': { name: 'burgturm', solid: true },
+  'Ц': { name: 'burgtor', solid: false },
+  'Ч': { name: 'pflaster', solid: false },
+  'Ш': { name: 'marktstand', solid: true },
 };

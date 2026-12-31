@@ -8,6 +8,7 @@ import { zeichneOutfit } from './outfitbild.js';
 import { zeichneDeko, DEKO_BILDER } from '../dorf/dekobild.js';
 import { zeichneMoebel, MOEBEL_BILDER } from '../dorf/moebelbild.js';
 import { zeichneTempel, TEMPEL_BILDER } from './tempelbild.js';
+import { zeichneBurg, BURG_BILDER } from '../dorf/burgbild.js';
 import { zeichneZierde, ZIERDE_BILDER } from './zierdebild.js';
 import { TAPETEN, BOEDEN } from '../../data/dorf/moebel.js';
 
@@ -614,7 +615,7 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
   // ---- Bäume: kein Quadrat mehr. Boden wie in der Umgebung, Krone mit Umriss.
   // Stehen Bäume dicht, füllt dunkles Blätterdach die Lücken; am Waldrand bleibt die Kante rund.
   const isTreeN = (n) => n === 'tree' || n === 'pine';
-  const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor', floor: 'floor', mat: 'floor', rug: 'floor', counter: 'floor' };   // drinnen: Fässer und Deko stehen auf dem Holzboden
+  const GROUND_OF = { snow: 'snow', deepSnow: 'snow', sand: 'sand', forestFloor: 'forestFloor', ash: 'ash', moor: 'forestFloor', planks: 'forestFloor', caveFloor: 'caveFloor', ladder: 'caveFloor', caveDoor: 'caveFloor', ruinFloor: 'ruinFloor', floor: 'floor', mat: 'floor', rug: 'floor', counter: 'floor', pflaster: 'pflaster', marktstand: 'pflaster', burgtor: 'pflaster' };   // drinnen: Fässer und Deko stehen auf dem Holzboden
   const groundName = () => {
     const count = {}, schwach = {};
     for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -788,6 +789,10 @@ export function drawTile(ctx, name, ox, oy, T, tx, ty, time, fx = {}, nb = () =>
 
   if (MOEBEL_BILDER.has(name)) {                                   // Möbel im eigenen Haus: src/dorf/moebelbild.js
     zeichneMoebel(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT, pick, tile: (n) => drawTile(ctx, n, ox, oy, T, tx, ty, time, fx, nb) });
+    return;
+  }
+  if (BURG_BILDER.has(name)) {                                     // Burg um das Heimatdorf: src/dorf/burgbild.js
+    zeichneBurg(name, { r, ctx, ox, oy, u, tx, ty, time, fx, nb, OUT });
     return;
   }
   if (TEMPEL_BILDER.has(name)) {                                   // Tempel der Völker: src/world/tempelbild.js

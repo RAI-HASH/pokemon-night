@@ -26,7 +26,7 @@ const MIN = 60000;
 
 // Grundkarte: 30 breit, 24 hoch. Y = Dach (wird durch die Dachfarbe ersetzt), Ð = Haustür, κ = Marktkiste,
 // S = Bautafel, ȩ = Auftragstafel, Ω = Portal, ê = Erzfelsen, - = Kies im Steinbruch. Rechts und unten: Land zum Kaufen (data/dorf/land.js).
-const GRUND = [
+const GRUND_ALT = [
   '##############################',
   '#............................#',
   '#.YYYY...........f.....f.....#',
@@ -51,6 +51,26 @@ const GRUND = [
   '#....f.......................#',
   '#............................#',
   '##############################',
+];
+
+/** Burg: Mauer mit Türmen am Rand, Marktplatz mit Ständen und Prunkbrunnen oben rechts (Bilder: src/dorf/burgbild.js). */
+export const MARKT = { x0: 22, y0: 5, x1: 28, y1: 11 };
+export const MARKT_STAENDE = [{ x: 23, y: 6 }, { x: 25, y: 6 }, { x: 27, y: 6 }];
+const TUERME = new Set(['0,0', '10,0', '19,0', '29,0', '0,8', '0,16', '29,6', '29,17', '0,23', '6,23', '20,23', '29,23']);
+const GRUND = GRUND_ALT.map((zeile, y) => [...zeile].map((c, x) => {
+  if (x === 0 || x === 29 || y === 0 || y === 23) return TUERME.has(`${x},${y}`) ? 'Ф' : 'П';
+  if (MARKT_STAENDE.some((m) => m.x === x && m.y === y)) return 'Ш';
+  if (x >= 24 && x <= 26 && y >= 8 && y <= 10) return 'Φ';
+  if (y === 11 && (x === 23 || x === 27)) return 'à';
+  if (x >= MARKT.x0 && x <= MARKT.x1 && y >= MARKT.y0 && y <= MARKT.y1) return 'Ч';
+  return c;
+}).join(''));
+
+/** Händler an den Marktständen (gleiche Reihenfolge wie MARKT_STAENDE). */
+export const HAENDLER = [
+  { look: 'bauerMA1', name: 'Gemüsehändlerin', text: ['Frisches aus der Gegend!', 'Bring mir deine Ernte, ich zahle gut. Saat habe ich auch.'] },
+  { look: 'haendler0', name: 'Fischhändler', text: ['Fisch, frisch aus dem Meer!', 'Hast du etwas geangelt? Leg es auf meinen Tresen.'] },
+  { look: 'haendler2', name: 'Tuchhändlerin', text: ['Wolle, Leinen, feine Stoffe!', 'Was du in deinem Dorf herstellst, nehme ich gern.'] },
 ];
 
 export const DORF_TUER = { x: 4, y: 4 };            // Haustür
@@ -80,6 +100,7 @@ export function grund(dorf) {
     if (land[zone]) {
       for (const [x, y, nachbar] of l.tor) {                     // Grenze öffnen (Sand, wo Sand daneben liegt)
         if (nachbar && !land[nachbar]) continue;
+        if (rows[y][x] === 'П') { rows[y][x] = 'Ц'; continue; }   // Tor in der Burgmauer
         rows[y][x] = [rows[y][x - 1], rows[y][x + 1], rows[y - 1]?.[x], rows[y + 1]?.[x]].includes('-') ? '-' : '.';
       }
     } else {
@@ -282,7 +303,7 @@ export function bauFehler(dorf, art, x, y, { spieler = null, figuren = [], ohne 
   if (b.haus) {                                                 // vor der Tür muss man stehen können
     const t = tuerVon({ x, y });
     const vor = grund(dorf)[t.y + 1]?.[t.x];
-    if (!vor || vor === '#' || besetzt.has(`${t.x},${t.y + 1}`)) return 'Vor der Tür muss Platz sein.';
+    if (!vor || vor === '#' || vor === 'П' || vor === 'Ф' || besetzt.has(`${t.x},${t.y + 1}`)) return 'Vor der Tür muss Platz sein.';
   }
   for (const k of [DORF_TUER, DORF_PORTAL, DORF_KISTE, DORF_TAFEL, ...NEUE_PLAETZE]) {   // Wege vor Haus, Portal, Kiste und Tafeln bleiben frei
     if ([...flaeche(art, x, y), ...zusatz].some(([fx, fy]) => fx === k.x && fy === k.y + 1)) return 'Dieser Weg muss frei bleiben.';
@@ -593,7 +614,9 @@ export function kaufeLand(dorf, zone) {
  * (passt es nirgends hin, wird es abgerissen). Gibt { o, geld } zurück oder null.
  */
 export function tafelFreiraeumen(dorf) {
-  const o = NEUE_PLAETZE.map((p) => objektAuf(dorf, p.x, p.y)).find(Boolean);
+  const markt = [];
+  for (let y = MARKT.y0; y <= MARKT.y1; y++) for (let x = MARKT.x0; x <= MARKT.x1; x++) markt.push({ x, y });
+  const o = [...NEUE_PLAETZE, ...markt].map((p) => objektAuf(dorf, p.x, p.y)).find((q) => q && !['reiseportal', 'dungeonportal', 'runenstein'].includes(q.art));   // Portale und Runenstein bleiben, wo sie sind
   if (!o) return null;
   const plaetze = [];
   for (let y = 1; y < 23; y++) for (let x = 1; x < 29; x++) plaetze.push([x, y]);
@@ -864,6 +887,12 @@ export function dorfKarte(dorf, profil, { id = 'heimatdorf', besuch = false, now
   interact[k(DORF_AUFTRAEGE.x, DORF_AUFTRAEGE.y)] = { dorf: 'auftraege', besuch };
   interact[k(DORF_POST.x, DORF_POST.y)] = { dorf: 'post', besuch };
   interact[k(DORF_PROJEKT.x, DORF_PROJEKT.y)] = { dorf: 'projekt', besuch };
+  MARKT_STAENDE.forEach((m, i) => {                             // Marktstände: Händler stehen dahinter, am Stand kauft und verkauft man
+    interact[k(m.x, m.y)] = { dorf: 'haendler', i, besuch };
+    const h = HAENDLER[i];
+    npcs.push({ key: `haendler${i}`, x: m.x, y: m.y - 1, dir: 'down', look: h.look, aktion: 'person', wander: 0, text: h.text });
+  });
+  npcs.push({ key: 'burgwache', x: 28, y: 9, dir: 'left', look: 'wache1', aktion: 'person', wander: 2, text: ['Ich bewache den Markt.', 'Hinter diesen Mauern ist das Dorf sicher, auch in der dunkelsten Nacht.'] });
   for (const [zone, l] of Object.entries(LAND)) for (const sch of l.schild) if (rows[sch.y][sch.x] === 'ɀ') interact[k(sch.x, sch.y)] = { dorf: 'land', zone, besuch };
 
   for (let y = 0; y < rows.length; y++) {                       // Rohstoffe: abgebaut sind sie Geröll, Baumstumpf, leerer Sand ...

@@ -21,7 +21,7 @@ import {
   stallBereit, stallAbholen, bauErzAb, erzDa, kannHerstellen, stelleHer, naechstesSchwert, arbeiterTick, arbeitsplatz, DORF_ANKUNFT,
   anbauNachruesten, runensteinSetzen, portaleSetzen, truheAnzahl, truheLeeren, verschiebe, istHaus, farbWahl, faerbe,
   bauAb, ansehen, dorfStufe, stufePruefen, landFehler, kaufeLand, tafelFreiraeumen, wachsTempo, stallTakt,
-  schmiedekiste, verfuegbar,
+  schmiedekiste, verfuegbar, HAENDLER,
 } from './dorf.js';
 import { DorfLeben, heute } from './dorfleben.js';
 import { HausSpiel } from './haus-spiel.js';
@@ -62,11 +62,11 @@ export class DorfSpiel {
     anbauNachruesten(this.g.flags.dorf);          // alte Spielstände: Farmtruhe und Amboss bekommen ihren Platz
     runensteinSetzen(this.g.flags.dorf);          // Runenstein (Klasse wählen) steht bei jedem neben dem Haus
     portaleSetzen(this.g.flags.dorf);             // Reiseportal und Dungeonportal: verschiebbar, nicht abreißbar
-    for (let i = 0; i < 3; i++) {                  // alte Spielstände: Platz für Auftragstafel, Briefkasten und Projektplatz
+    for (let i = 0; i < 60; i++) {                 // alte Spielstände: Platz für Auftragstafel, Briefkasten, Projektplatz und Marktplatz
       const weg = tafelFreiraeumen(this.g.flags.dorf);
       if (!weg) break;
       this.g.money += weg.geld;
-      this.hinweis = weg.geld ? `Für die neuen Plätze in der oberen Reihe musste ${BAUPLAENE[weg.o.art].name} weichen (+${weg.geld} Münzen).` : `${BAUPLAENE[weg.o.art].name} wurde ein Stück verschoben. Oben im Dorf gibt es neue Plätze.`;
+      this.hinweis = weg.geld ? `Für den neuen Marktplatz und die festen Plätze musste ${BAUPLAENE[weg.o.art].name} weichen (+${weg.geld} Münzen).` : `${BAUPLAENE[weg.o.art].name} wurde ein Stück verschoben: Dein Dorf hat jetzt eine Burgmauer und einen Marktplatz.`;
     }
     this.g.flags.dorf.stufe ??= dorfStufe(this.g.flags.dorf);   // bestehende Dörfer starten gleich auf ihrer Stufe
     auftraegeAuffrischen(this.g.flags.dorf, dorfStufe(this.g.flags.dorf));
@@ -184,6 +184,7 @@ export class DorfSpiel {
       case 'haus': return this.haus.betreten(false);
       case 'innen': return this.haus.interact(entry);
       case 'markt': return this._markt();
+      case 'haendler': { const h = HAENDLER[entry.i] ?? HAENDLER[0]; return g.dialog.open([`${h.name}|${h.text[0]}`], () => this._markt()); }
       case 'bauen': return this._bauMenue();
       case 'rohstoff': case 'erz': {
         const e = bauAb(this.dorf, entry.x, entry.y);
@@ -1221,6 +1222,7 @@ export class DorfSpiel {
       case 'rohstoff': case 'erz': return 'Abbauen';
       case 'auftraege': return 'Auftragstafel';
       case 'markt': return 'Marktkiste';
+      case 'haendler': return 'Handeln';
       case 'post': return 'Briefkasten';
       case 'projekt': return 'Gemeinsames Projekt';
       case 'runenstein': return 'Runenstein';
