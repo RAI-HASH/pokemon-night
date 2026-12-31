@@ -10,6 +10,7 @@ import { drawAtmosphere } from './atmosphere.js';
 import { isOutdoor } from '../systems/zeit/zeit.js';
 import { WALD_KARTEN } from '../../data/maps/stimmung.js';
 import { makeCritters, drawCritters, drawBirds } from './ambient.js';
+import { makeTierleben, tierBilder } from './tierleben.js';
 import { ringOffen } from './platz.js';
 import { zeichneTier } from '../dorf/tierbild.js';
 import { kartenFx } from './kartenstil.js';
@@ -54,6 +55,7 @@ export class World {
     this.hinweise = new Set();      // frei laufend: welche Sperren-Hinweise auf dieser Karte schon kamen (einmal pro Besuch)
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
     this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
+    this.tierleben = isOutdoor(map) && !map.dg ? makeTierleben(map, (c) => TILE_INFO[c]?.name) : [];   // Tauben, Katzen, Hasen, Enten, Fische, Blätter, Eulen
     if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; this.fx.duester = WALD_KARTEN.has(map.id);
       const { fackeln, ...stil } = kartenFx(map, (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name);   // Aussehen je Gegend (src/world/kartenstil.js)
       Object.assign(this.fx, stil);
@@ -476,6 +478,7 @@ export class World {
         people.push({ y: ty, draw: () => drawTile(ctx, name, tx * T - camX, ty * T - camY, T, tx, ty, this.time, fxKrone, nb) });
       }
     }
+    if (this.tierleben.length && this.env) people.push(...tierBilder(ctx, this.tierleben, { time: this.time, T, camX, camY, W, H, phase: this.env.phase, weather: this.env.weather, spieler: [rx + 0.5, ry + 0.5], schnee: this.map.climate === 'kalt' }));
     if (this.abenteuer) people.push(...this.abenteuer.figuren(this, ctx, camX, camY, T));
     if (this.film?.figuren.size || this.p.emote) people.push(...this.film.bilder(ctx, camX, camY, T, this.time));   // Figuren der Zwischenszene (src/world/film.js)
     if (this.zusatz) people.push(...this.zusatz(ctx, camX, camY, T));   // weitere Figuren (z. B. der Freund, der gerade mitspielt)
