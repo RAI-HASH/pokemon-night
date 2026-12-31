@@ -1,4 +1,5 @@
-// Tierleben: Tauben, Katzen, Hasen, Enten, springende Fische, fallende Blätter und Eulen (Daten: data/world/tierleben.js).
+// Tierleben: Tauben, Katzen, Hasen, Enten, Fische, Blätter, Eulen, Schneehasen, Frösche, Irrlichter, Krabben, Glut und Fledermäuse
+// (Daten: data/world/tierleben.js).
 // Rein zur Zierde. Die Plätze sind je Karte fest (gleich bei jedem Besuch), die Bewegung folgt der Uhr.
 // Tauben, Katzen und Hasen erschrecken, wenn man zu nahe kommt, und sind nach einer Weile wieder da.
 // tierBilder() gibt Einträge { y, draw } zurück: world.js sortiert sie mit den Figuren (Tiere hinter Bäumen bleiben dahinter).
@@ -18,17 +19,21 @@ function istSiedlung(map, name) {
 export function makeTierleben(map, name) {
   const rows = map.rows, h = rows.length, w = rows[0].length;
   const stadt = istSiedlung(map, name);
+  const hoehle = !!map.cave;
   const at = (x, y) => (y >= 0 && y < h && x >= 0 && x < w ? name(rows[y][x]) : null);
   const liste = [];
   for (const [art, d] of Object.entries(TIERLEBEN)) {
     if (d.nurStadt && !stadt) continue;
     if (d.nurWildnis && stadt) continue;
+    if (!!d.nurHoehle !== hoehle) continue;                            // Höhlen: nur Höhlentiere, draußen keine
+    if (d.minWasser && rows.reduce((n, r) => n + [...r].filter((c) => d.nahe.includes(name(c))).length, 0) < d.minWasser) continue;
     const felder = new Set(d.felder);
     const plaetze = [];
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       if (!felder.has(at(x, y))) continue;
       if (d.ufer && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !felder.has(at(x + dx, y + dy)))) continue;   // Enten: am Ufer
       if (art === 'blaetter' && at(x, y + 1) === 'tree') continue;                                                     // nur die unterste Baumreihe
+      if (d.nahe && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => d.nahe.includes(at(x + dx, y + dy)))) continue;   // Krabben: am Wasser
       plaetze.push([x, y]);
     }
     const n = Math.min(d.max, Math.floor(plaetze.length / d.jeFelder));
@@ -42,7 +47,8 @@ export function makeTierleben(map, name) {
   return liste;
 }
 
-const SCHRECKHAFT = new Set(['tauben', 'katzen', 'hasen']);
+const SCHRECKHAFT = new Set(['tauben', 'katzen', 'hasen', 'schneehasen', 'froesche', 'krabben']);
+const NACHTAKTIV = new Set(['katzen', 'froesche']);   // bleiben auch nachts
 
 /**
  * Bilder der Tiere. o: { time, T, camX, camY, W, H, phase, weather, spieler: [x, y] (Felder, Mitte der Figur), schnee }.
@@ -58,7 +64,7 @@ export function tierBilder(ctx, liste, o) {
     const sx = t.x * T - camX, sy = t.y * T - camY;
     if (sx < -T * 3 || sy < -T * 3 || sx > W + T * 3 || sy > H + T * 3) continue;
     if (SCHRECKHAFT.has(t.art)) {
-      if ((nacht && t.art !== 'katzen') || nass) continue;              // nachts und bei Regen sind sie weg
+      if ((nacht && !NACHTAKTIV.has(t.art)) || (nass && t.art !== 'froesche')) continue;   // nachts und bei Regen sind sie weg (Frösche mögen Regen)
       const seit = time - t.weg;
       if (seit < 0) t.weg = -99;                                        // Uhr zurückgesprungen (neue Karte)
       if (seit >= WIEDER_DA && spieler && Math.hypot(spieler[0] - t.x, spieler[1] - t.y) < SCHRECK_ABSTAND) {
@@ -67,7 +73,8 @@ export function tierBilder(ctx, liste, o) {
         t.fluchtX = (t.x - spieler[0]) / l; t.fluchtY = (t.y - spieler[1]) / l;
       }
     }
-    if (t.art === 'eulen' && !nacht) continue;
+    if ((t.art === 'eulen' || t.art === 'irrlichter') && !nacht) continue;
+    if (t.art === 'krabben' && nass) continue;
     if ((t.art === 'blaetter') && (schnee || nacht)) continue;
     const zeichne = ZEICHNE[t.art];
     if (zeichne) out.push({ y: t.y + (t.art === 'blaetter' ? 0.6 : t.art === 'eulen' ? -0.2 : 0), draw: () => zeichne(ctx, t, sx, sy, u, time, time - t.weg) });
@@ -118,7 +125,7 @@ const ZEICHNE = {
     r(-1, -4.6, 1, 0.6, '#e89aa0');                                    // Nase
   },
   // Hase: sitzt, mümmelt, hoppelt ab und zu; erschreckt hoppelt er schnell weg ins Gras
-  hasen(ctx, t, sx, sy, u, time, seit) {
+  hasen(ctx, t, sx, sy, u, time, seit, fell = ['#b09070', '#8a6a50']) {
     let x = sx, y = sy, hop = 0;
     const takt = (time * 0.25 + t.seed) % 4;
     if (takt < 0.6) { const k = takt / 0.6; x += Math.sin(t.seed) * 10 * k * u; hop = Math.sin(k * Math.PI * 2) ** 2 * 4 * u; }
@@ -127,12 +134,73 @@ const ZEICHNE = {
     const r = px(ctx, x, y - hop, u);
     ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(Math.round(x - 3 * u), Math.round(y + 2 * u), Math.ceil(6 * u), Math.ceil(1.3 * u));
     const links = Math.sin(t.seed * 3) > 0;
-    r(-3, -3, 6, 5, '#b09070'); r(-3, 1, 6, 1, '#8a6a50');             // Körper
+    r(-3, -3, 6, 5, fell[0]); r(-3, 1, 6, 1, fell[1]);                 // Körper
     r(links ? 2 : -4, -1, 2, 2, '#f0ece4');                            // Schwänzchen
-    r(links ? -5 : 2, -5, 4, 4, '#b09070');                            // Kopf
+    r(links ? -5 : 2, -5, 4, 4, fell[0]);                              // Kopf
     const ohr = Math.sin(time * 2 + t.seed) > 0.7 ? 1 : 0;
-    r(links ? -4 : 3, -9 + ohr, 1.2, 4, '#b09070'); r(links ? -2.5 : 4.5, -9, 1.2, 4, '#b09070');   // Ohren
+    r(links ? -4 : 3, -9 + ohr, 1.2, 4, fell[0]); r(links ? -2.5 : 4.5, -9, 1.2, 4, fell[0]);   // Ohren
     r(links ? -4 : 4, -4, 0.9, 0.9, '#1e1a1e');                        // Auge
+  },
+  // Schneehase: wie der Hase, aber weiß (Winterfell)
+  schneehasen(ctx, t, sx, sy, u, time, seit) { ZEICHNE.hasen(ctx, t, sx, sy, u, time, seit, ['#f4f6fa', '#c8d0dc']); },
+  // Frosch: sitzt, die Kehle bläht sich beim Quaken; erschreckt springt er weg
+  froesche(ctx, t, sx, sy, u, time, seit) {
+    let x = sx, y = sy, hop = 0;
+    if (seit < WIEDER_DA) { if (seit > 0.7) return; x += (t.fluchtX ?? 1) * seit * 50 * u; y += (t.fluchtY ?? 0) * seit * 50 * u; hop = Math.sin(seit / 0.7 * Math.PI) * 6 * u; }
+    const r = px(ctx, x, y - hop, u);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(Math.round(x - 3 * u), Math.round(y + 1 * u), Math.ceil(6 * u), Math.ceil(1.2 * u));
+    r(-3, -2, 6, 3, '#4a8a3a'); r(-3, 0, 6, 1, '#2e5e26');               // Körper
+    r(-4, 0, 1.5, 1, '#3a7030'); r(2.5, 0, 1.5, 1, '#3a7030');            // Beine
+    r(-2.5, -3.5, 1.5, 1.5, '#5aa04a'); r(1, -3.5, 1.5, 1.5, '#5aa04a');  // Augenhügel
+    r(-2, -3, 0.8, 0.8, '#1a1a10'); r(1.5, -3, 0.8, 0.8, '#1a1a10');
+    const quak = Math.sin(time * 1.3 + t.seed) > 0.75 && Math.sin(time * 12) > 0;
+    if (quak) r(-1.5, -0.5, 3, 2, '#d8e8a0');                            // Kehlblase
+  },
+  // Irrlicht: blaugrüne Kugel, die über dem Moor schwebt und pulsiert, mit Schweif
+  irrlichter(ctx, t, sx, sy, u, time) {
+    for (let i = 3; i >= 0; i--) {
+      const tt = time - i * 0.12;
+      const x = sx + Math.sin(tt * 0.5 + t.seed) * 14 * u + Math.sin(tt * 1.7 + t.seed * 2) * 3 * u;
+      const y = sy - 6 * u + Math.cos(tt * 0.4 + t.seed) * 8 * u + Math.sin(tt * 2.3) * 2 * u;
+      const puls = 0.6 + 0.4 * Math.sin(time * 3 + t.seed);
+      const g = i ? 0.25 / i : 1;
+      ctx.fillStyle = `rgba(120,255,220,${0.18 * puls * g})`; ctx.fillRect(Math.round(x - 4 * u), Math.round(y - 4 * u), Math.ceil(8 * u), Math.ceil(8 * u));
+      ctx.fillStyle = `rgba(200,255,240,${puls * g})`; ctx.fillRect(Math.round(x - 1 * u), Math.round(y - 1 * u), Math.ceil(2 * u), Math.ceil(2 * u));
+    }
+  },
+  // Krabbe: läuft seitwärts hin und her, Scheren klappen; erschreckt flitzt sie davon
+  krabben(ctx, t, sx, sy, u, time, seit) {
+    let x = sx + Math.sin(time * 0.8 + t.seed) * 6 * u, y = sy;
+    if (seit < WIEDER_DA) { if (seit > 0.9) return; x += (t.fluchtX ?? 1) * seit * 60 * u; y += (t.fluchtY ?? 0) * seit * 60 * u; }
+    const r = px(ctx, x, y, u);
+    const bein = Math.sin(time * 16) > 0 ? 0.5 : 0;
+    r(-4, -0.5 + bein, 1.5, 1, '#a83a2a'); r(2.5, -0.5 - bein, 1.5, 1, '#a83a2a');   // Beine
+    r(-2.5, -2, 5, 2.5, '#d8583a'); r(-2.5, -2, 5, 0.8, '#f07858');                 // Panzer
+    const auf = Math.sin(time * 4 + t.seed) > 0 ? 1 : 0;
+    r(-4.5, -3.5 - auf, 1.8, 1.6, '#e8684a'); r(2.7, -3.5 - auf, 1.8, 1.6, '#e8684a');   // Scheren
+    r(-1.2, -3, 0.7, 1, '#1a1010'); r(0.6, -3, 0.7, 1, '#1a1010');                  // Stielaugen
+  },
+  // Glut: Funken steigen aus der Asche und verglühen
+  glut(ctx, t, sx, sy, u, time) {
+    for (let i = 0; i < 3; i++) {
+      const periode = 2.2 + i * 0.6, k = ((time + t.seed * 0.29 + i * 0.9) % periode) / periode;
+      const x = sx + Math.sin(k * 6 + t.seed + i * 2) * 3 * u + (i - 1) * 3 * u, y = sy + 4 * u - k * 20 * u;
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = k < 0.4 ? '#ffe070' : k < 0.7 ? '#ff9a30' : '#c84020';
+      ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(u), Math.ceil(u));
+      ctx.globalAlpha = 1;
+    }
+  },
+  // Fledermaus: flattert in Schleifen durch die Höhle
+  fledermaeuse(ctx, t, sx, sy, u, time) {
+    const x = sx + Math.sin(time * 0.9 + t.seed) * 20 * u + Math.sin(time * 2.1 + t.seed) * 4 * u;
+    const y = sy - 10 * u + Math.sin(time * 1.8 + t.seed * 1.3) * 6 * u;
+    const r = px(ctx, x, y, u);
+    const f = Math.sin(time * 18 + t.seed) > 0;
+    r(-1, -1, 2, 2, '#2a2230');                                         // Körper
+    r(-0.8, -0.6, 0.5, 0.5, '#ff5040'); r(0.3, -0.6, 0.5, 0.5, '#ff5040');   // Augen
+    if (f) { r(-4, -2, 3, 1, '#3a3040'); r(1, -2, 3, 1, '#3a3040'); }
+    else { r(-4, 0, 3, 1, '#3a3040'); r(1, 0, 3, 1, '#3a3040'); }
   },
   // Entenfamilie: Mutter vorn, zwei Küken hinterher, kleine Wellen
   enten(ctx, t, sx, sy, u, time) {

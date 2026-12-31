@@ -3,7 +3,7 @@
 // Ein Stück steht nur dort, wo alle acht Felder ringsum frei sind und kein anderes Stück direkt daneben steht:
 // so kann man immer außen herum laufen, und kein Weg wird zugebaut. Gleiche Karte = gleiche Zierde (fester Zufall).
 
-import { MITTE, ORT_THEMEN, WILD, HOEHLE, DICHTE, BOEDEN, HOEHLEN_BODEN } from '../../data/maps/zierde.js';
+import { MITTE, ORT_THEMEN, WILD, HOEHLE, DICHTE, BOEDEN, HOEHLEN_BODEN, LUECKE } from '../../data/maps/zierde.js';
 import { freiePlaetze, verteile } from './platz.js';
 import { volkVon, istVerlassen } from './kartenstil.js';
 import { weltVon } from '../abenteuer/welt.js';
@@ -83,7 +83,42 @@ export function schmuecke(map, nr = null) {
 
   const rows = map.rows.map((r) => [...r]);
   for (const [x, y, c] of gewaehlt) rows[y][x] = c;
+  if (!hoehle) gewaehlt.push(...fuelleLuecken(map, rows, gesperrt, ort || dorfig, liste, z));   // große leere Flächen
   return { map: { ...map, rows: rows.map((r) => r.join('')), zierde: thema?.name ?? null }, thema: thema?.name ?? null, gestellt: gewaehlt.length };
+}
+
+/**
+ * Lückenfüller: sucht das größte leere Quadrat (nur Boden, nichts drauf) und stellt in seine Mitte ein Stück,
+ * bis kein leeres Quadrat ab LUECKE.min mehr übrig ist. Die Mitte eines leeren Quadrats hat ringsum nur Boden:
+ * so wird nie ein Weg zugestellt. rows wird verändert. Gibt die gestellten Stücke [[x, y, c], ...] zurück.
+ */
+function fuelleLuecken(map, rows, gesperrt, ort, liste, z) {
+  const min = ort ? LUECKE.min.ort : LUECKE.min.wild;
+  const h = rows.length, w = rows[0].length;
+  const boden = (c) => c === '.' || c === 'f' || c in LUECKE.boden;
+  const frei = new Set(freiePlaetze({ ...map, rows: rows.map((r) => r.join('')) }, gesperrt, { rand: 9, begegnungOk: true }).map(([x, y]) => `${x},${y}`));
+  const leer = rows.map((r) => r.map(boden));
+  const out = [];
+  for (let runde = 0; out.length < LUECKE.max && runde < 200; runde++) {
+    const dp = Array.from({ length: h }, () => new Array(w).fill(0));
+    let best = 0, bx = 0, by = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!leer[y][x]) continue;
+      dp[y][x] = x && y ? 1 + Math.min(dp[y - 1][x], dp[y][x - 1], dp[y - 1][x - 1]) : 1;
+      if (dp[y][x] > best) { best = dp[y][x]; bx = x; by = y; }
+    }
+    if (best < min) break;
+    const cx = bx - Math.floor(best / 2), cy = by - Math.floor(best / 2);   // Mitte des Quadrats (bx, by = rechte untere Ecke)
+    leer[cy][cx] = false;                                                   // ob gestellt oder nicht: diese Mitte ist erledigt
+    if (!frei.has(`${cx},${cy}`)) continue;
+    const c0 = rows[cy][cx];
+    const eigene = c0 === '.' || c0 === 'f' ? liste : ort && (c0 === 'i' || c0 === 'e') ? LUECKE.ortSchnee : LUECKE.boden[c0];
+    const c = ziehe(eigene, z(500 + out.length));
+    rows[cy][cx] = c;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) frei.delete(`${cx + dx},${cy + dy}`);   // kein Stück direkt daneben
+    out.push([cx, cy, c]);
+  }
+  return out;
 }
 
 /** Schmückt alle Außenkarten. Gibt { id: Thema } für die Orte zurück (für Tests und Bericht). */

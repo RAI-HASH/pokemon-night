@@ -55,7 +55,7 @@ export class World {
     this.hinweise = new Set();      // frei laufend: welche Sperren-Hinweise auf dieser Karte schon kamen (einmal pro Besuch)
     this.npcs = (map.npcs ?? []).map((n) => ({ ...n, hx: n.x, hy: n.y, cool: 1 + Math.random() * 3, wp: 0 }));   // Kopie: Figuren drehen sich und dürfen umherlaufen (wander)
     this.critters = isOutdoor(map) ? makeCritters(map, (c) => TILE_INFO[c]?.name) : [];
-    this.tierleben = isOutdoor(map) && !map.dg ? makeTierleben(map, (c) => TILE_INFO[c]?.name) : [];   // Tauben, Katzen, Hasen, Enten, Fische, Blätter, Eulen
+    this.tierleben = (isOutdoor(map) || map.cave) && !map.dg ? makeTierleben(map, (c) => TILE_INFO[c]?.name) : [];   // Tauben, Katzen, Hasen, Enten, Fische, Blätter, Eulen
     if (this.fx) { this.fx.hazard = map.hazard ?? null; this.fx.gateStyle = map.gateStyle ?? null; this.fx.dgFarbe = map.dgFarbe ?? null; this.fx.duester = WALD_KARTEN.has(map.id);
       const { fackeln, ...stil } = kartenFx(map, (x, y) => TILE_INFO[map.rows[y]?.[x]]?.name);   // Aussehen je Gegend (src/world/kartenstil.js)
       Object.assign(this.fx, stil);

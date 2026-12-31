@@ -61,10 +61,29 @@ export const DICHTE = { ort: 38, wild: 85, hoehle: 60 };
 export const BOEDEN = ['.', 'f', '"', 'i', '-', 'k', 'm'];   // Gras, Blumen, Schnee, Heide, Sand, Ruinenboden, Moor
 export const HOEHLEN_BODEN = [':'];
 
+// Lückenfüller: große leere Flächen (ab min x min Feldern ohne alles) bekommen in die Mitte ein Stück, das zum Boden passt.
+// Gras und Blumen nehmen die Liste des Volks bzw. das Thema des Ortes, die anderen Böden ihre eigene.
+export const LUECKE = {
+  min: { ort: 5, wild: 6 },
+  max: 40,                                                       // höchstens so viele Stücke je Karte
+  boden: {
+    'i': [['t', 4], ['ḧ', 2], ['ș', 2]],                         // Schnee: Tannen, Eiskristalle, Felsen
+    'e': [['t', 3], ['ḧ', 2], ['ș', 1]],                         // Tiefschnee
+    '"': [['#', 2], ['t', 2], ['ȭ', 3], ['ȫ', 2], ['ǩ', 1]],     // Waldboden: Bäume, Stümpfe, Stämme
+    'm': [['ȭ', 4], ['ȫ', 3], ['ș', 1], ['ω', 1]],               // Moor: tote Stümpfe, morsche Stämme
+    '-': [['ș', 3], ['ɋ', 2], ['ȁ', 1]],                         // Sand: Felsen, Palmen, ein Fass
+    'a': [['ș', 3], ['ω', 2], ['ȭ', 1]],                         // Asche: Felsen und Knochenpfähle
+    'k': [['ș', 2], ['ȭ', 2], ['ȫ', 1]],                         // Ruinenboden
+  },
+  ortSchnee: [['ȓ', 1], ['t', 3], ['ḧ', 1]],                     // Schnee in Orten: auch mal ein Schneemann
+};
+
 /** Alle Zeichen, die der Schmücker setzen kann (für Tests: das ist Zierde, kein Umbau). */
 export const ZIERDE_ZEICHEN = new Set([
   ...Object.values(MITTE).flat(),
   ...Object.values(ORT_THEMEN).flatMap((l) => l.flatMap((t) => t.zierde.map(([c]) => c))),
   ...Object.values(WILD).flatMap((l) => l.map(([c]) => c)),
   ...Object.values(HOEHLE).flatMap((l) => l.map(([c]) => c)),
+  ...Object.values(LUECKE.boden).flatMap((l) => l.map(([c]) => c)),
+  ...LUECKE.ortSchnee.map(([c]) => c),
 ]);
