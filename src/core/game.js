@@ -5,6 +5,8 @@
 //  - zusätzlich alle 5 Sekunden, falls etwas dazwischenkommt (z. B. Akku leer, App wird vom System beendet)
 // Beim nächsten Start wird der gespeicherte Stand geladen: gleicher Ort, gleiches Team.
 
+import { yAngriffe } from '../abenteuer/waffenangriffe.js';
+import { Y_WERTE } from '../../data/abenteuer/waffenangriffe.js';
 import { TILE_INFO } from '../../data/maps/tiles.js';
 import { kraftUmstellen, rang, FAEHIGKEITEN } from '../../data/abenteuer/faehigkeiten.js';
 import { AufwertSzene } from '../ui/aufwertszene.js';
@@ -1199,7 +1201,8 @@ export class Game {
     if (typeof document === 'undefined') return;
     this._knopfA ??= document.getElementById('btn-a');
     this._knopfB ??= document.getElementById('btn-b');
-    const A = this._knopfA, B = this._knopfB;
+    this._knopfY ??= document.getElementById('btn-y');
+    const A = this._knopfA, B = this._knopfB, Y = this._knopfY;
     if (!A || !B) return;
     const a = this.abenteuer, l = a?.laden;
     const lz = l ? a._ladeZeit(a.klasse() === 'magier') : 1;
@@ -1210,13 +1213,22 @@ export class Game {
       A.style.setProperty('--lade-farbe', l?.meister ? '#ffffff' : f >= 1 ? '#ffe27a' : '#b89aff');
       this._ladeAnz = f; this._ladeWar = !!l;
     }
+    if (Y && a) {                                                         // Y: Ladering beim Halten, gedimmt während der Abklingzeit
+      const yf = a.yDruck ? Math.min(1, a.yDruck.t / Y_WERTE.laden) : 0;
+      if (Math.abs((this._yAnz ?? -1) - yf) > 0.02) { Y.style.setProperty('--y-laden', yf.toFixed(3)); Y.style.setProperty('--y-an', a.yDruck ? '1' : '0'); Y.style.setProperty('--y-farbe', a.yDruck?.bereit ? '#ffffff' : '#9affd0'); this._yAnz = yf; }
+      const ab = (a.yPause ?? 0) > 0;
+      if (Y.classList.contains('abkling') !== ab) Y.classList.toggle('abkling', ab);
+    }
     this._knopfT = (this._knopfT ?? 1) + dt;
     if (this._knopfT < 0.5) return;
     this._knopfT = 0;
     const kampf = a && !this.world.map.dorf && !this.world.map.indoor;
     const magier = a?.klasse() === 'magier';
     const la = !a ? 'Aktion' : kampf ? (magier ? 'Zauber' : 'Schlag') : 'Reden';       // halten: Fels / Wirbel (zeigt der Ladering)
-    const lb = !a ? 'Rennen' : kampf ? (magier ? 'Rennen' : 'Schild') : 'Rennen';
+    const lb = !a ? 'Rennen' : kampf ? (magier ? 'Sprung' : 'Schild·Sprint') : 'Rennen';
+    const ly = a && kampf ? yAngriffe(a).std.name : '';
+    if (Y && Y.dataset.label !== ly) Y.dataset.label = ly;
+    if (Y) Y.style.visibility = a && kampf ? 'visible' : 'hidden';
     if (A.dataset.label !== la) A.dataset.label = la;
     if (B.dataset.label !== lb) B.dataset.label = lb;
   }

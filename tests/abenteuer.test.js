@@ -154,7 +154,7 @@ test('Gegner wohnen im hohen Gras, nicht direkt am Ankunftsfeld; verschiedene Ar
   const rows = ['..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG', '..........GGGGGGGGGG'];
   const { w, a } = aufbau(rows, Math.random);
   a.neueKarte(w);
-  assert.ok(a.gegner.length >= 1 && a.gegner.length <= 5);
+  assert.ok(a.gegner.length >= 1 && a.gegner.length <= 8);            // mit Skelett-Trupp bis zu drei mehr
   for (const g of a.gegner) {
     assert.equal(w.charAt(g.fx, g.fy), 'G');
     assert.ok(GEGNER_ARTEN[g.art] && !g.boss);

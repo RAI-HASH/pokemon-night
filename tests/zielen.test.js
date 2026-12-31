@@ -109,8 +109,9 @@ test('Magier: Kugeln auf Stufe 5 (Fächer) zielen um den Gegner, der Felsbrocken
   const { w, a } = aufbau('magier', undefined, { kugel: 5, fels: 5 });
   const g = gegner(a, 10, 7 + FELS_WEITE - 1);                         // unten
   a.schwert(w);
-  const mitte = a.geschosse.filter((x) => x.art === 'kugel')[1];
-  assert.ok(gleich(Math.atan2(mitte.vy, mitte.vx), winkelZu(w, g) - 0.1, 0.2), 'mittlere Kugel zum Gegner');
+  const kugeln = a.geschosse.filter((x) => x.art === 'kugel');
+  const mittel = kugeln.reduce((s, k) => s + Math.atan2(k.vy, k.vx), 0) / kugeln.length;   // der Fächer liegt um den Gegner herum
+  assert.ok(gleich(mittel, winkelZu(w, g) - 0.1, 0.2), 'Fächer zum Gegner');
   a.geschosse = [];
   a._fels(w);
   const f = a.geschosse.find((x) => x.art === 'fels');
@@ -118,11 +119,25 @@ test('Magier: Kugeln auf Stufe 5 (Fächer) zielen um den Gegner, der Felsbrocken
   assert.equal(w.p.dir, 'down');
 });
 
-test('Blinzelsprung ist keine Angriffsaktion: er bleibt in Laufrichtung', () => {
+test('Blinzelsprung ist keine Angriffsaktion: B antippen beim Laufen springt in Laufrichtung', () => {
   const { w, a } = aufbau('magier');
   gegner(a, 10, 4);
-  a._v = { x: 1, y: 0 };
-  a._aT = a.time;                                                      // zweites Drücken beim Laufen
-  a.schwert(w);
-  assert.ok(a.sprint && gleich(a.sprint.winkel, 0), 'Sprung nach rechts');
+  const laufB = { ...eingabe({ x: 1 }), isDown: (k) => k === 'b' };
+  w.update(0.02, eingabe({ x: 1 }));
+  w.update(0.02, laufB);                                               // B frisch gedrückt, beim Laufen nach rechts
+  assert.ok(a.sprint && a.sprint.art === 'blink' && gleich(a.sprint.winkel, 0), 'Sprung nach rechts');
+});
+
+test('Krieger: B antippen beim Laufen sprintet zum nächsten Gegner, trifft, betäubt 0,5 s und bleibt davor stehen', () => {
+  const { w, a } = aufbau('krieger');
+  const g = gegner(a, 13, 7);
+  g.benommen = 0; g.cool = 99; g.kp = 50;                              // zäh genug, um den Treffer zu überleben
+  const kp0 = g.kp;
+  w.update(0.02, eingabe({ x: 0, y: 1 }));                             // läuft nach unten, der Gegner steht rechts
+  w.update(0.02, { ...eingabe({ x: 0, y: 1 }), isDown: (k) => k === 'b' });
+  assert.ok(a.sprint && a.sprint.art === 'sprint' && a.sprint.ziel === g, 'Sprint auf den Gegner');
+  lauf(w, 0.2);
+  assert.ok(g.kp < kp0, 'getroffen');
+  assert.ok(g.ko > 0, 'betäubt');
+  assert.ok(w.p.fx < g.fx, 'nicht durchgerannt');
 });

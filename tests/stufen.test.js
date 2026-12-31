@@ -57,7 +57,7 @@ test('Alte Spielstände: Stufe 2 wird 3, Stufe 3 wird 5 (gleiche Effekte), nur e
 });
 
 test('Mehr Kugeln und Meteore mit den Stufen', () => {
-  assert.deepEqual([1, 3, 5, 10, 15, 20].map((s) => kugelArt(s).n), [1, 2, 3, 4, 5, 5]);
+  assert.deepEqual([1, 3, 5, 10, 15, 20].map((s) => kugelArt(s).n), [1, 2, 2, 2, 3, 3]);
   assert.deepEqual([1, 5, 10].map((s) => felsArt(s).n), [1, 3, 5]);
   assert.ok(felsArt(20).radius > felsArt(1).radius * 1.5);
 });
@@ -140,7 +140,7 @@ test('Kometensturz (Sprintschlag 20) und Riss der Welten (Arkansprung 20)', () =
 test('Sternenherz (Arkankugel 20): der vierte Zauber wird zur Sternenkugel mit Nova', () => {
   const { w, a } = aufbau('magier', { kugel: 20 });
   const g = gegner(a, 21, 10);
-  for (let i = 0; i < 3; i++) { a.schwert(w); lauf(w, 0.25); }
+  for (let i = 0; i < 3; i++) { a.schwert(w); lauf(w, 0.45); }   // Trefferstopp hält die Zeit kurz an
   assert.ok(!a.effekte.some((e) => e.art === 'sternherz'));
   a.schwert(w);
   assert.ok(a.effekte.some((e) => e.art === 'sternherz'));

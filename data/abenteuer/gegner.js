@@ -6,13 +6,16 @@ export const GEBIET_GEGNER = {
   grenzmark: ['schatten', 'schatten', 'hopser', 'spinne', 'wolf', 'goblin', 'spucker'],
   kueste: ['ork', 'ork', 'goblin', 'schatten', 'spucker', 'hopser'],
   totenfelder: ['schatten', 'schatten', 'hopser', 'hopser', 'spucker', 'geist'],
-  zwerge: ['goblin', 'goblin', 'spinne', 'ork', 'schatten', 'spucker'],
-  elben: ['spinne', 'wolf', 'geist', 'spucker', 'schatten'],
+  zwerge: ['goblin', 'goblin', 'spinne', 'ork', 'schatten', 'hopser', 'spucker'],
+  elben: ['spinne', 'wolf', 'geist', 'spucker', 'schatten', 'hopser'],
   moor: ['schatten', 'geist', 'spinne', 'hopser', 'spucker'],
-  orkland: ['ork', 'ork', 'ork', 'goblin', 'wolf', 'spucker'],
-  eis: ['wolf', 'wolf', 'schatten', 'geist', 'ork'],
+  orkland: ['ork', 'ork', 'ork', 'goblin', 'wolf', 'spucker', 'schatten'],
+  eis: ['wolf', 'wolf', 'schatten', 'hopser', 'geist', 'ork'],
   gipfel: ['schatten', 'spucker', 'spucker', 'geist', 'hopser'],
 };
+
+/** Skelett-Trupp: so wahrscheinlich steht draußen auf einer größeren Karte zusätzlich ein Trupp aus drei Skeletten zusammen. */
+export const SKELETT_TRUPP = { chance: 0.55, nachtChance: 0.9, arten: ['schatten', 'schatten', 'hopser'], abFeldern: 30 };
 
 /** Wörter im Ortstext (data/world/weltbuch.js), die zusätzliche Gegner auf die Karte bringen. */
 export const WORT_GEGNER = [

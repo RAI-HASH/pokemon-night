@@ -22,6 +22,7 @@ import { ORTE } from '../../data/maps/orte.js';
 
 const DOERFER = new Set(ORTE.filter((o) => o.typ === 'dorf').map((o) => o.id));
 import { laufe, bewege, blockiert, fussFeld, LAUF, RENNEN } from './lauf.js';
+import { yAngriff, yTick, Y_WERTE } from './waffenangriffe.js';
 import { zeichneGegnerBild, ZERFALL } from './gegnerbild.js';
 import { HERZTEILE, HERZTEILE_PRO_HERZ } from '../../data/world/herzteile.js';
 import { EDELSTEINE } from '../../data/dorf/schaetze.js';
@@ -41,7 +42,7 @@ import { gegnerLeben, gegnerSchaden, bossLeben } from './balance.js';
 import { materialWurf } from './material.js';
 import { MATERIALIEN } from '../../data/abenteuer/material.js';
 import { PROLOG_NACHT } from '../../data/story/geschichte.js';
-import { GEBIET_GEGNER, WORT_GEGNER, RUDEL_WORT, WAECHTER, WAECHTER_TREFFER } from '../../data/abenteuer/gegner.js';
+import { GEBIET_GEGNER, WORT_GEGNER, RUDEL_WORT, WAECHTER, WAECHTER_TREFFER, SKELETT_TRUPP } from '../../data/abenteuer/gegner.js';
 
 const WAECHTER_AUF = Object.fromEntries(WAECHTER.map((w) => [w.karte, w]));
 import { KAMMER_WS, HERZ_BIS_WS, RAUB_PAUSE, GIER_MAX } from '../../data/abenteuer/balance.js';
@@ -55,12 +56,16 @@ export const KOMBO_FENSTER = 0.38;      // so lange nach einem Schlag zählt der
 export const ZIEL_WEITE = 2.8;          // Auto-Aim des Schwerts: so weit sucht es nach Gegnern (in jeder Richtung)
 export const ZAUBER_WEITE = 7;          // Auto-Aim der Arkankugel
 export const FELS_WEITE = 6;            // Auto-Aim des Felsbrockens
-export const ZAUBER_PAUSE = 0.2;        // Magier: so schnell hintereinander fliegen Arkankugeln
-export const KUGEL_TEMPO = 11;          // Felder pro Sekunde
+export const ZAUBER_PAUSE = 0.26;        // Magier: so schnell hintereinander fliegen Arkankugeln
+export const KUGEL_TEMPO = 11;
+export const SUCH_DREHUNG = 3;          // so schnell dreht eine verfolgende Kugel nach (Bogenmaß je Sekunde)
+export const HITZE_GRENZE = 5;          // A-Dauerfeuer: ab so vielen Drücken kurz hintereinander wird es langsamer          // Felder pro Sekunde
 export const FELS_DAUER = 0.5;          // Flugzeit des Felsbrockens
 export const FELS_RADIUS = 1.6;
 export const SPRINT_LADEN = 1.0;        // Sprintschlag: so lange lädt er auf (laufen, A tippen, beim zweiten Mal halten)
 export const SPRINT_DAUER = 0.3;
+export const SPRINT_PAUSE = 0.9;        // Krieger: so oft geht der Sprintangriff (B antippen beim Laufen)
+export const BLINK_PAUSE = 0.55;        // Magier: so oft geht der Arkansprung
 export const WIRBEL_LADEN = 0.65;       // so lange A halten, bis die Wirbelattacke bereit ist
 export const WIRBEL_DAUER = 0.42;
 export const UNVERWUNDBAR = 1.0;        // nach einem Treffer kurz unverwundbar (Figur blinkt)
@@ -145,7 +150,8 @@ export class Abenteuer {
     this.zahlen = [];             // Schadenszahlen, die kurz aufsteigen
     this.ringe = [];              // Stoßwellen bei Treffern
     this.blitze = [];             // Blitz springt über: Linie zwischen zwei Gegnern
-    this.effekte = [];            // große Stufen-Effekte (Himmelsklinge, Feuerwelle, Sternenherz …), siehe stufen.js
+    this.effekte = [];
+    this.yWirk = [];              // laufende Y-Angriffe (src/abenteuer/waffenangriffe.js)            // große Stufen-Effekte (Himmelsklinge, Feuerwelle, Sternenherz …), siehe stufen.js
     this.blitzlicht = 0;          // weißer Bildblitz (0..1)
     this.dunkel = 0;              // Bild abdunkeln, während sich ein Meister-Angriff aufbaut
     this.combo = null;            // { n, t }: letzter Kombo-Schlag
@@ -254,6 +260,7 @@ export class Abenteuer {
     this.ringe = [];
     this.blitze = [];
     this.effekte = [];
+    this.yWirk = [];              // laufende Y-Angriffe (src/abenteuer/waffenangriffe.js)
     this.blitzlicht = 0;
     this.dunkel = 0;
     this.dunkelT = 0; this.grau = 0; this.sterneT = 0; this.himmelRiss = 0;   // Meister-Moment nicht in die neue Karte mitnehmen
@@ -329,7 +336,7 @@ export class Abenteuer {
     }
     const nacht = (this.nacht?.() ?? 0) > 0.5 && !m.indoor && !m.cave;   // nachts: mehr Kreaturen, stärker, Nachtgeister
     const stufe = Math.min(6, gefahr(m) + (nacht ? 1 : 0));              // weiter draußen: mehr und stärkere Gegner
-    const n0 = Math.min(4 + stufe, Math.round(felder.length / (44 - stufe * 4)) + (felder.length ? 1 : 0));
+    const n0 = Math.min(6 + Math.round(stufe * 1.5), Math.round(felder.length / (34 - stufe * 3)) + (felder.length ? 2 : 0));   // draußen mehr los als früher
     const n = nacht ? Math.round(n0 * 1.6) + 1 : n0;
     const arten = [...this._artenFuer(m, stufe), ...(nacht ? ['geist', 'geist', 'geist'] : [])];   // Weltbuch 6a: Region und Ortstext bestimmen, wer dort lebt
     let eliten = 0;
@@ -342,6 +349,20 @@ export class Abenteuer {
       const eliteFrei = eliten < (nacht ? 2 : 1) && this.flags.eliteWeg?.[g.id] !== z;   // Weltbuch 6b: 1–2 je Karte, besiegt bleibt besiegt bis zum nächsten Abschnitt
       if (eliteFrei && rnd() < (0.06 + stufe * 0.02) * (nacht ? 1.5 : 1)) { eliten++; g.elite = true; g.kp = g.kpMax = gegnerLeben(g.art, g.ws, true); }   // Elite: goldener Schimmer, zäh, lässt eine Silbertruhe fallen
       this.gegner.push(g);
+    }
+    const T = SKELETT_TRUPP;                                             // Skelett-Trupp: drei Skelette stehen zusammen
+    if (felder.length >= T.abFeldern && rnd() < (nacht ? T.nachtChance : T.chance)) {
+      const [x0, y0] = felder[Math.floor(rnd() * felder.length)];
+      if (Math.abs(x0 - world.p.x) + Math.abs(y0 - world.p.y) >= 8) {
+        const nah = felder.filter(([x, y]) => Math.abs(x - x0) + Math.abs(y - y0) <= 2).slice(0, T.arten.length);   // eng beieinander im Gras
+        T.arten.forEach((art, j) => {
+          if (!nah[j]) return;
+          const [x, y] = nah[j];
+          const g = this._neu(art, x, y, stufe, this._ws + (nacht ? 1 : 0));
+          g.id = `${m.id}:trupp${j}`;
+          this.gegner.push(g);
+        });
+      }
     }
     this._rudel(m);                                                      // Wolfsrudel: einer ist der Alpha
     if (z != null && m.encounters && !m.indoor && !this.flags.truhen?.[m.id]?.includes?.(z)) this._truheSetzen(world, gesaet(`truhe:${m.id}:${z}`), z, stufe);
@@ -483,17 +504,8 @@ export class Abenteuer {
   schwert(world) {
     if (world.p.sprung || world.p.rutsch || this.sprint || this.schild || this.ohnmacht) return;
     if (this._belebeNah(world)) return;                                  // neben dem liegenden Mitspieler: A = wiederbeleben
-    const doppel = this.time - (this._aT ?? -9) < 0.32;
-    this._aT = this.time;
-    const v = this._v ?? { x: 0, y: 0 };
-    if (doppel && Math.hypot(v.x, v.y) > 0.5) {                          // beim Laufen 2× schnell A
-      this._aT = -9;
-      if (this.klasse() === 'magier') { this._sprintStart(world, Math.atan2(v.y, v.x), 'blink'); return; }
-      this.schlag = null; this.laden = null;
-      this.sprintLaden = { t: 0, winkel: Math.atan2(v.y, v.x) };         // Krieger: gehalten lassen = Sprintschlag lädt
-      return;
-    }
     if (this.klasse() === 'magier') { this._zauber(world); return; }
+    if ((this.hiebPause ?? 0) > 0) return;                                // nach dem dritten Kombo-Schlag kurz durchatmen
     if (this.schlag) { if (this.schlag.art === 'hieb') this.schlag.nochmal = true; return; }   // gepuffert: der nächste Schlag kommt sofort danach
     const weiter = this.combo && this.time - this.combo.t < KOMBO_FENSTER;
     this._hieb(world, weiter ? this.combo.n + 1 : 1);
@@ -510,9 +522,14 @@ export class Abenteuer {
     this.schlag = { t: 0, dir: p.dir, winkel, art: 'hieb', n, seite: n === 2 ? -1 : 1, getroffen: new Set(), stufe: this.kraft('schlag') };
     this.combo = { n, t: this.time };
     this.laden = null;
+    this.aHitze = (this.aHitze ?? 0) + 1;
+    if (n === 3) this.hiebPause = 0.16 * this._hitzeFaktor();              // Kombo zu Ende: kurze Pause, bei Dauerfeuer länger
     schlagStufe(this, world, n, winkel, px, py);                         // ab Stufe 5 Schwertwellen, Stufe 20 Himmelsklinge
     this.ton(n === 3 ? 'schlag3' : 'schlag');
   }
+
+  /** A-Dauerfeuer: 1 = normal, bis 1,9 = deutlich langsamer, wenn man ununterbrochen hämmert. */
+  _hitzeFaktor() { return 1 + Math.min(0.9, Math.max(0, (this.aHitze ?? 0) - HITZE_GRENZE) * 0.12); }
 
   /** Auto-Aim: der nächste lebende Gegner in Reichweite, egal in welcher Richtung. Gibt seine Mitte [x, y] zurück oder null. */
   _zielen(px, py, weite) {
@@ -557,7 +574,8 @@ export class Abenteuer {
       }
     }
     this.wurf = { t: 0, winkel };
-    this.zauberPause = ZAUBER_PAUSE;
+    this.aHitze = (this.aHitze ?? 0) + 1;
+    this.zauberPause = ZAUBER_PAUSE * this._hitzeFaktor();               // Dauerfeuer: langsamer
     this.zauberPuffer = false;
     this.schub.x -= Math.cos(winkel) * 1.5; this.schub.y -= Math.sin(winkel) * 1.5;   // kleiner Rückstoß
     for (let i = 0; i < 5; i++) {                                          // Funken an der Hand
@@ -751,6 +769,8 @@ export class Abenteuer {
     const steht = Math.hypot(this._v.x, this._v.y) < 0.2;
     this.aHalt = aGehalten ? this.aHalt + dt : 0;
     for (const g of this.gegner) if (g.ko > 0) g.ko -= dt;
+    this.aHitze = Math.max(0, (this.aHitze ?? 0) - dt * 1.6);              // Dauerfeuer kühlt ab
+    this.hiebPause = Math.max(0, (this.hiebPause ?? 0) - dt);
 
     // Schild (Krieger): stehen bleiben und B halten, höchstens 5 Sekunden, dann 1 Sekunde Pause. Laufen + B = rennen.
     this.schildPause = Math.max(0, (this.schildPause ?? 0) - dt);
@@ -768,6 +788,38 @@ export class Abenteuer {
       this.laden = null;
       this.ringe.push({ x: px0, y: py0 - 0.1, t: 0, dauer: 0.25, gross: 0.9, farbe: '#a8e0ff' });
       this.ton('schild');
+    }
+
+    // B antippen beim Laufen: Magier springt (Arkansprung), Krieger macht den Sprintangriff auf den nächsten Gegner
+    const kampfKarte = !world.map.dorf && !world.map.indoor;
+    const bFrisch = bGehalten && !this._bWar;
+    this._bWar = bGehalten;
+    this.sprintPause = Math.max(0, (this.sprintPause ?? 0) - dt);
+    if (bFrisch && !steht && kampfKarte && this.sprintPause <= 0 && !this.sprint && !this.schild && !p.sprung && !p.rutsch) {
+      const winkel = Math.atan2(this._v.y, this._v.x);
+      this.laden = null; this.sprintLaden = null;
+      if (magier) this._sprintStart(world, winkel, 'blink'); else this._sprintAngriff(world, winkel);
+      this.sprintPause = magier ? BLINK_PAUSE : SPRINT_PAUSE;
+    }
+
+    // Y: antippen = Standardangriff / gezielter Zauber, halten = Spezialangriff / Flächenzauber (src/abenteuer/waffenangriffe.js)
+    const yGehalten = !!input?.isDown?.('y');
+    this.yPause = Math.max(0, (this.yPause ?? 0) - dt);
+    this.ySpezPause = Math.max(0, (this.ySpezPause ?? 0) - dt);
+    if (yGehalten && !this._yWar && kampfKarte) this.yDruck = { t: 0, bereit: false };
+    this._yWar = yGehalten;
+    if (this.yDruck) {
+      const yd = this.yDruck;
+      const frei = !this.sprint && !this.schild && !p.sprung && !p.rutsch;
+      if (yGehalten) {
+        yd.t += dt;
+        if (!yd.bereit && yd.t >= Y_WERTE.laden && this.ySpezPause <= 0) { yd.bereit = true; this.ton('bereit'); this.ringe.push({ x: px0, y: py0, t: 0, dauer: 0.3, gross: 1.3, farbe: this.waffe().farben[0] }); }
+      } else {
+        this.yDruck = null;
+        if (frei && yd.bereit) { yAngriff(this, world, true); this.ySpezPause = Y_WERTE.spezPause; this.yPause = Math.max(this.yPause, 0.4); }
+        else if (frei && yd.t < Y_WERTE.laden && this.yPause <= 0) { yAngriff(this, world, false); this.yPause = Y_WERTE.stdPause; }
+        else if (frei) this.zahlen.push({ x: px0, y: py0 - 1, n: 'Noch nicht bereit', t: 0, farbe: '#c8c0e0', vx: 0 });
+      }
     }
 
     // Sprintschlag (Krieger): A gehalten lassen = 1 Sekunde aufladen, dann los
@@ -838,7 +890,7 @@ export class Abenteuer {
       const v = input.vec ?? { x: 0, y: 0 };
       const schlaegt = !!this.schlag;
       const sp = this.sprint;
-      const tempo = (sp ? sp.weite / sp.dauer : this.schild ? 0 : this.sprintLaden ? LAUF * 0.25 : schlaegt ? LAUF * 0.3 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') ? RENNEN : LAUF)) * (sp ? 1 : 1 + (this._w.tempo ?? 0));
+      const tempo = (sp ? sp.weite / sp.dauer : this.schild ? 0 : this.sprintLaden ? LAUF * 0.25 : schlaegt ? LAUF * 0.3 : this.laden ? LAUF * 0.55 : (input.isDown?.('b') && (magier || !kampfKarte) && !this.schild ? RENNEN : LAUF)) * (sp ? 1 : 1 + (this._w.tempo ?? 0));
       const richtung = sp ? { x: Math.cos(sp.winkel), y: Math.sin(sp.winkel) } : v;
       stop = laufe(world, dt, { v: richtung, tempo, dreh: !sp && !this.sprintLaden && !this.laden && !this.schlag && !this.wurf, schub: this.schub });
     }
@@ -866,6 +918,7 @@ export class Abenteuer {
     // --- eigene Geschosse (Magier) ---
     this._geschosse(world, dt);
     effekteTick(this, world, dt);                                        // Stufen-Effekte (stufen.js)
+    yTick(this, world, dt);                                              // Y-Angriffe (waffenangriffe.js)
 
     // --- Kugeln ---
     for (const k of this.kugeln) {
@@ -894,6 +947,7 @@ export class Abenteuer {
     if (this.unverwundbar <= 0 && !p.sprung) {
       for (const g of this.gegner) {
         if (g.hoch > 0.4) continue;                                       // ein Hopser in der Luft trifft nicht
+        if (g.ko > 0) continue;                                           // betäubt (Sternchen): tut nicht weh
         const [gx, gy] = this._mitte(g);
         const r = g.boss ? 0.95 : 0.62;
         if (Math.abs(gx - px) < r && Math.abs(gy - py) < r * 0.9) {
@@ -1199,11 +1253,11 @@ export class Abenteuer {
       }
       if (k.art === 'kugel') {
         if (k.such) {                                                      // Stufe 3: die Kugel verfolgt den nächsten Gegner
-          const z = this._zielen(k.x, k.y, 6);
+          const z = this._zielen(k.x, k.y, 4);
           if (z) {
             const soll = Math.atan2(z[1] - k.y, z[0] - k.x), ist = Math.atan2(k.vy, k.vx);
             const d = Math.atan2(Math.sin(soll - ist), Math.cos(soll - ist));
-            const a = ist + Math.max(-7 * dt, Math.min(7 * dt, d));
+            const a = ist + Math.max(-SUCH_DREHUNG * dt, Math.min(SUCH_DREHUNG * dt, d));   // dreht nur sanft nach: ausweichen geht noch
             k.vx = Math.cos(a) * KUGEL_TEMPO; k.vy = Math.sin(a) * KUGEL_TEMPO;
           }
         }
@@ -1233,7 +1287,7 @@ export class Abenteuer {
           if (k.element !== 'stern' || k.getroffen.size >= 3) { k.weg = true; break; }   // Sternenstab: durchbohrt bis zu drei Gegner
         }
         const t = world.tileAt(Math.floor(k.x), Math.floor(k.y));
-        if (!k.weg && (k.t > (k.such ? 1.1 : 0.85) || !t || (t.solid && t.name !== 'water' && !t.ledge && !t.hazard))) {
+        if (!k.weg && (k.t > (k.such ? 0.95 : 0.85) || !t || (t.solid && t.name !== 'water' && !t.ledge && !t.hazard))) {
           k.weg = true;
           this._knall(k.x, k.y, k.farbe, 0.55, k.spurForm);
           this._schneide(world, Math.floor(k.x), Math.floor(k.y));
@@ -1736,6 +1790,40 @@ export class Abenteuer {
     this.ton('block');
   }
 
+  /**
+   * Sprintangriff (Krieger, B antippen beim Laufen): sprintet zum nächsten Gegner in Reichweite und bleibt vor ihm stehen,
+   * trifft ihn, betäubt ihn 0,5 Sekunden und löst die Sprint-Fähigkeiten aus. Kein Gegner da: kurzer Sprint in Laufrichtung.
+   */
+  _sprintAngriff(world, winkel) {
+    const [px, py] = this._mitte(world.p);
+    const weite = this._sprintWeite('sprint');
+    let ziel = null, nah = Infinity;
+    for (const g of this.gegner) {
+      if (!(g.kp > 0)) continue;
+      const [gx, gy] = this._mitte(g);
+      const d = Math.hypot(gx - px, gy - py) - (g.boss ? 0.6 : 0);
+      if (d <= weite + 1 && d < nah) { nah = d; ziel = g; }
+    }
+    if (ziel) { const [gx, gy] = this._mitte(ziel); winkel = Math.atan2(gy - py, gx - px); }
+    this._sprintStart(world, winkel, 'sprint');
+    const s = this.sprint;
+    if (ziel) {
+      const bis = Math.max(0.3, nah - 0.75);                               // Weg bis kurz vor den Gegner
+      s.ziel = ziel; s.weite = Math.min(weite + 1, bis); s.dauer = Math.max(0.1, SPRINT_DAUER * (Math.max(s.weite, 1.5) / 4));
+    } else { s.weite = Math.min(weite, 3); s.dauer = SPRINT_DAUER * (s.weite / 4); }
+  }
+
+  /** Sprintangriff trifft: Schaden, 0,5 Sekunden betäubt (Sternchen), der Krieger bleibt stehen. */
+  _sprintTreffer(world, s, g, px, py) {
+    const [gx, gy] = this._mitte(g);
+    const w = this.waffe();
+    this._gegnerGetroffen(world, g, 3 + (s.alt >= 2 ? 1 : 0) + stufenSchaden(s.st) + (s.meister ? 3 : 0) + this._bonus(), (gx - px) * 0.3, (gy - py) * 0.3, { element: w.element, farbe: w.farben?.[1], stark: true, sanft: true });
+    if (this.gegner.includes(g)) { g.benommen = Math.max(g.benommen, g.boss ? 0.25 : 0.5); g.ko = 0.5; g.vx *= 0.3; g.vy *= 0.3; }
+    this.ringe.push({ x: gx, y: gy, t: 0, dauer: 0.3, gross: 1.4, farbe: '#ffe8a0' });
+    s.getroffen.add(g);
+    s.t = s.dauer; s.halt = true;                                          // nicht durchrennen
+  }
+
   /** Sprintschlag (Krieger) oder Arkansprung (Magier) beginnt. */
   _sprintStart(world, winkel, art) {
     const p = world.p;
@@ -1763,14 +1851,16 @@ export class Abenteuer {
     s.spur.push({ x: px, y: py, t: s.t });
     if (s.spur.length > 9) s.spur.shift();
     if (s.art === 'sprint') {
-      for (const g of [...this.gegner]) {
-        if (s.getroffen.has(g)) continue;
+      if (s.ziel && this.gegner.includes(s.ziel)) {                         // dem Ziel nachlenken, falls es ausweicht
+        const [zx, zy] = this._mitte(s.ziel);
+        s.winkel = Math.atan2(zy - py, zx - px);
+        p.dir = richtung4(s.winkel); p.dir8 = richtung8(s.winkel);
+      }
+      for (const g of [...this.gegner]) {                                  // der erste Gegner, den er erreicht: Treffer, betäubt, stehen bleiben
         const [gx, gy] = this._mitte(g);
-        if (Math.hypot(gx - px, gy - py) > (g.boss ? 1.1 : 0.85)) continue;
-        s.getroffen.add(g);
-        const w = this.waffe();
-        this._gegnerGetroffen(world, g, 2 + (s.alt >= 2 ? 1 : 0) + stufenSchaden(s.st) + (s.meister ? 3 : 0) + this._bonus(), Math.cos(s.winkel) + (gx - px), Math.sin(s.winkel) + (gy - py), { element: w.element, farbe: w.farben?.[1], stark: true });
-        if (this.gegner.includes(g)) { const ko = 0.5 + wachstum(s.st) * 0.4; g.benommen = Math.max(g.benommen, ko); g.ko = ko; }   // ausgeknockt: kleine Sternchen
+        if (Math.hypot(gx - px, gy - py) > (g.boss ? 1.25 : 0.95)) continue;
+        this._sprintTreffer(world, s, g, px, py);
+        break;
       }
       for (const kg of this.kugeln) if (!kg.weg && !kg.zurueck && Math.hypot(kg.fx + 0.5 - px, kg.fy + 0.6 - py) < 0.9) this._zurueck(kg);
       const [tx, ty] = fussFeld(p.fx, p.fy);
@@ -1778,8 +1868,12 @@ export class Abenteuer {
       sprintSpur(this, s, px, py);                                         // ab 10: brennende Spur
     }
     if (s.t < s.dauer) return;
+    if (s.art === 'sprint' && !s.halt && s.ziel && this.gegner.includes(s.ziel)) {   // am Ziel angekommen: zuschlagen
+      const [zx, zy] = this._mitte(s.ziel);
+      if (Math.hypot(zx - px, zy - py) <= (s.ziel.boss ? 2 : 1.6)) this._sprintTreffer(world, s, s.ziel, px, py);
+    }
     this.sprint = null;
-    this.schub = { x: Math.cos(s.winkel) * 2, y: Math.sin(s.winkel) * 2 };   // kleines Ausrutschen am Ende
+    this.schub = s.halt ? { x: 0, y: 0 } : { x: Math.cos(s.winkel) * 2, y: Math.sin(s.winkel) * 2 };   // am Gegner: stehen bleiben, sonst kleines Ausrutschen
     if (s.art === 'sprint' && s.alt >= 3) this._druckwelle(world, px, py, 1.6 + wachstum(s.st) * 0.8, 2 + stufenSchaden(s.st) + this._bonus(), '#ffe8a0', false);   // ab Stufe 5: Schockwelle
     if (s.art === 'blink' && s.alt >= 2) this._druckwelle(world, px, py, (s.alt >= 3 ? 2.3 : 1.4) + wachstum(s.st) * 0.9, (s.alt >= 3 ? 3 : 2) + stufenSchaden(s.st) + this._bonus(), this.waffe().farben[0], s.alt >= 3);
     sprintEnde(this, world, s, px, py);                                    // Spiegelbilder, Kometensturz, Kettenblitze, Riss der Welten

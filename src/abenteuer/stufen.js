@@ -288,7 +288,7 @@ export function schildEnde(a, world, px, py) {
 
 /** Wie viele Arkankugeln (1, 2, 3, 4, 5) und ob sie verfolgen, zerplatzen, Ketten werfen. */
 export function kugelArt(s) {
-  return { n: s >= 15 ? 5 : s >= 10 ? 4 : s >= 5 ? 3 : s >= 3 ? 2 : 1, such: s >= 5, platzt: s >= 10, kette: s >= 15 };
+  return { n: s >= 15 ? 3 : s >= 3 ? 2 : 1, such: s >= 5, platzt: s >= 10, kette: s >= 15 };   // höchstens drei Kugeln (mehr war Dauerfeuer ohne Zielen)
 }
 
 /** Meisterstufe: jeder vierte Zauber wird zum Sternenherz (wenn bereit). true = Sternenherz geworfen. */

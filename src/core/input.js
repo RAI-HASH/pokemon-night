@@ -4,6 +4,7 @@
 //   input.dir            -> gerade gehaltene Richtung ('up' | 'down' | 'left' | 'right' | null)
 //   input.vec            -> Laufrichtung mit Schrägen { x, y } (Abenteuer: freies Laufen)
 //   input.isDown('b')    -> wird B gerade gehalten? (zum Rennen)
+//   input.isDown('y')    -> wird Y gerade gehalten? (Abenteuer: Waffenangriffe)
 //   input.consume('a')   -> wurde A frisch gedrückt? (true nur EINMAL pro Druck)
 //   input.consumeDirPress() -> frisch gedrückte Richtung (für Menüs)
 
@@ -16,14 +17,15 @@ const KEYMAP = {
   // Knöpfe
   ' ': 'a', j: 'a',
   shift: 'b', k: 'b',
+  l: 'y', y: 'y',
   enter: 'start', escape: 'start',
 };
 const DIRS = ['up', 'down', 'left', 'right'];
 
 export class Input {
-  constructor({ dpad, btnA, btnB, btnStart }) {
+  constructor({ dpad, btnA, btnB, btnY, btnStart }) {
     this.dpadEl = dpad;
-    this.held = { a: false, b: false };   // Knöpfe, die gerade gehalten werden
+    this.held = { a: false, b: false, y: false };   // Knöpfe, die gerade gehalten werden
     this.keyDirs = [];                    // gehaltene Richtungstasten (neueste hinten)
     this.touchDir = null;                 // Richtung vom Steuerkreuz
     this.touchVec = null;                 // Steuerkreuz als Vektor mit 8 Richtungen (Abenteuer: freies Laufen)
@@ -34,6 +36,7 @@ export class Input {
     this._bindDpad(dpad);
     this._bindButton(btnA, 'a');
     this._bindButton(btnB, 'b');
+    if (btnY) this._bindButton(btnY, 'y');
     this._bindButton(btnStart, 'start');
   }
 
@@ -82,7 +85,7 @@ export class Input {
 
   /** Alles loslassen (z. B. wenn die App in den Hintergrund geht). */
   releaseAll() {
-    this.held.a = this.held.b = false;
+    this.held.a = this.held.b = this.held.y = false;
     this.keyDirs.length = 0;
     this._setTouchDir(null);
     this.presses.clear();
